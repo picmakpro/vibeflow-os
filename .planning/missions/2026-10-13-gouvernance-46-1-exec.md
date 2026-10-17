@@ -395,6 +395,29 @@ réponse explicite : `ne-pas-armer`. Limite à dire : les plans 06 à 10 modifie
 remesuré sur le réel que par le relevé de l'étape 6 (P461-D-17 en fin de phase). Recommandation du
 manager : `armer-g4`.
 
+### Réponse de Willy au CKPT-G4 (relayée par la session principale, 2026-10-17)
+
+CKPT-G4, plan 46.1-05 Tâche 1 (gate blocking-human) — Willy, AskUserQuestion session principale,
+2026-10-17 : « armer-g4 (Recommandé) ». Portée (plan 05, REVERSIBILITY_GATES) : cette constante,
+dans cette exécution ; ARMEMENT_G4P n'est pas concerné.
+
+Reprise : verrou ré-acquis (génération `DRIVER.lock.gen.1792234408.39717`, 0 orphelin), invariants 3
+(SAIN), flags d'enchaînement à `false` (lecture de `.planning/config.json`), CI Linux verte sur
+`491b0757` (run 38639436700), branche à jour avec origin.
+
+**Re-mesure des préalables (3 jours après la question).** Constat du manager avant tout dispatch :
+le plan 05 (Tâche 1) exige que le commit de la ligne `JALON 1` porte le même code que HEAD sur
+`plugin/` et `scripts/` (`git diff --quiet <jalon> HEAD -- plugin scripts`). Ce n'était déjà plus le
+cas au moment de la question du 2026-10-14 : depuis `9cbdf16e` (jalon 1), `8379e1af` (rejeu-gates.sh
+et sa suite, 46.1-04 Tâche 1) et `c3fc7d64` (colonne « Relevé » de modele-cycles.md,
+test-planning-gates.sh) ont changé 4 fichiers de `plugin/` (53+/6-). Le mode `jalon 1` de l'outil,
+qui ne regarde que planning-hook.sh et hooks.json (inchangés), rendait `JALON-VERIF 1 ok` : les deux
+définitions de « périmé » divergent, et la présentation du 2026-10-14 ne citait que la plus faible.
+Le jalon est un geste du manager : il est rejoué sur la tête courante avant l'armement, puis
+l'exécuteur re-mesure les sorties (0) à (7) de la Tâche 1 sur cette même tête. Tout écart avec ce qui
+a été présenté à Willy (rouge imputable, relevé non armable, repos non nul, banc ou canary rouge) :
+arrêt avant armement, `human_needed`.
+
 ## État à la remise (2026-10-14)
 
 - **Plans livrés :** 14, 17, 01, 02, 03, 18 (6/18) + 46.1-04 Tâche 1. Lots quick : `261013-owa`

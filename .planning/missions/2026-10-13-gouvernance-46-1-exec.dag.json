@@ -399,6 +399,14 @@
         ".planning/workstreams/gouvernance/phases"
       ],
       "status": "done"
+    },
+    {
+      "id": "jalon1-r2",
+      "step": "rejeu du jalon 1 sur la tête courante (manager)",
+      "stage": "",
+      "deps": [],
+      "scope": [],
+      "status": "running"
     }
   ]
 }
