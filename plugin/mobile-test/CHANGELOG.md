@@ -1,5 +1,29 @@
 # Changelog — mobile-test
 
+## v1.0.5 — 2026-10-29 — publiée dans v2.72.0
+
+### Modifié
+- **Patch** (#153 §6.10 ; lot « clôture des issues GitHub ») — la couche jugement de `SKILL.md` (« diagnostic sur échec »)
+  gagne l'étape 5 « Recherche documentaire avant tout fix (ADR-045) » : doc (context7 ou officielle) avant de proposer un
+  correctif quand la cause touche une lib, un framework, une API tierce ou une version d'OS/SDK ; sans accès web, état
+  `doc-research-required` avec la question précise. Sans elle, `check-debug-research.sh --strict` rougissait à l'installation.
+
+## v1.0.4 — 2026-10-16
+
+### Modifié
+- **Patch** — la clé `roles: ["dev"]` de `module.json` (P58-D-06) rend le module invisible au poste `product`, au
+  catalogue et à `install --all` avec poste ; un module nommé explicitement s'installe toujours (un poste est une
+  vue, pas un droit) ; décisions P58-D-01..14 : arbitrage Samuel, AskUserQuestion session principale, 2026-10-16 ;
+  sans release dans la phase (P58-D-20), publiée dans v2.71.0 ; aucun changement de comportement du skill.
+
+## v1.0.3 — 2026-10-06
+
+### Modifié
+- **Patch** — le `SKILL.md` déclare sa classe d'invocation (`vf-invocation: model`, vérifiée par
+  `check-skills.sh --callers-root`, POCK-07, P414-D-01, Phase 41.4) ; `vf-mobile-test` reste
+  model-invoked (option a de P414-D-17, arbitrage Samuel, AskUserQuestion session principale,
+  2026-10-06) ; aucun changement de comportement.
+
 ## v1.0.2 — 2026-07-26
 
 ### Modifié

@@ -1,6 +1,7 @@
 ---
 name: infrastructure-audit
 description: "Audit automatique de l'infrastructure technique d'un lab VibeFlow (Claude Code runtime, hooks lifecycle, scripts, drift Anthropic). Detecte les regressions apres mise a jour Claude Code ou conventions Anthropic. Genere un INFRASTRUCTURE_SNAPSHOT.md date pour comparaison delta. Utiliser ce skill au /vf-audit, apres mise a jour Claude Code, ou via hook SessionStart periodique (>14j depuis dernier audit). Reference ADR-056 + ADR-032 + LRN-106."
+vf-invocation: model
 ---
 
 # Skill : Infrastructure Audit — Garde-fou technique des labs
@@ -51,6 +52,7 @@ Ce skill orchestre un audit en 4 axes complementaires.
 audit-infra.sh                    # audit complet (4 axes)
 audit-infra.sh --quick            # audit minimal (~5s, juste version + JSON valide)
 audit-infra.sh --axis=runtime     # un seul axe
+audit-infra.sh --no-tests         # sans executer les suites (ou VF_SKIP_TESTS=1) ; + --strict : exit 3 si au moins une suite est découverte (aucune suite → rien de sauté, verdict normal ; exit 1 l'emporte)
 audit-infra.sh --snapshot         # genere INFRASTRUCTURE_SNAPSHOT.md
 audit-infra.sh --diff             # compare avec snapshot precedent
 ```
@@ -122,7 +124,7 @@ Voir `references/hooks-contract.md`.
 ### Verifications
 
 - Tous les `.claude/scripts/*.sh` passent `bash -n` (syntaxe)
-- Tous sont executables (`-x`)
+- Tous les scripts a shebang (`#!`, BOM UTF-8 toléré) sont executables (`-x`) ; une lib sourcee (sans shebang) n'a pas a l'etre : elle est listee a part (`libs_sourced_files`), jamais comptee muette. Invariant : `scripts_total` = `scripts_shebang` + `libs_sourced`
 - Toutes les dependencies binaires sont presentes (jq, python3, awk, sed, grep)
 - Si une suite de tests existe (`.claude/scripts/tests/test-*.sh`), elle est lancee et doit passer
 
@@ -131,9 +133,12 @@ Voir `references/hooks-contract.md`.
 ```json
 {
   "axis": "scripts",
-  "scripts_count": 5,
-  "syntax_ok": 5,
+  "scripts_total": 6,
+  "syntax_ok": 6,
+  "scripts_shebang": 5,
   "executable_ok": 5,
+  "libs_sourced": 1,
+  "libs_sourced_files": ["vf-portable.sh"],
   "deps_ok": ["bash", "awk", "grep", "sed", "python3", "jq"],
   "deps_missing": [],
   "tests_suite_present": true,

@@ -78,7 +78,9 @@
 #   allowlist Agent(...)/Task(...)/Bash(...)/etc malformée (parenthèse non fermée, allowlist
 #   vide, entrée vide, espace avant la parenthèse, token hors charset) ·
 #   vf-mcp-tools malformée (Phase 43, FABR-10 a, D-Q3 — grammaire <serveur>:<outil1>,<outil2>,...,
-#   même règle d'extraction que named_request de inject-mcp-tools.sh, valider_mcp_tools).
+#   même règle d'extraction que named_request de inject-mcp-tools.sh, valider_mcp_tools) ·
+#   tools: liste explicite avec Bash ou Agent/Task sans TaskStop (workers orphelins, 2026-11-05 : fin de
+#   tour avec tâche de fond impossible à arrêter ; tools: absent ou * exempt, aucune exception par nom).
 # WARNING : skills absent · skill déclaré introuvable (ERROR en --strict) · description < 30c ·
 #   tools absent (hérite tout) · champ inconnu · name ≠ nom de fichier · outil hors du set
 #   fermé documenté (ERROR en --strict) · nom d'agent non résolu dans une allowlist Agent(...)
@@ -151,6 +153,14 @@
 #     la résolution existante (`allowlist_agents` + `resolve_agent_name`) : aucun registre écrit à
 #     la main.
 #
+# Agents d'un module OPTIONNEL (#52) : la clé `vf-optional-agents: a, b` (chaîne séparée par des
+# virgules, ou liste YAML) déclare que ces noms de l'allowlist `Agent(...)/Task(...)` appartiennent
+# à un module qui peut ne pas être installé. En mode par défaut, un tel nom non résolu n'émet plus
+# « nom d'agent non resolu » (et ne compte pas dans les avertissements). La clé n'exempte JAMAIS
+# sous `--resolve-agents=strict` (monde fermé) : un nom introuvable y reste une erreur. Un nom
+# listé mais absent de l'allowlist donne un avertissement « clé inutile ». Aucun effet sur les
+# invariants I1-I7, sur la rétrogradation par péremption du manifeste ni sur --third-party-prefix.
+#
 # Codes de sortie : 0 = conforme · 1 = non conforme (agents non conformes, OU invocation
 #   invalide — ex. --resolve-agents=<valeur inconnue>) · 3 = INDÉTERMINÉ (--strict sur cible
 #   absente/vide : aucun verdict rendu — un vert sans rien vérifier serait un faux vert, F13).
@@ -164,6 +174,8 @@
 #   avertissement, jamais un exit 3 ni un exit 1.
 
 set -uo pipefail
+# Mode UTF-8 inconditionnel sous -I (qui ignore PYTHON*), Windows cp1252 compris (#153) : forme courte commune, vérifiée par check-python-isolation.sh.
+PYX="-Xutf8"
 
 AGENTS_DIR=".claude/agents"
 SKILLS_DIR=".claude/skills"
@@ -256,11 +268,15 @@ case "$(command -v python3 2>/dev/null)" in
   ''|*WindowsApps*) if command -v python >/dev/null 2>&1; then PYBIN=python; else echo "[check-agents] python3 requis" >&2; exit 0; fi ;;
 esac
 
+# #149 : le programme (~60 Ko) passe par l'ENTRÉE STANDARD (here-string), jamais par `-c` : Windows plafonne
+# la ligne de commande à 32 767 caractères (`Argument list too long`, rc 126, hook inerte en silence). Le
+# programme ne lit pas stdin (l'entrée du hook --hook n'est consommée par personne) ; même texte, mêmes
+# expansions qu'avec `-c "…"`. Taille gardée par scripts/check-python-isolation.sh (ARGMAX).
 VF_AGENTS_DIR="$AGENTS_DIR" VF_SKILLS_DIR="$SKILLS_DIR" VF_STRICT="$STRICT" \
 VF_HOOK="$HOOK_MODE" VF_SINGLE="$SINGLE_FILE" VF_ALLOW_EMPTY="$ALLOW_EMPTY" \
 VF_THIRD_PARTY_PREFIXES="$THIRD_PARTY_PREFIXES" VF_RESOLVE_AGENTS="$RESOLVE_AGENTS" \
 VF_REGISTRY_DIRS="$REGISTRY_DIRS" VF_MANIFEST="$VF_MANIFEST" \
-VF_MANIFEST_FRESHNESS="$MANIFEST_FRESHNESS" "$PYBIN" -c "
+VF_MANIFEST_FRESHNESS="$MANIFEST_FRESHNESS" "$PYBIN" -I $PYX - <<<"
 import glob, json, os, re, sys
 from datetime import date
 
@@ -283,8 +299,10 @@ manifest_freshness_strict = os.environ.get(\"VF_MANIFEST_FRESHNESS\", \"lenient\
 #   vf-mcp-tools (allowlist MCP NOMMÉE — un serveur, une liste d'outils explicites — consommée par
 #   le script d'injection du module dev-orchestrator ; coexiste avec vf-mcp-consumer sans le remplacer) ;
 #   vf-requires (identifiant de précondition externe déclarée par l'artefact — jointure par id avec
-#   # vf-provides: côté script, consommée par la règle 4 de check-capability-activation.sh, Phase 28).
-VIBEFLOW_FIELDS = {\"vf-internal\", \"vf-mcp-consumer\", \"vf-mcp-tools\", \"vf-requires\"}
+#   # vf-provides: côté script, consommée par la règle 4 de check-capability-activation.sh, Phase 28) ;
+#   vf-optional-agents (#52 : noms d'agents de l'allowlist Agent(...)/Task(...) appartenant a un module
+#   OPTIONNEL, chaine separee par des virgules ou liste — leur absence n'est plus un avertissement).
+VIBEFLOW_FIELDS = {\"vf-internal\", \"vf-mcp-consumer\", \"vf-mcp-tools\", \"vf-requires\", \"vf-optional-agents\"}
 MEMORY = {\"user\", \"project\", \"local\"}
 NOT_AGENTS = {\"contracts.md\", \"README.md\", \"AGENTS.md\"}
 # Task = alias legacy d'Agent depuis Claude Code v2.1.63 — traite a l'identique partout.
@@ -678,7 +696,17 @@ def resolve_agent_name(name, agents_dir_local, registry_dirs_local, prefixes):
         return \"resolved\"
     return \"unresolved\"
 
-def lint_tool_field(base, field, mode, raw, do_agent_resolution):
+def optional_agents(fm):
+    \"\"\"#52 : noms declares dans vf-optional-agents (chaine separee par des virgules, ou liste
+    YAML deja rendue par parse_frontmatter). Cle absente ou vide : ensemble vide.\"\"\"
+    v = fm.get(\"vf-optional-agents\")
+    if isinstance(v, str):
+        v = v.split(\",\")
+    if not isinstance(v, list):
+        return set()
+    return {str(x).strip() for x in v if str(x).strip()}
+
+def lint_tool_field(base, field, mode, raw, do_agent_resolution, optional=frozenset()):
     \"\"\"Applique le tokenizer + la classification a un champ tools:/disallowedTools:.\"\"\"
     global thirdparty_entries_total
     tokens, depth = tokenize_field(mode, raw)
@@ -715,6 +743,11 @@ def lint_tool_field(base, field, mode, raw, do_agent_resolution):
                     verdict = resolve_agent_name(a, agents_dir, registry_dirs, third_party_prefixes)
                     if verdict == \"thirdparty\":
                         thirdparty_entries_total += 1
+                    elif verdict == \"unresolved\" and a in optional and not resolve_agents_strict:
+                        # #52 : agent d'un module optionnel declare tel (vf-optional-agents) — son
+                        # absence est attendue en mode lenient. Sous --resolve-agents=strict (monde
+                        # ferme) la cle n'exempte JAMAIS : un nom introuvable reste une erreur.
+                        pass
                     elif verdict == \"unresolved\":
                         msg = f\"{base} : {field} — nom d'agent non resolu '{a}' (ni type natif, ni fichier {agents_dir}/{a}.md, ni registre)\"
                         # D-05 (Phase 42) : meme regime que ci-dessus — erreur sous
@@ -1000,6 +1033,34 @@ def invariant_i3(base, fm, dispatched_by):
     dispatcheurs = \", \".join(sorted(dispatched_by[nom]))
     return [f\"{base} : invariant I3 — dispatche par {dispatcheurs} sans vf-internal : worker expose par erreur (monde ferme, D-09)\"]
 
+def invariant_taskstop(base, fmlines):
+    \"\"\"TaskStop (correctif workers orphelins, arbitrage Samuel AskUserQuestion session principale
+    2026-11-05, A1) : un agent distribue dont tools: est une liste EXPLICITE contenant Bash (nu ou
+    a specifieur) ou un Agent/Task (nu ou a allowlist) DOIT declarer TaskStop — sans lui, un tour
+    qui se termine avec une tache de fond vivante (commande Bash basculee en fond par le timeout,
+    enfant lance) ne peut ni etre arrete par l'agent ni par son manager (mesure : No such tool
+    available: TaskStop). Exempts : tools: absent, tools: * et All tools (heritage de tout). Aucune
+    exception par nom d'agent. Jetons via extract_raw_field + tokenize_field + parse_token (memes
+    fonctions que le lint principal, jamais un second tokenizer) ; profondeur de parentheses non
+    nulle : liste vide, l'erreur de syntaxe est deja levee par lint_tool_field.\"\"\"
+    mode, raw = extract_raw_field(fmlines, \"tools\")
+    if mode is None:
+        return []
+    tokens, depth = tokenize_field(mode, raw)
+    if depth != 0:
+        return []
+    if any(t.strip().lower() in (\"*\", \"all tools\") for t in tokens):
+        return []
+    noms = set()
+    for raw_tok in tokens:
+        nom, _agents, _message = parse_token(raw_tok, \"tools\", \"\")
+        if nom is not None:
+            noms.add(nom)
+    porteur = sorted(n for n in noms if n == \"Bash\" or n in AGENT_TOOL_NAMES)
+    if porteur and \"TaskStop\" not in noms:
+        return [f\"{base} : invariant TaskStop — tools: declare {'/'.join(porteur)} sans TaskStop : fin de tour avec tache de fond impossible a arreter (ajouter TaskStop a tools:)\"]
+    return []
+
 def check_file(path):
     base = os.path.basename(path)
     try:
@@ -1128,7 +1189,10 @@ def check_file(path):
         mode, raw = extract_raw_field(fmlines, field)
         if mode is None:
             continue
-        lint_tool_field(base, field, mode, raw, do_resolution)
+        lint_tool_field(base, field, mode, raw, do_resolution, optional_agents(fm))
+    # #52 : une entree de vf-optional-agents absente de l'allowlist Agent(...)/Task(...) est inutile.
+    for opt_name in sorted(optional_agents(fm) - set(allowlist_agents(fmlines))):
+        warnings.append(f\"{base} : vf-optional-agents — cle inutile, '{opt_name}' absent de l'allowlist Agent(...)/Task(...) de tools:\")
 
     # Invariants de doctrine locaux (Phase 42, FABR-03) — TOUJOURS des erreurs (D-11), jamais
     # affectees par --strict. Une ligne d'appel UNIQUE par invariant, cible des mutants QUAL-01.
@@ -1141,6 +1205,8 @@ def check_file(path):
     dispatch = allowlist_agents(fmlines)
     errors.extend(invariant_i6(base, fm, fmlines, dispatch))
     errors.extend(invariant_i5(base, fm, fmlines, dispatch))
+    # TaskStop (workers orphelins, A1 2026-11-05) : BLOQUANT dans tous les modes, ligne d appel UNIQUE, cible du mutant MUT-TS.
+    errors.extend(invariant_taskstop(base, fmlines))
 
     # Regle anti-regression (Phase 20) : memory: reinjecte SILENCIEUSEMENT Write+Edit au
     # runtime par-dessus l'allowlist tools: (contrat Claude Code confirme par sonde). Un agent

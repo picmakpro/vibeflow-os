@@ -4,3 +4,17 @@ date	type	source	archive	ref	motif
 2026-09-30	backlog	.planning/BACKLOG.md	.planning/archives/backlog/racine-BACKLOG-2026-09-30.md	a5144ffec327799db511edd360a065f459b44efc	sujets clos (SOBR-06)
 2026-09-30	roadmap	.planning/workstreams/fiabilite/ROADMAP.md	.planning/archives/roadmap/fiabilite-ROADMAP-2026-09-30.md	1c1ca3134da8f11ff77783c906a414d3124b8309	budget 64 Ko, blocs replies (SOBR-06)
 2026-09-30	backlog	.planning/BACKLOG.md	.planning/archives/backlog/racine-BACKLOG-2026-09-30.md	89d93a6d6f1a341be7e5cc19a10881b974c4862d	restauration : sujet TRANCHÉ rendu au BACKLOG, TRANCHÉ n'est plus un sujet clos (correction 41.3-03 ; arbitrage Samuel, AskUserQuestion session principale, 2026-09-29, sujet clos seul quitte le fichier courant) ; ref = blob de la source avant restauration
+2026-10-08	backlog	.planning/BACKLOG.md	.planning/archives/backlog/racine-BACKLOG-2026-10-08.md	82384391b55949753df7dd8c181646ac5a648a9e	sujets clos (SOBR-06)
+2026-10-12	state	.planning/workstreams/fiabilite/STATE.md	.planning/archives/state/fiabilite-STATE-2026-10-12.md	2967c3390568e2e6a07605092d6e495aa53597ce	budget 8 Ko (SOBR-02)
+2026-10-12	backlog	.planning/BACKLOG.md	.planning/archives/backlog/racine-BACKLOG-2026-10-12.md	c70041dc0116192a89485521f857d311a65d78d2	sujets clos (SOBR-06)
+2026-10-12	backlog	.planning/BACKLOG.md	.planning/archives/backlog/racine-BACKLOG-2026-10-12.md	9360b7a05d805f0d3ceb37089fdcd73a915eb442	entrées condensées, détail historique (SOBR-06)
+2026-10-13	roadmap	.planning/workstreams/fiabilite/ROADMAP.md	.planning/archives/roadmap/fiabilite-ROADMAP-2026-10-13.md	81a235a667e09406cdc018f1b5ba7b9fccb48b08	budget 64 Ko, blocs replies (SOBR-06)
+2026-10-16	backlog	.planning/BACKLOG.md	.planning/archives/backlog/racine-BACKLOG-2026-10-16.md	e0829881f2a59a257aab3ca5053c4b1024f6d9d6	sujets clos (SOBR-06)
+2026-10-16	backlog	.planning/BACKLOG.md	.planning/archives/backlog/racine-BACKLOG-2026-10-16.md	e0829881f2a59a257aab3ca5053c4b1024f6d9d6	entrées condensées, détail historique (SOBR-06)
+2026-11-01	state	.planning/workstreams/fiabilite/STATE.md	.planning/archives/state/fiabilite-STATE-2026-11-01.md	1913f2b2a0f1724a91c5e2f2549905c3e5499646	budget 8 Ko (SOBR-02)
+2026-11-02	state	.planning/workstreams/fiabilite/STATE.md	.planning/archives/state/fiabilite-STATE-2026-11-02.md	a58ea55148bf8ad607a39cd11b3f212c61b9d3ad	budget 8 Ko (SOBR-02)
+2026-11-02	backlog	.planning/BACKLOG.md	.planning/archives/backlog/racine-BACKLOG-2026-11-02.md	8920506a1f1e977c00e892965c12375ddab2c104	sujets clos (SOBR-06)
+2026-11-05	backlog	.planning/BACKLOG.md	.planning/archives/backlog/racine-BACKLOG-2026-11-05.md	349c6cbd20f46aa96bbf7df1092a3b31c7807bd1	sujets clos (SOBR-06)
+2026-11-05	backlog	.planning/BACKLOG.md	.planning/archives/backlog/racine-BACKLOG-2026-11-05.md	bd0228eca7aef47d286f9fa890a1956a749a3190	entrées réécrites, détail historique (SOBR-06)
+2026-11-05	roadmap	.planning/workstreams/fiabilite/ROADMAP.md	.planning/archives/roadmap/fiabilite-ROADMAP-2026-11-05.md	f909d1d5ef98e47201be57d7319230fa1909799f	budget 64 Ko, corps de phases closes condensés, jalon ecc-inspiration archivé (SOBR-06)
+2026-11-05	state	.planning/workstreams/fiabilite/STATE.md	.planning/archives/state/fiabilite-STATE-2026-11-05.md	d8dcc11e1d3ddff154ac8973c278243f90415a17	budget 8 Ko (SOBR-02), position réécrite

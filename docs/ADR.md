@@ -38,11 +38,12 @@
 | ADR-067 | 2026-08-04 | `hooks.community` refusé : c'est une mesure de style, pas de conformité — 6 types maison hors liste amont, 68 % des sujets > 72 caractères | Validée |
 | ADR-068 | 2026-08-04 | Profils de contexte du moteur refusés (rien à activer, notre contrat typé est per-rôle et plus strict) — et `workflow.inline_plan_threshold` inchangé à 2, la mesure étant le livrable | Validée |
 | ADR-069 | 2026-08-04 | Les workstreams GSD sont adoptés, avec leurs quatre limites datées, la condition dure « aucune partition tant qu'une phase est en vol », la révision de l'Iron Law 2 et l'amendement d'ADR-064 | Validée — amendée le 2026-09-09 (risque (b) migré au niveau commit, D-10 rouverte en équipe, couverture re-mesurée) |
-| ADR-070 | 2026-08-06 | Une disposition `accept` de registre de menaces borne le vecteur qu'elle couvre, jamais le risque en bloc — RCE CWD dans `dag.sh`, 5ᵉ passage du motif de confinement de chemin | Validée |
+| ADR-070 | 2026-08-06 | Une disposition `accept` de registre de menaces borne le vecteur qu'elle couvre, jamais le risque en bloc — RCE CWD dans `dag.sh`, 5ᵉ passage du motif de confinement de chemin | Validée — amendée le 2026-10-29 (#47 : `gsd-run.sh` accepte `./.claude/gsd-core`) |
 | ADR-072 | 2026-09-17 | Gardes in-repo sans règle côté serveur — ce qui est gardé, ce qui ne l'est pas, ce qui attend un accès admin | Validée — amendée le 2026-09-23 (volet admin : rulesets de main et des tags v*, contournement nommé Samuel et Willy) |
 | ADR-073 | 2026-09-23 | Une release publie une évolution fonctionnelle, jamais un accumulateur de doc — et la fenêtre de grâce du gate de tag | Validée (non gatée machine) |
 | ADR-074 | 2026-09-23 | Portée des gates : bloquant pour l'intégrité technique, consultatif pour le jugement métier | Validée |
 | ADR-076 | 2026-09-30 | Sobriété de méthode : ce qu'on crée, on le range — un ajout, un retrait ; archiver est un déplacement tracé, pas une correction (précision d'ADR-031) | Validée |
+| ADR-077 | 2026-10-16 | Agentique first, ouvert à la collaboration humaine — un poste est une vue, pas un droit | Validée |
 
 > **`ADR-065` : numéro non attribué** — constaté le 2026-08-04. Le registre saute de `ADR-064` à
 > `ADR-066` ; aucune décision ne porte ce numéro et aucune n'a été retirée. Un registre qui saute
@@ -617,6 +618,146 @@ Protocole détaillé (source de vérité) : `plugin/dev-orchestrator/references/
 ### Rules Associées
 
 - S'appuie sur ADR-048/049 (backups isolés — le lock protège leur intégrité), ADR-044 (agents machine-enforced — les agents modifiés repassent `check-agents.sh`), ADR-031 (la taxonomie `ask-user` raffine « jamais de fix sans validation humaine »). Aucune rule nouvelle.
+
+### Amendement du 2026-10-10 — un manager par compartiment, un seul geste de dépôt à la fois
+
+**Origine.** La Phase 57 (« Verrou de driver par compartiment », compartiment `fiabilite`) réalise
+les points 1 à 3 de la voie workstreams du spec head (§ 6) : le jour où un lab est réellement
+partitionné, le verrou de driver doit être nommé par compartiment, le guard aligné, et le head
+doit passer `--ws` et un `GSD_SESSION_KEY` distinct par manager. Le point 4 — la preuve d'usage
+concurrent réel, à deux humains — est porté par la Phase 61, pas par celle-ci. Cet amendement
+complète la Décision 1 ci-dessus sans la réécrire : le dépôt est partitionné depuis la PR #94
+(compartiments `fiabilite` et `gouvernance`), ce que le spec head dit encore au conditionnel.
+
+**Invariant amendé.** Dans un lab **partitionné**, l'invariant « un seul manager » devient
+« **un manager par compartiment, un seul geste de dépôt à la fois** ». Deux missions sur deux
+compartiments avancent en parallèle ; deux gestes qui touchent des fichiers communs, jamais. Un lab
+**non partitionné** ne voit aucune différence, au bit près.
+
+**Mécanisme.**
+- Emplacement : `<git-common-dir>/vf-driver/ws/<sujet>` pour un compartiment et
+  `<git-common-dir>/vf-driver/repo` pour le dépôt, partagés par tous les worktrees du clone ; hors
+  git, repli sur le checkout, que le JSON déclare (`location`).
+- Le compartiment vient d'un `--ws=<sujet>` **explicite**, jamais déduit d'un export ni du pointeur
+  `active-workstream` (même règle que les gates, amendement d'ADR-069 du 2026-09-23). Un `--ws` oublié
+  replie sur le verrou de dépôt (`scope: depot`, `scope_reason: ws-absent`) ; un `--ws` qui ne désigne
+  aucun compartiment est refusé (`unknown-ws`, `ws-invalid`) ; un `--ws` ou `--depot` lancé d'un
+  sous-dossier sans `.planning/` propre, quand la racine git porte les compartiments, l'est aussi
+  (`not-at-lab-root`, P57-D-39).
+- Un ancien `.planning/DRIVER.lock` vivant vaut verrou de dépôt : tout `acquire` refuse
+  `legacy-lock-held` avec la commande de release exacte, jamais de reprise silencieuse.
+- `guard-driver-lock.sh` résout le verrou au même endroit, juge les écritures sous `.planning/` et
+  les commits sur les fichiers indexés (`commit -a`, pathspec, `--amend` compris), et reste
+  **fail-closed** en lab partitionné : une exception ou une source illisible rend un refus. Il
+  détecte le lab partitionné depuis la racine git (un geste lancé d'un sous-dossier est jugé de même,
+  P57-D-39) et compare le segment `.planning` sans tenir compte de la casse (P57-D-38).
+- Lab plat, ou `VF_DRIVER_LOCK` posé : ancien régime à verrou unique, inchangé.
+
+**Décisions citées.**
+- P57-D-01 à P57-D-11 (granularité, gestes sous verrou de dépôt, lab plat, source du compartiment,
+  repli, mission à un seul sujet, emplacement, entrée BACKLOG, écritures, commits, branches) :
+  arbitrage Samuel, AskUserQuestion session principale, 2026-10-10.
+- P57-D-12 à P57-D-15 : discrétion du planificateur, arbitrage Samuel, même canal, même date
+  (« Écris le CONTEXT »).
+- P57-D-16 à P57-D-21 (autres gestes git, « même checkout », fichiers communs hors `.planning/`,
+  `commit -a`, limites de l'isolation, layout et champs JSON) : arbitrage Samuel, AskUserQuestion
+  session principale, 2026-10-10.
+- P57-D-22 à P57-D-30 : discrétion du planificateur, soumis à veto par le même canal le même jour,
+  « Aucun veto ».
+- P57-D-31 à P57-D-37, état de ratification lu dans le registre de la phase (`57-CONTEXT.md`) le
+  jour de la rédaction : P57-D-34 (le head sérialise ses managers jusqu'à la Phase 61), P57-D-36
+  (périmètre documentaire élargi) et P57-D-37 (exception `--help` à P57-D-03) **ratifiées** —
+  arbitrage Samuel, AskUserQuestion session principale, 2026-10-10 ; P57-D-31, P57-D-32,
+  P57-D-33 et P57-D-35 soumises pour veto par le même canal le même jour, **sans veto**.
+- P57-D-38 (casse de `.planning` en lab partitionné, option a : le guard compare le segment sans tenir
+  compte de la casse) et P57-D-39 (position du lanceur, option a : `driver-lock.sh` refuse
+  `not-at-lab-root`, le guard détecte le lab depuis la racine git) : arbitrage Samuel,
+  AskUserQuestion session principale, 2026-10-11 (registre `57-CONTEXT.md`) ; ces deux options
+  traitent les constats F-1 et F-2 de la revue de sécurité de la phase.
+
+**Mesures** (relevées le 2026-10-12 sur les sorties actuelles des suites de la phase, rejouées sous
+`HOME` jetable et recopiées, jamais estimées ; la latence, non rejouée par les suites, reste celle du
+SUMMARY 57-11).
+- Concurrence (`test-driver-lock-ws.sh`) : 24 acquisitions × 5 tours, « rounds hors contrat : 0 » sur
+  les quatre scénarios (compartiments, prises périmées, dépôt, checkout + worktree lié) — un seul
+  gagnant par verrou à chaque tour. `== resultat : 528 ok, 0 ko ==`.
+- A/B du lab plat (`test-driver-lock-ws.sh`) : `A/B lab plat : IDENTIQUE` (20 étapes, copie gelée
+  d'avant la phase) ; `--help` exclu (P57-D-37). Dix mutants : `== mutants : 10/10 tués ==`.
+- Gate de sortie (`test-check-mission-exit-ws.sh`) : `== mutants : 7/7 tués ==`,
+  `== résultat : 61 ok, 0 ko ==` ; un lab partitionné sans `--ws` est indéterminé, jamais vert, et
+  `--ws` est transmis au script de budget dans E7 et `--budget-snapshot` (EW-BWS, correction de la
+  réserve C2 de la vérification).
+- Consommateurs (`test-driver-lock-consumers-ws.sh`, claim de branche compris) :
+  `== mutants : 7/7 tués ==`, `== Résultat : 30 OK · 0 KO ==`.
+- Guard (`test-guard-driver-lock-ws.sh`) : `A/B guard lab plat : IDENTIQUE` (73 payloads × 5 états de
+  verrou × 2 régimes, 365 passages par régime), `== mutants : 23/23 tués ==`,
+  `== resultat : 240 ok, 0 ko ==`. Latence par appel de `git commit`, 50 appels (SUMMARY 57-11) :
+  4,7 ms en lab plat sans verrou, 72,6 ms en lab partitionné sous le verrou d'autrui, 39,8 ms en
+  lab plat sous un ancien verrou d'autrui.
+
+**Limites assumées.**
+- Le guard isole des **sessions**, pas des managers d'une même session, qui partagent le
+  `session_id`. `GSD_SESSION_KEY` protège le pointeur GSD, pas le guard. Jusqu'à la preuve d'usage
+  réel (Phase 61), un head sérialise donc ses propres managers (P57-D-34).
+- Le verrou unique ne ferme plus « par construction » la chaîne manager → worker → manager vers un
+  autre compartiment : elle n'est tenue que par les allowlists `Agent(...)` (P57-D-20), un lint.
+  Aucun refus actif neuf.
+- Deux `.planning/` dans un même clone partagent `vf-driver/` : hors périmètre (P57-D-29).
+- Non mesuré : Windows. Les labs plats sous `EnterWorktree` restent ouverts au BACKLOG (P57-D-08).
+- Aucune release dans la phase : elle reste un geste humain après la phase (P57-D-30, ADR-073).
+  L'étape de release de `CLAUDE.md` prend le verrou de dépôt pour deux gestes courts seulement
+  (le bump et son commit, puis le tag et la release GitHub), jamais pendant la relecture, la PR ou
+  le merge (P57-D-01, P57-D-02).
+- Réversibilité **coûteuse** : P57-D-03 (lab plat au bit près), P57-D-07 (emplacement au niveau du
+  clone) et P57-D-21 (layout et champs JSON). Les défaire changerait le comportement de tous les
+  labs installés ou obligerait à migrer les verrous tenus.
+
+**Correction de lecture.** La Décision 1 dit « acquisition **atomique** par `mkdir` ». Depuis la
+Phase 30, l'acquisition est un lien remplacé par `rename(2)` : `mkdir` seul laissait passer
+plusieurs gagnants sous concurrence. Le texte d'origine n'est pas réécrit ; chaque verrou nommé
+réutilise la mécanique actuelle telle quelle.
+
+### Amendement du 2026-11-03 — un verrou par phase, à l'intérieur d'un compartiment
+
+**Origine.** Règle de Samuel, session principale Claude Code, 2026-11-03 : « la regle est de
+parallèliser le plus possible, pas de regle "1 seul manager" on lance autant d'agent et sous agent
+qu'on peut. Plusieur worktree peuvent etre necessaire ». Arbitrage de Samuel, AskUserQuestion
+session principale, 2026-11-03 : « Un verrou par phase (Recommandé) ». Le jalon vibeflow-v2.0
+(Phases 68 à 72) vit tout entier dans le compartiment `fiabilite` : avec un verrou par compartiment,
+un seul manager pouvait le piloter. Cet amendement complète celui du 2026-10-10 sans le réécrire.
+
+**Invariant amendé.** « Un manager par compartiment » devient « **un manager par phase** » : un
+verrou nommé `--ws=<sujet> --phase=<N>` à l'intérieur du compartiment. Le verrou de compartiment nu
+(`--ws` sans `--phase`) reste valide, au bit près pour ses détenteurs actuels.
+
+**Mécanisme.**
+- Emplacement : `<git-common-dir>/vf-driver/ws/<sujet>/phases/<N>/DRIVER.lock`, un dossier par
+  verrou. Toute la mécanique (lien remplacé par `rename(2)`, mutex nommé d'après la génération,
+  TTL, heartbeat, takeover, registre `register --node`, journal) est paramétrée par l'emplacement,
+  pas copiée. `N` : chiffres et points internes (`69`, `41.1`), sinon `phase-invalid`.
+- Deux phases d'un compartiment s'acquièrent en parallèle ; la même phase deux fois est refusée
+  (`held`).
+- Hiérarchie : le verrou nu et les verrous de phase du même compartiment s'excluent dans les deux
+  sens, à `acquire` et à `takeover`, par sonde avant la pose puis re-sonde après (même patron que
+  l'ancien verrou, R-4). Refus nommés : `compartment-lock-held` (phase demandée, compartiment
+  tenu), `phase-lock-held` (compartiment demandé, phase tenue) ; périmé,
+  `stale-requires-takeover` avec le `recover` cible. Le verrou de dépôt reste indépendant.
+- Consommateurs alignés : `guard-driver-lock.sh` (un verrou de phase tenu par une autre session
+  couvre le dossier de SA phase ; la session détentrice commite librement), `dag.sh init --phase`
+  (`progress_epoch` du verrou de la phase), `check-guard-health.sh` (la ligne du chien de garde
+  nomme la phase), `check-branch-claim.sh`, `check-mission-exit.sh --phase`, cockpit (`who`).
+- Lab plat, ou `VF_DRIVER_LOCK` posé : `--phase` est inerte, comme `--ws`.
+
+**Limites assumées.**
+- Le guard ne couvre pas les fichiers partagés du compartiment (ROADMAP, STATE) sous un verrou de
+  phase : sinon deux phases ne pourraient pas progresser ensemble. Seul le verrou de compartiment
+  nu les garde.
+- L'attribution d'un dossier à une phase se fait sur son nom (`[préfixe-]N[-…]`) ; un nom de dossier
+  hors de cette forme n'est pas couvert.
+- Acquisitions simultanées du verrou nu et d'une phase : au plus un gagnant, mais les deux peuvent
+  se retirer (mesuré 6 fois sur 6) ; le refus est sûr, le rejeu réussit.
+- Le guard isole des sessions : les managers d'une même session partagent le `session_id`
+  (P57-D-20). Un worktree par manager reste nécessaire dès que leurs écritures de code se recouvrent.
 
 ---
 
@@ -2384,6 +2525,22 @@ Rouvrir si une future revue de registre de menaces constate qu'une disposition `
 cette règle a quand même laissé passer un vecteur voisin non nommé — signe que la règle elle-même
 est insuffisante, pas seulement mal appliquée.
 
+### Amendement du 2026-10-29 (#47) — `gsd-run.sh` accepte `./.claude/gsd-core`
+
+**Ce qui change.** `plugin/dev-orchestrator/scripts/gsd-run.sh` accepte le candidat
+`./.claude/gsd-core/bin/gsd-tools.cjs`, ancré au répertoire courant. Disposition bornée au format de
+la règle 2 : acceptée **pour `./.claude/gsd-core`** (raison : même frontière de confiance que
+`./.claude/scripts`, que le manager exécute déjà via `$S`), et pour `PATH`. Non évalué pour `GSD_TOOLS`.
+
+**Ce qui reste exclu.** La racine nue `<racine>/gsd-core` (sans `.claude/`) et tout candidat dérivé de
+`git rev-parse --show-toplevel` / `pwd` hors `.claude/` ; un résultat `command -v` non absolu est
+refusé. Sentinelle : `plugin/dev-orchestrator/scripts/tests/test-gsd-run.sh`, cas (e).
+
+**Motif.** Sans ce candidat, un lab en scope projet ne résolvait jamais le moteur : le reset des flags
+d'auto-approbation de `vf-dev-manager` ne démarrait jamais. `mission-contracts.md` D5(d) est aligné.
+
+**Arbitrage** : « arbitrage Samuel, AskUserQuestion session principale, 2026-10-29 : gsd-run.sh accepte le candidat ./.claude/gsd-core (même frontière de confiance que ./.claude/scripts exécuté via $S) ; la racine nue <racine>/gsd-core reste exclue et gardée par une sentinelle de test ; ADR-070 amendé en conséquence. »
+
 ---
 
 ## ADR-071 : La forme exec devient la forme des hooks du périmètre dev — chemin absolu figé à l'install, contrat de sortie normalisé dans chaque script
@@ -2746,6 +2903,21 @@ Le volet admin ne crée aucun script de gate (D-M11) : CODEOWNERS et rulesets so
 configuration, pas des gates ; les trois gates de la phase (G-1, G-2, G-3) restent celles du
 périmètre sans admin.
 
+### Amendement du 2026-10-13 — G-2 surveille une sixième classe, les fixtures
+
+> **ADR-072 : amendement du 2026-10-13 (Phase 57, P57-D-50)** — arbitrage Samuel, AskUserQuestion
+> session principale, 2026-10-13 (Q6). Le texte d'origine ci-dessus (« CINQ classes ») décrit l'état
+> du 2026-09-17/18 et reste l'historique ; cet amendement le complète sans le réécrire.
+
+G-2 surveille désormais **SIX classes** : aux cinq d'origine s'ajoute la classe des **fixtures**
+des suites surveillées (`plugin/conductor/scripts/tests/fixtures/**` et `scripts/tests/fixtures/**`).
+Motif : une fixture (référence A/B gelée, transcription attendue) est l'étalon d'une suite ; la
+modifier avec la suite fait rester celle-ci verte sans que rien ne le signale (épingle R-7). La
+co-modification reste possible, mais elle est désormais tracée par le trailer `Gate-Touche`
+obligatoire. La limite de fond est inchangée : G-2 reste déclarative et modifiable par la PR qu'elle
+juge. Les chemins sont lus en `git diff -z`, noms non ASCII et spéciaux compris. Commits `f76de68b`,
+`3e426f02`, `42d490b1`, `46254135`.
+
 ## ADR-073 : Une release publie une évolution fonctionnelle, jamais un accumulateur de doc — et la fenêtre de grâce du gate de tag
 
 **Date** : 2026-09-23 · **Statut** : Validée (non gatée machine) · **Décideur** : Samuel ·
@@ -3025,3 +3197,54 @@ signalent ou déplacent ; le blocage de fin de geste porte sur ce que la session
 fait objectif, jamais sur la qualité d'un travail. Limite de fond (ADR-072) : ces gardes vivent
 dans le dépôt, et le trailer `Ajout-Retrait:` est déclaratif — sa forme est vérifiée, jamais sa
 véracité.
+
+---
+
+## ADR-077 : Agentique first, ouvert à la collaboration humaine — un poste est une vue, pas un droit
+
+**Date** : 2026-10-16 · **Statut** : Validée · **Décideur** : Samuel · **Voisines** : ADR-031
+(validation humaine, inchangée), ADR-074 (gardes consultatives), ADR-053 (un manager, un verrou :
+inchangé).
+Arbitrage de doctrine : arbitrage Samuel, AskUserQuestion session principale, 2026-09-16 (un rôle humain peut changer le comportement d'une front door ; le vocabulaire côté dev ne se renomme pas).
+Rédaction de cette ADR et décisions de la Phase 58 (P58-D-01 à P58-D-14, dont P58-D-11) : arbitrage Samuel, AskUserQuestion session principale, 2026-10-16.
+
+### Contexte
+
+La bascule agentique reste la doctrine par défaut : l'intelligence vit dans les agents, GSD est
+l'interface directe, aucun verbe-façade, aucune couche de synonymes. La note
+`.planning/notes/2026-09-16-doctrine-agentique-ouverte-collaboration-humaine.md` l'amende sans que
+l'amendement ait reçu de numéro : l'ADR était promise au cadrage du jalon et jamais écrite. La Phase 58
+introduit les trois postes `solo`, `product` et `dev` (SEED-001, A-02, A-04, A-11) ; il faut écrire la
+règle que ces postes incarnent, et ses limites.
+
+### Décision
+
+1. **« agentique first, ouvert à la collaboration humaine ».** Un poste humain change le catalogue de
+   modules posé, le contexte injecté en début de session et, à partir de la Phase 59, le routage des
+   front doors. Ce n'est pas une couche de synonymes : aucun verbe nouveau, le même agent lit un
+   contexte de plus. Le vocabulaire côté dev ne se renomme pas : head, manager et workers cloisonnés
+   restent tels quels, sans renommage ni migration de labs.
+2. **« un poste est une vue, pas un droit ».** Git ne cloisonne rien. Aucune décision de sécurité ne lit le
+   poste, et aucun contrôle d'accès n'est promis : le poste change ce que l'humain voit et ce que la
+   front door lui propose, jamais ce qu'il peut faire.
+
+### Ce que cette ADR ne change pas
+
+ADR-031 : toute validation reste humaine ; les gardes de poste constatent et ne bloquent pas (ADR-074).
+ADR-053 : un manager, un verrou de driver. Les artefacts que lisent les workers (`PROJECT`,
+`REQUIREMENTS`, `ROADMAP`, `STATE`, registres, digest de mission) sont identiques quel que soit le poste.
+
+### Limites
+
+Le filtre du catalogue ne joue qu'à la pose, par l'humain qui installe (P58-D-05). En scope project, les
+modules sont versionnés et partagés : l'autre humain du dépôt les reçoit, et n'est servi par le poste que
+via le contexte de session et les front doors. Un GSD déjà installé au scope user reste visible
+(P58-D-06). Le poste vit dans un fichier local non versionné ; la liste des postes d'un projet vit dans
+la clé `vf_roles` de la configuration de planning (P58-D-01, P58-D-02). Le trailer et les gardes de
+cette phase vivent dans le dépôt : ils signalent, ils ne verrouillent rien (ADR-072).
+
+Amendement du 2026-10-20 (arbitrage Samuel, AskUserQuestion session principale, 2026-10-20, Q19) : en poste `product`, la chaîne design (design-orchestrator,
+ouvert à ce poste) pose superpowers, qui apporte aussi des skills orientés dev (TDD, débogage) ; un poste
+est une vue, pas un droit. Une « commande dev » désigne les skills et agents des trois modules
+`roles:["dev"]` plus gsd-* ; superpowers n'en fait pas partie. Les ADR sont immuables hors amendement daté :
+celui-ci précise P58-D-06, il ne réécrit pas la décision.

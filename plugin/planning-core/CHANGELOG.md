@@ -1,8 +1,16 @@
 # Changelog — planning-core
 
-## [v2.9.0] — 2026-10-01 (moteur de planning métier — hook central par rôle et gates d'écriture, Phase 45)
+## [v2.11.0] — 2026-10-01 (moteur de planning métier — hook central par rôle et gates d'écriture, Phase 45)
 
 **Minor** (nouvelle capacité) :
+
+- **Renumérotation** : cette entrée est numérotée **v2.11.0**, renumérotée depuis v2.9.0 à la resynchronisation sur
+  origin/main (2026-12-03) : v2.9.0 et v2.10.0 ont été publiées entre-temps sur main (gabarits produit et
+  d'architecture, entrées ci-dessous, inchangées). Le texte et la date d'origine (2026-10-01) sont conservés. Même
+  renumérotation pour `docs/HOOKS-CONTRAT-SORTIE.md` : main a posé l'entrée #32 (SessionStart, gate
+  `check-role-consistency`, Phase 58) ; les entrées de la Phase 45 passent de #32 et #33 à **#33** (PreToolUse ·
+  `Write|Edit|NotebookEdit|Bash|Agent|Task`, hook central) et **#34**. Les artefacts historiques de la Phase 45
+  gardent les anciens numéros (#32/#33).
 
 - **État d'armement livré** : les cinq gates sont ARMÉS (`ARMEMENT_G6`, `ARMEMENT_G5`, `ARMEMENT_G1`,
   `ARMEMENT_G7` et `ARMEMENT_ROLE` valent `armed`) et refusent, fermés sur défaillance ; `G2_MODE` vaut `avertit`
@@ -12,14 +20,14 @@
   empreintes d'arbre identiques). L'arbitrage de Willy est rendu et appliqué (Q-ARM, AskUserQuestion session
   principale, 2026-09-30 : oui pour les quatre étapes d'armement, découplage des suites autorisé sans supprimer aucun
   cas ni aucun mutant) ; l'armement s'est fait en cascade le 2026-10-01, un commit par étape (`3d06e503` G6 et G5,
-  `bf6cfa87` G1, `b6609fa6` G7, `239df76d` ROLE). Aucune release : le module reste en v2.9.0 (ADR-073).
+  `bf6cfa87` G1, `b6609fa6` G7, `239df76d` ROLE). Aucune release : le module reste en v2.11.0 (ADR-073).
 - **`scripts/planning-hook.sh` et sa commande enregistrée fail-closed** — une seule entrée `PreToolUse` de
   `hooks.json` (forme shell, matcher `Write|Edit|NotebookEdit|Bash|Agent|Task`) : lanceur bash et cœur Python
   embarqué (aucun `.py` posé par l'installeur). Dans un lab adhérent `cycles-v1` seulement, quand le script ou
   `python3` manque ou plante, la commande refuse `Write`, `Edit`, `NotebookEdit`, `Agent` et `Task` avec un
   message de réparation ; partout ailleurs (labs de développement, ce dépôt compris) il ne sort rien. Un refus est
   un `deny` JSON en code 0, jamais un exit 2. Échéance interne du cœur de 8 s (code 73, lot A).
-- **Pré-filtre hors adhésion** (revue Samuel, PR #124 ; arbitrage Willy, AskUserQuestion session principale, 2026-10-02 : le pré-filtre seul, `Bash` reste dans le matcher) : la commande enregistrée commence par `vf_pre && exit 0` et sort aussitôt (stdout vide, code 0), sans lancer le script, `mktemp` ni `python3`, quand le lab est certainement non adhérent. Dans tous les autres cas (lab adhérent, doute, valeur longue, échappée, `~`, relative, lien non résolu, config illisible, JSON non compact) le chemin d'avant est inchangé, octet pour octet : le pré-filtre est plus conservateur que le cœur et ne peut que taire un « non adhérent » (fail-closed). Garde d'équivalence `test-planning-prefilter.sh` (corpus : banc, arbres adverses des audits, générateur de valeurs longues, générateur d'arbres de labs ; mutants). Aucun cas ni mutant supprimé ou affaibli (Q-ARM) ; les mutants de la couche shell rejouent la commande sans le bloc du pré-filtre. Coût mesuré (2026-10-02, 40 rejeux entrelacés par outil, `/bin/sh`) : médiane de 45 ms à 12 ms par appel de Write, de Bash et d'Agent dans ce dépôt, de 45 ms à 49 ms dans un lab adhérent. Aucune release : le module reste en v2.9.0 (ADR-073).
+- **Pré-filtre hors adhésion** (revue Samuel, PR #124 ; arbitrage Willy, AskUserQuestion session principale, 2026-10-02 : le pré-filtre seul, `Bash` reste dans le matcher) : la commande enregistrée commence par `vf_pre && exit 0` et sort aussitôt (stdout vide, code 0), sans lancer le script, `mktemp` ni `python3`, quand le lab est certainement non adhérent. Dans tous les autres cas (lab adhérent, doute, valeur longue, échappée, `~`, relative, lien non résolu, config illisible, JSON non compact) le chemin d'avant est inchangé, octet pour octet : le pré-filtre est plus conservateur que le cœur et ne peut que taire un « non adhérent » (fail-closed). Garde d'équivalence `test-planning-prefilter.sh` (corpus : banc, arbres adverses des audits, générateur de valeurs longues, générateur d'arbres de labs ; mutants). Aucun cas ni mutant supprimé ou affaibli (Q-ARM) ; les mutants de la couche shell rejouent la commande sans le bloc du pré-filtre. Coût mesuré (2026-10-02, 40 rejeux entrelacés par outil, `/bin/sh`) : médiane de 45 ms à 12 ms par appel de Write, de Bash et d'Agent dans ce dépôt, de 45 ms à 49 ms dans un lab adhérent. Aucune release : le module reste en v2.11.0 (ADR-073).
   **Parcours borné par construction** (re-audit du pré-filtre, 2026-10-02 ; quick 261002-uhn) : la chaîne de dédoublonnage `_pk` de la
   première version, balayée à chaque ancêtre, rendait le coût cubique en la profondeur (F-P1, haute : un `cwd` propre de 1 548 ou
   2 748 caractères dépassait le `timeout` de 20 s, que le harnais traite en laissant passer, le `cwd` précédant `tool_input` dans le
@@ -188,6 +196,42 @@
   (Phase 46), le hook managed (hors périmètre) ; les drapeaux `phases_trace` et `options.gates` restent sans
   effet (P45-D-01). Bump de module seul (P45-D-18) : la version racine, `plugin.json` et le marketplace ne
   bougent pas, aucun tag, avant la clôture de `fiabilite-v1.0` (ADR-073).
+
+## [v2.10.0] — 2026-10-29 (gabarit d'architecture) — publiée dans v2.74.0
+
+**Minor** (nouvelle capacité : gabarit décisionnel d'architecture du poste product) :
+
+- **`references/templates/product/ARCHITECTURE.template.md`** (fichier neuf) : fichier DÉCISIONNEL posé avant le découpage en phases, à six rubriques (contexte, choix structurants, composants et responsabilités, données, contraintes, risques et questions ouvertes) et une ligne d'état `**Validation:**` (`proposed` à l'instanciation, `validated (<poste>, <AAAA-MM-JJ>)` posée par un dev). Il nomme ses deux homonymes : la carte descriptive `.planning/codebase/ARCHITECTURE.md` (produite par `gsd-map-codebase`, jamais une décision) et `docs/ARCHITECTURE.md` (documentation).
+- Lu par `check-architecture.sh` (module `conductor`, vert seulement sur une architecture validée et complète) et instancié par `vf-product-architect` (module `product-team-bundle`).
+- **Inchangés à l'octet** : tous les fichiers existants du module hors ce bump (gabarits, `SKILL.md`, `PROFILES.md`, scripts). Aucune release racine.
+
+
+## [v2.9.0] — 2026-10-27 (gabarit produit) — publiée dans v2.73.0
+
+**Minor** (nouvelle capacité : gabarit du poste product) :
+
+- **`references/templates/product/`** (deux fichiers neufs) : `PROJECT.template.md` (charte alignée sur les cinq rubriques du BRIEF) et `REQUIREMENTS.template.md` (une exigence = un résultat observable, avec `Acceptation :` et `Priorité :` en lignes de continuation). Dimension « poste » orthogonale aux profils Léger / Standard / Complet, jamais un 4ᵉ niveau (P59-D-03).
+- **Forme lisible par GSD** : `## v1 Requirements`, `- [ ] **PRD-NN**:`, `## Traceability` à colonne `Status`. Preuve : `gsd-tools requirements mark-complete PRD-01` sur une copie change exactement deux lignes (case et traçabilité), les continuations restent intactes.
+- **Inchangés à l'octet** : les gabarits existants, `SKILL.md` et `PROFILES.md` ; les postes `solo` et `dev` ne voient aucune différence. Le choix du gabarit produit est porté par le bundle `product-team-bundle` (P59-PL-01), pas par le skill.
+
+## [v2.8.3] — 2026-10-23 (UTF-8 inconditionnel, clé profile) — publiée dans v2.71.1
+
+**Patch** (correctifs #157 à #161 ; release patch unique couvrant #157 à #161 : arbitrage Samuel, AskUserQuestion session principale, 2026-10-23 ; publiée dans v2.71.1) :
+
+- **Mode UTF-8 inconditionnel sous `-I`** (#157, #153 §1) : `$PYX` vaut `-Xutf8` sans condition dans `planning-task-context.sh` et `recalc-planning.sh`.
+- **`references/PROFILES.md`** (#161, #154 point 3) : précise que `check-gsd-config.sh` connaît la clé `profile` (liste blanche des clés propres à VibeFlow) et ne la signale plus comme inconnue du moteur.
+
+## [v2.8.2] — 2026-10-20 (isolation de l'interpréteur Python, hotfix H-1) — publiée dans v2.70.1
+
+**Patch** (correctif de sécurité H-1, audit Phase 58 ; hotfix décidé par arbitrage Samuel, AskUserQuestion session principale, 2026-10-20 ; publiée dans v2.70.1) :
+
+- **`scripts/recalc-planning.sh`**, **`planning-task-context.sh`** (hook) : invocations inline isolées (`-I`). `python3 -c`/`python3 -` mettent le dossier courant en tête de `sys.path` : un `json.py` posé à la racine d'un lab cloné était importé et exécuté. `-I` (mode isolé) corrige ; témoin par site `scripts/tests/test-python-isolation-sites.sh` et gate `scripts/check-python-isolation.sh` (racine du dépôt).
+- **Restitution de `PYTHONUTF8=1`** (correctif de revue R2, hotfix-py tour 3) : `-I` impliquant `-E`, un `PYTHONUTF8=1` posé par l'utilisateur était perdu en silence sur `recalc-planning.sh` et `planning-task-context.sh` ; chaque invocation isolée porte désormais `$PYX` (`-Xutf8` si et seulement si la variable vaut `1`, définition canonique une fois par fichier). Exigé par `scripts/check-python-isolation.sh`, vérifié sur spawns réels par `scripts/tests/test-python-isolation-sites.sh`.
+
+## [v2.8.1] — 2026-10-06 (classe d'invocation du skill, Phase 41.4)
+
+**Patch** — le `SKILL.md` déclare sa classe d'invocation (`vf-invocation: model`, vérifiée par
+`check-skills.sh --callers-root`, POCK-07, P414-D-01) ; aucun changement de comportement.
 
 ## [v2.8.0] — 2026-09-28 (moteur de planning métier — modèle par cycles et recalcul d'état dérivé du disque, Phase 44)
 

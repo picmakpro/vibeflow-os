@@ -42,7 +42,8 @@ l'inverse : on n'édite pas l'index pour faire tomber une couverture juste.
    Les skills gsd-* se déclenchent aussi nativement sur leurs propres descriptions — cette carte
    sert quand l'intention est ambiguë, quand plusieurs briques semblent candidates, ou en pilotage
    agentique (mission).
-2. **Rien ne correspond ?** Poser une question courte plutôt que de deviner (heuristique 5 de
+2. **Rien ne correspond ?** Poser la question par frontière (`mission-flow.md` §Pattern F : une
+   recommandation, AskUserQuestion, jamais un fait qu'un sous-agent peut établir) plutôt que de deviner (heuristique 5 de
    `AGENT.md`). Ne jamais inventer une brique qui n'existe pas (vérifier l'index).
 3. **Fermer la boucle** : après le geste, proposer le next step depuis `ROADMAP`/`STATE`.
 
@@ -62,7 +63,7 @@ l'inverse : on n'édite pas l'index pour faire tomber une couverture juste.
 | démarrer un projet / repartir de zéro / nouveau repo (confirmation explicite, FIRST-02) | `gsd-new-project`, puis `vf-split-planning` à la fin de l'initialisation (choix du planning) |
 | onboarde ce codebase / reprends ce repo légué / c'est un projet existant, pas from scratch (FIRST-02) | `gsd-onboard` (fallback : `gsd-map-codebase` puis `gsd-new-project` si le skill est absent de l'index), puis `vf-split-planning` à la fin de l'initialisation (choix du planning) |
 | on sera plusieurs sur ce lab / deux chantiers en parallèle / sépare le planning en sujets | skill `vf-split-planning` |
-| reprends le sujet X / travaille sur le sujet X / on reprend le sujet X (lab partitionné) | l'équipe dispatchée reçoit le sujet X explicitement dans son mandat : `--ws X` sur chaque appel du moteur, et la variable d'environnement de sujet exportée dans le worktree (règle du §3 de la référence sur les sujets) ; si X n'existe pas, le dire et proposer `/vf-split-planning` |
+| reprends le sujet X / travaille sur le sujet X / on reprend le sujet X (lab partitionné) | l'équipe dispatchée reçoit le sujet X explicitement dans son mandat : `--ws X` sur chaque appel du moteur ET sur chaque verbe du verrou (`driver-lock.sh … --ws=X`), plus un `GSD_SESSION_KEY` distinct par manager (`vf-X-<owner>`), et la variable d'environnement de sujet exportée dans le worktree (règle du §3 de la référence sur les sujets) ; si X n'existe pas, le dire et proposer `/vf-split-planning` |
 | intègre cette spec à la feuille de route / importe ce plan (doctrine : `ingestion-flow.md`) | `gsd-ingest-docs`, `gsd-import` |
 
 ## Construction
@@ -98,7 +99,7 @@ l'inverse : on n'édite pas l'index pour faire tomber une couverture juste.
 | Intention | Brique |
 |---|---|
 | nouvelle milestone / archive la milestone / bilan de version / on clôt ? | `gsd-new-milestone`, `gsd-complete-milestone`, `gsd-milestone-summary`, `gsd-audit-milestone` |
-| ajoute une étape / supprime ce sprint / réordonne la feuille de route | `gsd-phase` |
+| ajoute une étape / supprime ce sprint / réordonne la feuille de route | `gsd-phase` ; sous brief `Phases ajoutées : proposées`, la phase ajoutée est posée proposée par `vf-validation.sh propose`, un code non nul étant un bloqueur remonté à l'humain (`mission-contracts.md` §Champ `Phases ajoutées`) |
 | annule / reviens en arrière / rollback le sprint | `gsd-undo` |
 | note cette idée / le backlog / promeus cet item / garde ça pour plus tard | `gsd-review-backlog`, `gsd-capture` |
 | fais le ménage / archive les vieux dossiers | `gsd-cleanup` |
@@ -121,7 +122,7 @@ l'inverse : on n'édite pas l'index pour faire tomber une couverture juste.
 > et du code a bougé → **produit** ; le repo est inconnu, `.planning/codebase/` absent ou daté →
 > **code** ; une étape vient d'être vérifiée ou clôturée → **savoir** ; un document de cadrage
 > traîne hors de la feuille de route → **entrée** (`ingestion-flow.md`). Rien de tout cela —
-> formulation creuse en début de session → **une question courte, jamais une devinette**.
+> formulation creuse en début de session → **une question posée par frontière (`mission-flow.md` §Pattern F), jamais une devinette**.
 >
 > Les trois lignes `gsd-docs-update` ci-dessus ne sont pas trois briques mais **trois régimes** de
 > la même : auditer sans écrire, générer sous confirmation, régénérer en écrasant. La différence
@@ -132,6 +133,7 @@ l'inverse : on n'édite pas l'index pour faire tomber une couverture juste.
 | Intention | Brique |
 |---|---|
 | design / UI / c'est moche / la DA / le style / refais l'écran / la typo | skill `vf-design` (module design-orchestrator) → agent `vibeflow-design` |
+| brief produit / PRD / exigences / critères d'acceptation | skill `vf-product` (module product-team-bundle) → agent `vibeflow-product` ; au poste product, voir `product-routing.md` |
 | maquette-moi ça / une idée d'écran / mockup jetable | `gsd-sketch` |
 
 ## Mission multi-étapes

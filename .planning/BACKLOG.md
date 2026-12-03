@@ -1,133 +1,44 @@
-## Choisir la partition du planning AU DÉMARRAGE, pas après coup — demandé 2026-09-23
-
-**Statut : besoin exprimé par Samuel (session principale, 2026-09-23), non cadré.** À passer par
-`/gsd-discuss-phase` avant toute écriture de code — rien n'est décidé ici.
-
-**Le besoin, dans ses mots** : « on devrait pouvoir choisir si on partitionne ou pas dès le début,
-et proposer des skills et scripts pour ça. On doit faciliter le travail. »
-
-**Ce qui le motive, mesuré le jour même.** La partition réelle de ce dépôt (D-02, PR #94) a coûté
-**13 commits**. Le geste de partition lui-même tenait en une commande : `workstream create`. Tout
-le reste — l'essentiel — a consisté à réparer ce qui **supposait un planning unique** : la CI qui
-traitait la racine comme l'oracle de sa propre non-partition, le ledger d'exigences, `E4` de
-`check-mission-exit.sh`, `check-state-integrity`. Partitionner au démarrage n'économise pas la
-commande, il économise **cette réparation**, parce que rien n'a encore eu le temps de supposer le
-contraire.
-
-**Ce qui va dans le même sens** : ADR-069 interdit déjà de partitionner tant qu'une phase est en
-vol. Le seul moment structurellement sûr est donc le démarrage — la doctrine pointe déjà vers ce
-besoin sans le servir.
-
-**La réserve, à trancher au cadrage.** Partitionner un lab que personne ne travaille à plusieurs
-n'apporte rien et coûte : il faut passer `--ws` partout, ou vivre avec un pointeur qu'on oublie.
-La valeur apparaît quand **deux flux avancent en parallèle sur des périmètres disjoints** — c'est
-exactement le cas de ce dépôt avec Willy, et ce n'est pas le cas de la plupart des labs. Un
-« partitionner par défaut » serait une sur-ingénierie ; un « choix éclairé posé au bon moment »
-est le vrai besoin. La question à poser à l'initialisation n'est donc pas « veux-tu des
-workstreams ? » (jargon) mais « plusieurs personnes ou agents vont-ils travailler en parallèle sur
-des sujets séparés ? ».
-
-**Le piège à ne pas multiplier.** La partition de ce dépôt a laissé un angle mort déjà consigné
-plus bas dans ce fichier : un gate câblé en dur sur un compartiment laisse les autres **sans
-garde** (`ci.yml` vise `fiabilite`, `gouvernance` n'est jamais vérifié). Si VibeFlow se met à
-proposer la partition dès le départ, ce défaut se reproduira dans chaque lab qui accepte. Le
-remède connu — itérer sur les compartiments présents sur le disque, jamais revenir à une
-résolution par `GSD_WORKSTREAM` — devrait être livré **avec** la capacité, pas après elle.
-
-**Pistes, non arbitrées :**
-- Une question à l'initialisation d'un lab (`vibeflow-conductor`), formulée en langage d'usage et
-  non en jargon de moteur.
-- Des gabarits de gates et de CI **nés workstream-aware**, plutôt que réparés après coup.
-- Un skill qui porte le geste de bascule pour un lab déjà démarré, avec la précondition d'ADR-069
-  vérifiée par machine (aucune phase en vol) plutôt que rappelée en prose.
-- La partie distribuable existe déjà : le moteur `@opengsd/gsd-core` fournit `workstream
-  create/list` et `--ws` ; VibeFlow fournit déjà la doctrine (`workstreams.md`, ADR-069) et les
-  gardes (`check-divergence.sh`, `check-workstream-pointer.sh`, `workstream-policy.sh`). Le
-  manquant est **l'ergonomie du choix**, pas la mécanique.
-
-**Preuve d'usage à exiger au cadrage** : un lab neuf initialisé en mode partitionné dont les gates
-passent au vert sur **chaque** compartiment, sans réparation manuelle — sinon la capacité ne fait
-que déplacer les 13 commits chez l'utilisateur.
-
-<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-09-30.md — ## Traçabilité des arbitrages humains dans les messages de commit — ADOPTÉE 2026-09-10 -->
-## Les juges d'un artefact de planning ne gardent pas ce qu'on croit — mesuré 2026-09-23
-
-**Statut : constat mesuré, NON réparé. Différé volontairement** — réparer ici élargirait les Phases
-41.1/41.2 au-delà de leur périmètre (consigne de la session principale, 2026-09-23). Matrice établie
-sur fixtures jetables pendant la mission « généraliser le remède de partition »
-(`.planning/missions/2026-09-23-generalisation-remede-partition.md`).
-
-**1. `check-state-integrity.sh --file <chemin ABSOLU>` saute son invariant principal EN SILENCE.**
-Le script interpole `FILE_REL` verbatim dans `git show "$AGAINST_REF:$FILE_REL"` (l.201). Un chemin
-absolu fait échouer ce `git show` → `HAVE_BASELINE=0` → **l'invariant 1 (non-régression des
-compteurs, le cœur d'ADR-063) n'est jamais armé**. Il ne reste que le comptage des lignes `^Phase:`.
-Même fichier, même gate, deux verdicts :
-
-```
---file /abs/…/switched/STATE.md                  → « aucune référence à HEAD … invariant ignoré »  rc=0
---file .planning/workstreams/switched/STATE.md   → « current_phase introuvable »                   rc=2
-```
-
-C'est un **fail-open silencieux** : le gate rend vert ce qu'il devrait refuser, sans rien signaler.
-Découvert **deux fois indépendamment le même jour** — par la mesure de la matrice, et par un
-plan-checker frais qui constatait qu'une fixture de mutation était verte des deux côtés. La gravité
-tient au contexte : c'est le gate que la Phase 41.1 généralise à **tous** les compartiments.
-Généraliser un gate qui sait se taire, c'est généraliser le silence.
-
-**2. `check-dev-bootstrap.sh` est un ROUTEUR, pas un gate.** Son unique `exit 1` (l.241) est **à
-l'intérieur du programme `awk`** de `extract_frontmatter` : c'est le code de sortie de l'awk, donc le
-statut de retour de la fonction, jamais celui du script. Énumération des `exit` du script :
-`{"0":[100,122,301,328], "1":[241], "64":[95,101,108]}`. Deux compartiments identiques sauf
-`current_phase` rendent **le même rc=3** ; seul le stdout change (170 octets contre 0). Toute doctrine
-ou tout plan qui le compte comme un juge capable de refuser se trompe. *Sémantique inversée à
-connaître : pour ce script, `0` est le MAUVAIS état (démarrage incomplet).*
-
-**3. `status` n'est exigé par aucun juge au sens du code de sortie.** Son absence ne coûte que le
-signal `[gsd-engine]` (stdout 170 → 0 octet). Gardé par un signal, pas par un verdict.
-
-**4. `REQUIREMENTS.md` dans un compartiment n'est lu par AUCUN juge.** Les cinq juges interrogés —
-`check-state-integrity`, `check-dev-bootstrap`, `check-divergence`, `detect-gsd-engine`,
-`check-requirements-survival` — rendent des sorties **identiques** avec et sans lui. Le seul script
-qui le nomme vise `.planning/REQUIREMENTS.md` à la **racine**, exige un jalon clos, et plafonne à
-`rc=3`.
-
-> **Ne pas le retirer de la définition pour autant** (décision de la session principale, 2026-09-23) :
-> une exigence sans juge est une **dette à nommer, pas un champ à supprimer**. Le supprimer ferait
-> disparaître le besoin en même temps que le contrôle manquant. `REQUIREMENTS.md` reste dans WSAW-05 ;
-> ce qui manque, c'est son juge.
-
-**5. Aucune commande unique du moteur ne produit un compartiment pleinement conforme.**
-`workstream create` rend un stub (rc=2, `milestone` introuvable) ; `state.milestone-switch --ws`
-améliore mais ne suffit pas (rc=2, `current_phase` introuvable) ; `gsd-new-milestone --ws` n'est pas
-scriptable (workflow de 719 lignes, 7 gates `AskUserQuestion`, aucun drapeau de bypass). L'état qui
-satisfait tous les juges à la fois existe — il demande `state.milestone-switch` **plus** l'ajout à la
-main de `current_phase`, `status`, `ROADMAP.md` et d'au moins un dossier de phase cohérent.
-
-**Matrice mesurée** (fixture committée, chemins relatifs) :
-
-| état du compartiment | `check-state-integrity` | `check-dev-bootstrap` | `detect-gsd-engine` | `check-divergence` |
-|---|---|---|---|---|
-| stub nu (`workstream create`) | **2** | 0 `[bootstrap]` | 3 | 0 |
-| après `state.milestone-switch --ws` | **2** | 0 `[bootstrap]` | 0 | 0 |
-| idem + ROADMAP + REQUIREMENTS | **2** | 3 (stdout vide) | 0 | 0 |
-| conforme au sens WSAW-05 | **0** ✓ | 3 `[gsd-engine]` | 0 | 0 |
-| corrompu | **2** | 0 `[bootstrap]` | 3 | 0 |
-
-**TRANCHÉ le 2026-09-23** (décision de la session principale, sur remontée du manager) : le
-fail-open du point 1 est **fermé dans la Phase 41.1**. Ce n'est pas un élargissement de périmètre mais
-une **condition de validité de ce que la phase livre** — elle multiplie ce gate par N compartiments ;
-s'il sait rendre vert en sautant son invariant principal, elle industrialise un faux vert. Fermeture
-**au plus petit** : le chemin non résoluble est **rejeté** (code 64, erreur d'usage, message nommant
-la cause), jamais converti ni replié ; tout invariant sauté est **annoncé**, quel qu'en soit le
-motif ; et la fermeture se prouve par mutation — le même artefact fautif rend rouge en relatif et 64
-en absolu, et la fixture de `41.1-06` redevient discriminante.
-
-**Ce qui reste ouvert ici** : même une fois ce cas fermé, la **classe** « gate qui saute un invariant
-en silence » reste à balayer sur les autres gates du dépôt. C'est cette classe, et non l'instance,
-qui justifie cette entrée au backlog.
-
 # Backlog — idées différées (hors milestone courant)
 
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-10-16.md — ## Template d'agent installable s'appuyant sur dev-orchestrator — CLOS (2026-10-16) -->
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-10-16.md — ## Ligne d'index absente pour ADR-071 dans `docs/ADR.md` — DIFFÉRÉ (2026-09-18) — CLOS (2026-10-16) -->
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-10-16.md — ## `test-scaffold-docs.sh` cas 22 fige en dur le nombre de références d'un module — DIFFÉRÉ — CLOS (2026-10-16) -->
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-10-12.md — ## Combler les gaps de couverture inspirés du catalogue `agency-agents` — CLOS (2026-10-12) -->
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-10-08.md — ## Un gate câblé sur un seul compartiment de workstream laisse les autres sans garde — DIFFÉRÉ (2026-09-23) — CLOS (2026-10-08) -->
+
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-11-05.md — ## Emprunts qualité de code à Ponytail, pstack et thermo-nuclear review — INVESTIGUÉ 2026-10-10 — CLOS (2026-11-05, recherche tierce renvoyée à l'index de recherche) -->
+## Équivalent Codex des skills de modules Type 1 — consigné 2026-10-06
+
+**Statut : dette consignée par la Phase 41.4 (P414-D-03), non traitée : exige une modification de l'installeur.**
+**Constat.** Le Type 1 copie le SKILL.md seul : un `plugin/{mod}/agents/` serait installé et linté comme agent ; seuls les skills nichés Type 2 transportent `agents/openai.yaml`. Un skill Type 1 passé user n'aurait donc aucun équivalent Codex (`plugin/_internal/vibeflow-update.sh` l.2290-2322).
+**Modules concernés.** installer, planning-core, consolidator, infrastructure-audit, audit-architecture, kpi-analyst, mobile-test, software-architecture.
+**Issue de Q1 (plan 41.4-08).** Option (a), P414-D-17 : arbitrage Samuel, AskUserQuestion session principale, 2026-10-06 ; 0 skill user aujourd'hui (26 classés `vf-invocation: model`), donc aucune dette Codex active ; elle le devient au premier skill Type 1 passé user.
+
+**Absorbé : A2 — collision de nom entre scripts de modules (consigné 2026-09-25, Phase 42).** `plugin/_internal/vibeflow-update.sh` pose les scripts
+de TOUS les modules à plat dans un seul `.claude/scripts/` : un même nom de `.sh` porté par deux modules en écrase un silencieusement, sans diagnostic (dette antérieure
+à la Phase 42, même famille que CR-01 côté agents). Piste : diagnostic avant écrasement, ou namespacing par module. Déclencheur : premier incident réel de collision, ou revue de fond de l'installeur.
+
+## Routage « crée une PR / ship » vers gsd-ship contre « ouvrir une PR = geste VibeFlow » — consigné 2026-10-06
+
+**Statut : consigné par la Phase 41.4 (P414-D-16, décision du manager), non cadré — changer une route est hors périmètre de la phase.**
+
+**Constat.** `intent-routing.md:76` (ligne 77 depuis les ajouts de la Phase 41.4) route « crée une PR / ship » vers `gsd-ship` ; `GSD-PIPELINE.md:122` et `mission-contracts.md` §Isolation de branche font de l'ouverture de PR un geste de l'équipe, désormais contrôlé par E3 avec le merge-danger call (POCK-06). Aucune route n'a changé.
+
+**À trancher au cadrage.** Une demande « crée une PR » en conversation doit-elle aller à `gsd-ship` (PR sans merge-danger call ni contrôle E3) ou au geste de l'équipe ?
+
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-09-30.md — ## Traçabilité des arbitrages humains dans les messages de commit — ADOPTÉE 2026-09-10 -->
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-10-08.md — ## Choisir la partition du planning AU DÉMARRAGE, pas après coup — demandé 2026-09-23 — CLOS (2026-10-08) -->
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-10-12.md — ## Convergence de contenu à l'update de module (manifeste par module) — CLOS (2026-10-12) -->
+## Classe « un gate conclut sans avoir jugé » (juges d'artefact de planning, nettoyage auto-déclaré, énumération de compartiments, `check-machine-paths.sh`) — DIFFÉRÉ (2026-11-05)
+
+**Fusion du 2026-11-05** (arbitrage Samuel, AskUserQuestion session principale, 2026-11-05 : « Les 6 fusions (Recommandé) », F4). Même famille (« une preuve incapable de rendre rouge ») ; le dernier cas est neuf et prouvé. Texte intégral des sujets absorbés : `.planning/archives/backlog/racine-BACKLOG-2026-11-05.md`, aux titres cités. Priorité P2 pour le cas de `check-machine-paths.sh`, P3 pour le reste.
+
+- **`scripts/check-machine-paths.sh` : vert sous macOS, rouge sous Linux — en cours de correction, mandat séparé, 2026-11-05** (arbitrage Samuel, AskUserQuestion session principale, 2026-11-05 : « Corriger maintenant (Recommandé) » ; il reste ouvert jusqu'au merge du correctif). Origine : Phase 70, deux fois, des chemins `/Users/<user>/…` dans les plans passaient en local et rougissaient en CI Linux (plans corrigés en `c7217940`). **Cause démontrée le 2026-11-05** sur un dépôt jetable : l'awk de macOS (20200816), en locale UTF-8, s'arrête au premier octet non UTF-8 (`towc: multibyte conversion failure`, rc 2) ; la ligne 125 lance `xargs -0 awk` sans `LC_ALL=C`, avec `2>/dev/null` et sans contrôle du rc, donc les fichiers suivants du lot passent non balayés (1 chemin sur 3 vu en `C.UTF-8`, 3 sur 3 en `LC_ALL=C`). L'hypothèse d'origine (lots d'arguments, octets non ASCII) est précisée, celle d'un « compte local invisible » n'est pas ce que montre la sonde. Correctif : `LC_ALL=C`, rc d'awk contrôlé, témoin rouge.
+- **Juges d'un artefact de planning** (absorbé : « Les juges d'un artefact de planning ne gardent pas ce qu'on croit », mesuré 2026-09-23). Instance du point 1 FERMÉE (`7ba80d1f`, Phase 41.1 : `check-state-integrity.sh:118-121`, rc 64 sur chemin absolu), classe OUVERTE : balayer les autres gates qui sautent un invariant en silence. Points 2 à 5 non re-mesurés depuis le 2026-09-23 : `check-dev-bootstrap.sh` est un routeur (0 y est le MAUVAIS état) ; `status` exigé par aucun juge ; `REQUIREMENTS.md` d'un compartiment lu par aucun juge (dette à nommer, jamais un champ à supprimer, décision de la session principale du 2026-09-23) ; aucune commande unique du moteur ne produit un compartiment conforme. La matrice des cinq états est dans l'archive du 2026-10-12.
+- **Gate de nettoyage auto-déclaré** (absorbé : « `check-agents.sh` ne couvre que les chemins auto-déclarés par un protocole de spike, pas l'état réel du disque », 2026-09-15). Le gate du spike SKIL-01 (`34-02-PLAN.md:237`, `34-VALIDATION.md:55`) est passé vert avec trois résidus sur disque. Forme attendue : recherche élargie de l'état réel (cache plugins, `~/.claude.json`, registres), jamais une liste auto-déclarée, avec mutation rouge prouvée. Absorbé là : un bloc `<verify><automated>` qui écrase un script réel sans `trap` (`25-02-PLAN.md:154`) se durcit par `trap ... EXIT INT TERM`. Déclencheur : le prochain plan qui pose un gate de nettoyage.
+- **`vf_ws_enumerate`** (absorbé : « Pour Samuel : `vf_ws_enumerate` ne restitue pas fidèlement un compartiment à saut de ligne », 2026-09-28, propriétaire Samuel). `plugin/planning-core/scripts/workstream-policy.sh:305-306` : `printf '%s\n' "$(cd …)"` puis `found=1` sans condition ; un compartiment à saut de ligne, ou sans bit `x`, devient invisible sans diagnostic et `detect-gsd-engine.sh` (priorité 2bis) rend 3 « terrain libre ». Même trou dans `check-planning-state.sh` (~L136-141, compteur gonflé). Piste : délimiteur NUL des deux côtés, ou rc de `cd` testé avant d'émettre. Déclencheur : la prochaine évolution de ces deux fichiers.
+
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-11-05.md — ## Les juges d'un artefact de planning ne gardent pas ce qu'on croit — mesuré 2026-09-23 — CLOS (2026-11-05, fusionné dans Classe gate qui conclut sans juger) -->
 ## Formats de sortie hétérogènes entre les 12 suites de `dev-orchestrator` — DIFFÉRÉ
 
 **Capturé :** 2026-08-18, hygiène documentaire de clôture de la Phase 18 (mandat vf-coder). Hors
@@ -136,612 +47,81 @@ périmètre de cette phase (aucun code de test n'est touché) — remonté sans 
 **Le défaut :** chaque suite de `plugin/dev-orchestrator/scripts/tests/` imprime son bilan dans un
 format textuel différent. Mesuré en ré-exécutant les 12 suites (2026-08-18) :
 
-- `== résultat : N ok, 0 ko ==` (minuscules) — **7 suites** : `test-check-dev-bootstrap.sh`,
-  `test-check-doc-drift.sh`, `test-check-gsd-config.sh`, `test-check-gsd-engine.sh`,
-  `test-check-requirements-survival.sh`, `test-discover-unintegrated-docs.sh`,
-  `test-restore-requirements-ledger.sh`.
-- `== résultat : N OK / 0 KO ==` — **1 suite** : `test-hook-exit-contract.sh`.
-- `== résultat : N OK / 0 KO / 0 SKIP ==` — **1 suite** : `test-dev-orchestrator.sh` (sur-ensemble
-  textuel du format précédent : un collecteur qui grep la sous-chaîne `OK / 0 KO` capte les DEUX
-  formats à tort comme s'ils étaient identiques).
-- `== Résultat : N OK, 0 KO, 0 SKIP ==` (majuscule `R`, virgules) — **1 suite** :
-  `test-check-hook-paths.sh`.
-- `== bilan : N cas — N OK / 0 KO ==` — **1 suite** : `test-check-capability-activation.sh`.
-- `  Bilan : N OK, 0 KO` (indenté, majuscule `B`, sans délimiteurs `==`, virgule plutôt que `/`) —
-  **1 suite** : `test-inject-mcp-tools.sh`. Correction d'un a priori du mandat de cadrage : ce
-  script **imprime bien un compteur** (contrairement à l'hypothèse initiale « n'imprime aucun
-  compteur, ne se vérifie qu'au code de sortie ») — mais dans un 6ᵉ format textuel qui ne
-  correspond à aucun des cinq autres, donc tout aussi invisible à un collecteur calé sur l'un des
-  cinq.
-
-Soit **6 formats textuels distincts sur 12 suites**, toutes vertes à l'exécution directe
-(`bash <suite>.sh`, exit 0 partout, re-vérifié le 2026-08-18). Tout script de collecte qui filtre
-sur UN motif littéral (grep exact ou substring) classera à tort en échec — ou pire, en silence
-absent des deux côtés — les suites qui n'emploient pas ce motif précis. Le risque est bidirectionnel :
-faux KO sur une suite verte (motif absent) ET faux vert par sous-chaîne partagée (le cas `résultat :
-N OK / 0 KO` capté par erreur dans `résultat : N OK / 0 KO / 0 SKIP`).
+Six formats distincts sur 12 suites : `== résultat : N ok, 0 ko ==` (7 suites), `== résultat : N OK / 0 KO ==` (1), le même suivi de `/ 0 SKIP` (1, sur-ensemble textuel du précédent),
+`== Résultat : N OK, 0 KO, 0 SKIP ==` (1), `== bilan : N cas — N OK / 0 KO ==` (1), `  Bilan : N OK, 0 KO` (1, `test-inject-mcp-tools.sh`). Suites nommées : détail archivé.
+Toutes vertes à l'exécution directe (2026-08-18). Un collecteur calé sur UN motif littéral classe à tort en échec, ou en faux vert par sous-chaîne partagée (`OK / 0 KO` dans `OK / 0 KO / 0 SKIP`).
 
 **Piste de fix :** un unique contrat de sortie machine-lisible (ex. une dernière ligne
 `RESULT: pass=N fail=N skip=N` commune aux 12 suites, imprimée en plus — jamais à la place — du
 libellé humain existant, cf. `feedback_libelles-ok-geles.md` : les libellés `ok` gelés s'ajoutent,
 ne se réécrivent jamais). Un collecteur se cale alors sur ce contrat unique, jamais sur la prose.
 
-## `save()` de `dag.sh` sans verrou ni écriture atomique — lost update silencieux — DIFFÉRÉ
+**Absorbé, LIVRÉ : `test-scaffold-docs.sh` cas 22** (consigné 2026-09-15, Phase 40). L'attendu est dérivé du dossier au lieu d'un littéral, `8f22fa61` (`plugin/conductor/scripts/tests/test-scaffold-docs.sh:275-277`). Texte d'origine : `.planning/archives/backlog/racine-BACKLOG-2026-11-05.md`, § « Détail historique des entrées réécrites ».
 
-**Capturé :** 2026-08-17, demande explicite de Samuel après le rapport d'exécution de la
-Phase 33 (finding pré-existant remonté par la revue de mission, provenance vérifiée commit
-par commit — hors périmètre 33, non corrigé).
+**Absorbé : faux rouge local de `plugin/_internal/tests/test-vibeflow-update.sh` (constaté 2026-09-28, Phase 44).** Le garde-fou « `~/.claude` intact » compte
+`~/.claude/skills/synced/`, que le runtime réécrit pendant le test (`.last-complete-round`, `manifest.json`) : 1510/1509 puis 1509/1510 sur HEAD `72eb408`, vert sur un export figé à `424cb23`.
+Même classe : un verdict de suite lu sur un signal instable. Propriétaire : Samuel. Déclencheur : prochaine évolution de ce test ou de son garde-fou, ou un faux rouge bloquant une CI/un push.
 
-**Le défaut :** `save()` dans `dag.sh` réécrit le fichier de DAG sans verrou ni écriture
-atomique (pas de write-to-temp + rename, pas de lock). Deux writers concurrents produisent un
-**lost update silencieux** : le dernier écrase le premier sans erreur ni trace. C'est le
-finding pré-existant le plus sérieux de la revue Phase 33, précisément parce que `dag.sh` est
-conçu pour le **dispatch parallèle** — les managers marquent des nœuds pendant que des vagues
-tournent, et depuis la Phase 33 `mark` écrit aussi `progress_epoch` (D-33-A), ce qui multiplie
-les écritures concurrentes sur le même fichier.
+Texte intégral : `.planning/archives/backlog/racine-BACKLOG-2026-10-16.md` § Détail historique des entrées condensées.
 
-**Piste de fix :** écriture atomique (temp + `mv` sur le même filesystem) au minimum ;
-verrouillage type mutex du driver-lock (mécanisme déjà éprouvé en Phase 32, `ln_atomic`) si la
-mesure montre des collisions réelles. La preuve devra être un cas de concurrence réel rouge
-sous mutation, pas un test d'API — même exigence que T46 (Phase 32).
+## `save()` de `dag.sh` : lost update entre deux `mark` concurrents et trois findings voisins — DIFFÉRÉ
 
-**Findings voisins de la même revue, à considérer dans le même lot :** `sanitize_field()`
-incomplet sur les caractères de contrôle · `vf_guard_unavailable()` sans validation d'argument
-· TOCTOU sur le `takeover` legacy (tous tracés au rapport
-`.planning/missions/2026-08-17-phase-33-watchdog-notifications.md`, §findings pré-existants).
+**Capturé :** 2026-08-17, demande explicite de Samuel après le rapport d'exécution de la Phase 33 (finding pré-existant de la revue de mission, hors périmètre 33). Réécrit le 2026-11-05 sur ce qui reste ; texte d'origine : `.planning/archives/backlog/racine-BACKLOG-2026-11-05.md`, § « Détail historique des entrées réécrites ».
 
-## Gate machine sur l'observance de `mission-flow.md` (Phase 33, S1 option (c)) — DIFFÉRÉ
+**Livré :** l'écriture atomique de `save()` (fichier temporaire, fsync, `os.replace`) par `5d535143` (plan 67-01, PR #187, v2.75.0), et l'écriture de la cible d'un DAG lien symbolique par `0a2c8329` (`plugin/conductor/scripts/dag.sh:149-171`).
 
-**Capturé :** 2026-08-17, pendant la correction de coordination de la Phase 33 (mandat vf-coder,
-2ᵉ plancheck externe). Décision Samuel : l'option (b) — financer une preuve de protocole réel
-(`driver-lock.sh heartbeat` réel, D25 en 33-03) — a été retenue et livrée pour fermer S1. L'option
-(c) ci-dessous a été explicitement écartée pour la Phase 33, mais versée en reliquat plutôt que
-laissée tomber.
+**Reste (a), le lost update :** `save()` réécrit le fichier de DAG sans verrou ; deux `mark` concurrents font une lecture-modification-écriture et le dernier écrase le premier, sans erreur ni trace. `dag.sh` sert le dispatch parallèle, et `mark` écrit aussi `progress_epoch` (D-33-A). La piste conditionnait le verrou (type mutex du driver-lock, `ln_atomic`, Phase 32) à une mesure de collisions réelles, jamais faite. La preuve devra être un cas de concurrence réel rouge sous mutation, pas un test d'API (même exigence que T46, Phase 32).
 
-**Ce qu'elle proposait :** armer une contrainte MACHINE sur la doctrine de `mission-flow.md`, à
-l'image de `check-agents.sh` (module `conductor`) — un gate qui vérifierait que le protocole de
-heartbeat amendé (D-33-E, cadence indépendante des transitions de nœud) est réellement OBSERVÉ par
-les managers en usage réel, pas seulement écrit dans la doctrine.
+**Reste (b), les findings voisins de la revue de la Phase 33, non re-sondés :** `sanitize_field()` incomplet sur les caractères de contrôle ; `vf_guard_unavailable()` sans validation d'argument ; TOCTOU sur le `takeover` legacy (`.planning/missions/2026-08-17-phase-33-watchdog-notifications.md`, § findings pré-existants). Priorité P3.
 
-**Motivation exacte pour la différer (pas juste « pas le temps ») :** un critère `grep -c 'D-33-E'
-mission-flow.md >= 1` prouve qu'un paragraphe existe dans la doctrine, JAMAIS qu'il est observé —
-l'émetteur du heartbeat est un agent LLM obéissant à un paragraphe de prose, pas un mécanisme
-machine-vérifiable au sens où `check-agents.sh` vérifie une structure de fichier. Construire un
-vrai gate d'observance demanderait d'instrumenter le comportement réel des managers en session (pas
-seulement leur doctrine écrite) — un chantier distinct de la correction de coordination en cours,
-qui mérite son propre cadrage plutôt qu'un geste improvisé en fin de mandat.
-
-**Déclencheur de resurgence :** une régression constatée où le protocole D-33-E amendé n'est PAS
-suivi en pratique (heartbeat toujours émis au même tour que `mark`, malgré la doctrine), ou une
-décision explicite d'investir dans l'observabilité comportementale des managers.
-
-## Alignement « AI Agents in Depth » (Bojie Li) — milestone candidat — INVESTIGUÉ
-**Capturé :** 2026-08-15 · **Investigué :** 2026-08-15 (5 agents : 4 lecteurs couvrant les 10
-chapitres + 1 inventaire VibeFlow) → **rapport : `reports/research/2026-08-15-ai-agent-book-alignement.md`**
-
-**Verdict** : livre sérieux (retour Pine AI, ablations chiffrées) ; VibeFlow convergent sur ≥ 8
-mécanismes majeurs (manager pattern, digest/handoff, veto de rubric, isolation worktree, knowledge
-as code, seuil de proportionnalité multi-agents…) — le livre **valide** plusieurs refus (MemPalace,
-compaction). **4 gaps actionnables**, par impact : (1) **juges à vision** — aucun juge ne voit un
-rendu, le livre chiffre le feedback visuel à +17/+48 pts et 26→52 % ; (2) **calibration des juges**
-(gold set, kappa > 0,7, Pass^k) ; (3) juge hétérogène cross-famille (anti-Goodhart, spike d'abord) ;
-(4) lentille KV-cache dans le validator. Plus un volet doctrine : distiller la théorie nommée
-(Constrain/Verify/Correct, échecs byzantins, MAST, evidence ≠ instructions) dans `plugin/reference/`.
-
-**But exprimé (Samuel)** : améliorer les pratiques similaires au livre, ajouter théorie + pratique,
-combler les gaps — **priorité aux juges design** (gap 1).
-
-**Structure candidate** : milestone « alignement agent-book » en 3 phases + 1 spike (juges à
-vision → calibration → doctrine augmentée ; spike juge hétérogène) — détail §5 du rapport.
-
-**Déclencheur de resurgence :** clôture ou jalon de fiabilite-v1.0, ou décision explicite.
-
-## Investiguer ICM (Interpretable Context Methodology) — « folder structure as agent architecture » — INVESTIGUÉ
-**Capturé :** 2026-08-15 · **Investigué :** 2026-08-15 (deep-search 4 agents) →
-**rapport : `reports/research/2026-08-15-icm-deep-search.md`**
-
-**Verdict** : rien à adopter tel quel (pas de benchmark, traction dans l'orbite commerciale de
-l'auteur, mono-agent linéaire — le team-kernel est structurellement au-dessus), mais **5
-mécanismes à distiller**, priorisés dans le rapport : G1 tables « Load / Do NOT Load » (anti-
-chargement déclaré), G2 CONTEXT.md par compartiment + `_index.md` de scaling, G3 sync anti-drift
-carte↔disque (frappe la plaie documentée n°1 du repo), G4 lab-starters clonables à placeholders
-pour `vf-new-lab` (recoupe les items `agency-agents` et « Template d'agent installable »), G5
-Edit-Source Principle dans la doctrine des managers. Suites à arbitrer — voir §7 du rapport.
-
-ICM remplace l'orchestration au niveau framework par la **structure du filesystem** : des dossiers
-numérotés représentent les étapes d'un workflow, des fichiers markdown portent les prompts et le
-contexte qui disent à UN agent quel rôle jouer à chaque étape. Deux fichiers racine (`IDENTITY.md`,
-`CONTEXT.md`) éliminent les tours perdus en « let me explore your filesystem » ; chaque étape opère
-sous un contrat strict (inputs / process / outputs) sur une hiérarchie de contexte à 5 couches ;
-les artefacts intermédiaires inspectables SONT le canal de communication entre étapes.
-
-**Sources :**
-- Papier : [arXiv 2603.16021](https://arxiv.org/abs/2603.16021) — *Interpretable Context
-  Methodology: Folder Structure as Agent Architecture* (Van Clief & McDermott, mars 2026, étendu
-  du pattern « LLM knowledge base » de Karpathy)
-- Repo de référence : [RinDig/Interpretable-Context-Methodology](https://github.com/RinDig/Interpretable-Context-Methodology)
-- Template model-agnostic : [ktnCodes/icm-template](https://github.com/ktnCodes/icm-template)
-
-**Angle VibeFlow à investiguer :** VibeFlow fait déjà du « filesystem as architecture » de fait
-(`.planning/`, modules toggables, digests de mission, rapports typés sur disque) mais avec une
-orchestration multi-agents par-dessus (team-kernel). Questions : que valide/invalide le papier de
-notre approche ? Le contrat par étape (CONTEXT.md à 5 couches) a-t-il quelque chose à apprendre à
-nos plans de bataille / mandats ? Le modèle mono-agent + dossiers numérotés est-il un concurrent,
-un complément (labs non-dev simples ?), ou une source de patterns à distiller ?
-
-**Reste ouvert :** l'arbitrage des 5 gains (G1-G5) — aucun n'est engagé ; le rapport les classe
-par levier/coût. Déclencheur naturel : prochaine évolution de `vf-new-lab`, de `scaffold-docs.sh`,
-du team-kernel ou de la chaîne validator.
-
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-11-05.md — ## Gate machine sur l'observance de `mission-flow.md` (Phase 33, S1 option (c)) — DIFFÉRÉ — CLOS (2026-11-05, abandonné) -->
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-11-05.md — ## Alignement « AI Agents in Depth » (Bojie Li) — milestone candidat — INVESTIGUÉ — CLOS (2026-11-05, recherche tierce renvoyée à l'index de recherche) -->
 <!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-09-30.md — ## Notifications de progression des agents managers — CLOS -->
-## Convergence de contenu à l'update de module (manifeste par module)
-**Capturé :** 2026-07-26 · **Origine :** update réel de la machine 2.23.0 → 2.36.0
-
-L'engine `update` re-matérialise le contenu du module mais **ne supprime pas** les fichiers que
-la nouvelle version ne livre plus : les 12 verbes-façades de dev-orchestrator v1.x ont survécu
-à l'update v2.1.1 dans `~/.claude/skills/` (nettoyés à la main), ressuscitant le double
-catalogue que la bascule agentique a tué. Remède proposé : l'engine écrit un **manifeste des
-chemins posés** par module à l'install (`.claude/scripts/.vibeflow-manifest-<module>`), et
-`update` supprime les chemins de l'ancien manifeste absents du nouveau (avec backup). Tests :
-update d'un module dont une skill a disparu → skill retirée du lab.
-
 <!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-09-30.md — ## check-agents : périmètre des agents tiers (gsd-*, autres chaînes) — CLOS -->
 <!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-09-30.md — ## Skill-installer global (multi-agents) — CLOS -->
-## Template d'agent installable s'appuyant sur dev-orchestrator
-**Capturé :** 2026-06-06 · **À explorer :** quand un besoin réel d'agent de domaine apparaît
-
-Fournir un **module « agent starter »** (type `agent-only`, ex. `dev-agent-starter`) qu'un
-utilisateur coche dans `/vibeflow-install` pour poser un agent dev prêt à l'emploi qui pilote le
-pipeline VibeFlow. Install « facile » assurée par `requires: ["dev-orchestrator"]` (fermeture
-transitive). ⚠️ *Note 2026-07-26 : les « verbes `/vf-*` » cités dans cet item ont été supprimés en
-v2.33.0 (bascule agentique) — la prémisse est à retraduire en « l'agent invoque directement les
-skills gsd-* » avant toute reprise.*
-
-**Contraintes techniques déjà établies (cette session) :**
-- **Pas d'imbrication de sous-agents** en Claude Code : l'agent ne peut PAS déléguer à l'agent
-  `vibeflow-dev`, et les `/vf-*` → GSD spawnent eux-mêmes des sous-agents. Donc l'agent template
-  ne fonctionne pleinement que lancé comme **agent principal** (`claude --agent`).
-- Le pont propre = l'agent **invoque les skills `/vf-*`** (il hérite du `Skill` tool), il ne
-  délègue pas agent→agent.
-- Mécanisme d'install natif déjà en place : `vibeflow-update.sh` pose `AGENT.md` →
-  `.claude/agents/<mod>.md` + `references/` → `.claude/agents/<mod>-references/`.
-
-**Question ouverte à trancher AVANT de construire :** qu'est-ce que cet agent fait **de plus** que
-`vibeflow-dev` ? S'il ne fait que router à l'identique, il le duplique. → passer par un court
-brainstorming (périmètre + valeur ajoutée + nom du module) avant tout code.
-
-**Pourquoi différé :** pas de besoin concret aujourd'hui ; `dev-orchestrator` couvre déjà l'usage
-direct (agent `vibeflow-dev` + `/vf-*`).
-
-**Déclencheur de resurgence :** apparition d'un vrai cas d'agent spécialisé (de domaine) à
-distribuer aux utilisateurs.
-
-## Combler les gaps de couverture inspirés du catalogue `agency-agents`
-**Capturé :** 2026-07-20 · **À explorer :** au prochain arbitrage d'extension de périmètre
-
-> **Source :** [`msitarzewski/agency-agents`](https://github.com/msitarzewski/agency-agents) —
-> catalogue MIT de 230+ agents-personas Claude Code (`.md` + frontmatter YAML natif), rangés en
-> ~12 divisions. Companion app multi-outils :
-> [`msitarzewski/agency-agents-app`](https://github.com/msitarzewski/agency-agents-app).
-> Modèle « catalogue plat sans orchestration » — **à ne PAS importer tel quel** (densité
-> incompatible ADR-029, aucune gouvernance `conductor`). Valeur = **source d'inspiration et de
-> personas à distiller**, surtout pour élargir vers des labs non-dev.
-
-**Cadrage.** Le cœur VibeFlow (Engineering, Design, Project Management, Marketing/Content) est
-déjà couvert et **supérieur** (orchestration gouvernée vs catalogue). Rien à importer là. Ce qui
-suit ne concerne que les gaps réels, distillés depuis leur taxonomie.
-
-**Mapping divisions → modules (au 2026-07-20) :**
-
-| Division agency-agents | Module VibeFlow | Statut |
-|---|---|---|
-| Engineering | `dev-orchestrator`, `software-architecture` | ✅ Couvert |
-| Design | `design-orchestrator` | ✅ Couvert |
-| Project Management | `planning-core`, `conductor`, `kpi-analyst`, `consolidator` | ✅ Couvert |
-| Marketing / Content | `content-bundle`, `growth-bundle` | ✅ Couvert |
-| Testing | `mobile-test`(-team) | 🟡 Mobile only, expérimental |
-| Security | `infrastructure-audit`, `audit-architecture` (+ agent `vf-auditer` du dev-orchestrator) | 🟡 Audit oui ; pas incident/compliance |
-| Sales | `business-pilot-bundle` (blueprint commercial) | 🟡 Granularité fine à dériver |
-| Product | `planning-core` + `business-pilot-bundle` | 🟡 Pas de module product first-class |
-| Paid Media | `growth-bundle` (crochet par canal) | 🟡 Crochet oui, blueprints non |
-| Support | — | ❌ Manquant |
-| Spatial / Game / Healthcare / GIS / Academic | `vf-new-lab` (dérivation) | ❌ Niche, pas de module |
-
-**Pistes priorisées (valeur/effort décroissant) :**
-1. **`web-test-team`** — test-team web/e2e (Playwright) calqué sur `mobile-test-team`
-   (Pattern 12, workers cloisonnés). Comble un trou de **notre propre chaîne dev** (seul test réel
-   = mobile). Usage interne immédiat → priorité #1.
-2. **Extensions Sales + Paid Media** des bundles existants — crochets déjà présents
-   (`business-pilot-bundle`, `growth-bundle/par-canal`), il ne manque que des blueprints. Leurs
-   personas SDR/discovery/proposal et PPC/programmatic sont directement inspirants à distiller.
-3. **`SupportFlow`** — nouveau bundle métier (customer service / analytics / legal) si l'on vise
-   les labs non-dev. Aucun équivalent aujourd'hui.
-
-**Ce qu'on n'en prend PAS :** le catalogue plat, la densité, tout copier-coller direct dans
-`plugin/`. Chaque geste passe par `check-agents.sh` (ADR-044) + ADR-029 + le brainstorming de
-périmètre avant tout code.
-
-**Pourquoi différé :** aucun besoin bloquant aujourd'hui ; le cœur couvre l'usage courant. C'est
-de l'élargissement de périmètre, à arbitrer selon la stratégie produit.
-
-**Déclencheur de resurgence :** décision d'élargir VibeFlow (test web dans la chaîne dev, ou
-ouverture à des labs non-dev Sales/Support/Paid) — six des onze divisions désormais `refuser`
-faute de preuve D-02 (voir bloc du 2026-09-15 ci-dessous) : leur déclencheur précis est la
-découverte d'un incident documenté, d'une demande externe ou d'un bug récurrent nommé sur l'une
-d'elles, pas une simple décision d'élargir dans l'abstrait. `web-test-team` (Testing) reste
-`reporter`, sur la dépendance AGTS-02 déjà suivie au ROADMAP (Phase 34).
-
-**Verdict par gap — 2026-09-15 (Phase 34, audit AGTS-01, `34-AUDIT-AGTS.md`).** Matrice
-re-mesurée contre le parc réel de `plugin/` (31 fichiers, corpus mesuré identique à la matrice
-d'origine ci-dessus) : Engineering / Design / Project Management / Marketing-Content restent
-`sans objet` (déjà couverts) ; Testing (`web-test-team`) est `reporter`, sur dépendance à
-AGTS-02 déjà suivie au ROADMAP, pas re-arbitrée ici ; les six divisions restantes (Security,
-Sales, Product, Paid Media, Support, Spatial/Game/Healthcare/GIS/Academic) sont `refuser` faute
-de preuve au sens de la règle de preuve du milestone (D-02) — le ❌/🟡 du catalogue seul ne
-suffit pas, il faut un incident documenté, une demande externe ou un bug récurrent, et aucun des
-six n'en a un. Zéro agent créé, zéro persona importée (D-01). Détail des six refus, gap par gap,
-et condition exacte de réouverture : `34-AUDIT-AGTS.md` §§ « Gaps refusés » et « Limite de la
-recherche de preuve ». Aucun item BACKLOG distinct créé par cette note (zéro verdict `combler`,
-`34-AUDIT-AGTS.md` § « Items backlog à créer »).
-
-## AGTS-02 — sortie d'expérimental de `mobile-test`(-team) : REPORTÉE avec trace
-
-**Capturé :** 2026-09-15 (Phase 34, run réel piloté par l'équipe, `34-RUN-MOBILE.md`) ·
-**À explorer :** dès que le déclencheur de reprise ci-dessous est levé
-
-**Cadrage.** Premier run réel joué le 2026-09-15 sur `Scroll-Off/frontend` (iOS, cible
-`8BD53E84-B5BF-482A-8FE5-6A9980555951`) : chapeau `> **Statut** : ROUGE` (`PIPELINE: VERT` — la
-mécanique du module fonctionne — mais `EQUIPE: ROUGE` — 6/10 flows restent en échec après un
-cycle de fix réel, dont un signal d'alarme absolu sur `lot5_scrolls_scale_native_header` : écran
-de login affiché au lieu de l'écran natif attendu, arrêt immédiat sans retentative, conformément
-au mandat). La condition de sortie du statut expérimental (`plugin/mobile-test/README.md` §
-Limites, `plugin/mobile-test-team/README.md` § Limites) n'est donc pas atteinte. AGTS-02 est
-**reportée**, jamais abandonnée en silence (D-05) : sa case reste décochée au ledger des
-exigences, et sa reprise est conditionnée au déclencheur ci-dessous.
-
-**Pourquoi différé :** la règle absolue du mandat de ce run interdit toute retentative dès la
-détection d'un écran de login inattendu. La cause (session authentifiée perdue vs bug de
-robustesse de `fetchRenewToken`) est un sujet **du projet Scroll-Off**, pas de VibeFlow.
-
-**Scroll-Off exclu du périmètre VibeFlow** (arbitrage Samuel, session principale, 2026-09-15 :
-« ça n'a rien à voir ») : ce dépôt ne porte plus aucune vérification, aucun déclencheur ni
-aucune action à faire sur Scroll-Off (Keychain du simulateur, backend, commit Metro). La trace
-`34-RUN-MOBILE.md` reste une **archive** du run joué, non réécrite.
-
-**Déclencheur de reprise :** un lab mobile Expo/React Native **désigné explicitement par Samuel,
-hors Scroll-Off**, avec une session reproductible sans intervention humaine — ou Scroll-Off
-re-désigné par un arbitrage explicite. Tant qu'aucun lab n'est désigné, AGTS-02 reste reportée
-avec trace (D-05), sa case décochée au ledger, et `web-test-team` non construite. Le protocole
-de sortie d'expérimental (`plugin/mobile-test/README.md` § Limites,
-`plugin/mobile-test-team/README.md` § Limites) et la doctrine « prérequis manquant = arrêt
-propre, jamais d'installation à la volée » (34-CONTEXT D-05) restent inchangés.
-
-## check-agents.sh ne couvre que les chemins auto-déclarés par un protocole de spike, pas l'état réel du disque
-**Capturé :** 2026-09-15 (audit de la mission Phase 34, arbitrage Samuel, AskUserQuestion session
-principale, 2026-09-15) · **À explorer :** prochain durcissement de gate touchant au nettoyage
-d'un protocole jetable (spike, sonde, plugin de mesure)
-
-**Constat.** Le gate automatisé de nettoyage du spike SKIL-01 (`34-02-PLAN.md:237`, bloc
-`<automated>` de la tâche 2, référencé par `34-VALIDATION.md:55`) ne vérifie que les chemins
-**auto-déclarés par le protocole lui-même** (la liste « chemin supprimé : … » construite au fur
-et à mesure de la pose), jamais l'état réel du disque. Ce gate est passé **VERT** (commit
-`81dcc03`) alors que **trois résidus** subsistaient après la clôture initiale du spike : le cache
-disque du plugin sous `~/.claude/plugins/cache/`, une entrée orpheline dans `~/.claude.json`, et
-les transcripts de session sous `~/.claude/projects/`. Ils n'ont été trouvés que par une
-recherche élargie (`find ~/.claude -iname "*skil01*"`), hors protocole — détail complet et
-preuve machine : `34-SPIKE-SKIL.md` §§ « Résidus trouvés après le premier passage » et
-« Purge ».
-
-**Pourquoi c'est une dette structurelle, pas un incident clos.** Le résidu de ce spike précis a
-été purgé (deux gestes distincts, un troisième laissé intact sur arbitrage explicite de Samuel —
-voir `34-SPIKE-SKIL.md` § « Purge »). Mais le **gate lui-même** reste le même patron qu'avant :
-une liste auto-déclarée n'est pas une vérification, elle ne peut par construction jamais
-constater ce qu'elle n'a pas elle-même énuméré (« une preuve incapable de rendre rouge »). Un
-futur protocole du même patron (spike jetable, sonde, plugin de mesure) repasserait vert avec le
-même trou.
-
-**Forme attendue du correctif :** une vérification de nettoyage par **recherche élargie de
-l'état réel du disque** (cache plugins, `~/.claude.json`, registres) — jamais une liste
-auto-déclarée par le protocole qu'elle est censée vérifier — avec **mutation rouge prouvée** (un
-résidu injecté hors de la liste auto-déclarée doit faire échouer le gate).
-
-**Pourquoi différé :** le plan 34-02 reste une archive exécutée non modifiée (arbitrage explicite
-de Samuel, même canal et date) — ce n'est pas ce plan-là qui se corrige, c'est le patron de gate
-qui doit être durci au prochain protocole du même genre.
-
-**Déclencheur de resurgence :** prochain plan qui pose un gate de nettoyage automatisé pour un
-protocole jetable (spike, sonde, plugin de mesure, agent de sonde) — reprendre cet item avant
-d'écrire ce gate, pas après.
-
-## Budget des SKILL.md et du bootstrap — sans enforcement machine (différé de la Phase 25, 2026-09-15)
-
-**Capturé :** 2026-09-15, clôture de la première PR de la Phase 25 (mandat vf-coder, plan 25-03).
-Hors périmètre de BUDG-01 (D-03) — la phase a délibérément limité sa portée aux agents distribués.
-
-**Le défaut :** ADR-029 borne aussi les `SKILL.md` à 500 lignes et le bootstrap à 2000 tokens, mais
-aucun gate distribué ne mesure ni l'un ni l'autre — `plugin/conductor/scripts/check-instruction-budget.sh`
-ne couvre que `plugin/*/agents/*.md` et `plugin/*/AGENT.md` (glob à un seul niveau, D-03).
-
-**Déclencheur de reprise :** le gate `check-instruction-budget.sh` existe désormais et son contrat
-de mesure (lignes du fichier entier + instructions du body, ratchet par sentinelle) est prouvé.
-Étendre sa découverte à un second corpus (`SKILL.md`) est une **modification de portée**, pas une
-reconstruction — reprendre ce script comme socle plutôt qu'en écrire un nouveau.
-
-**Écarté, et non différé :** la métrique en tokens estimés pour le budget du bootstrap (piste F3,
-`25-CONTEXT.md`) — à ne rouvrir que sur un incident lié à la **taille** du bootstrap plutôt qu'à son
-adhérence à la charte de densité.
-
-**Remédiation, pas ici :** l'abaissement des fichiers d'agents distribués les plus chargés (mesurés
-`SANS-BASELINE` au rejeu du 2026-09-15, ex. `plugin/dev-orchestrator/agents/vf-dev-manager.md` à
-250 lignes) est un geste ultérieur, par lot, chacun abaissant une baseline dans son propre commit —
-jamais un livrable de cette phase, et jamais une réécriture « pour passer » le gate.
-
-## Évasion de mesure du budget d'instructions par bloc de code fenced — DIFFÉRÉ (2026-09-15)
-
-**Capturé :** 2026-09-15, audit de la mission d'exécution du plan 25-03 (mandat vf-coder), au-delà
-du périmètre de ce plan (déviation déclarée minimale, non corrigée ici).
-
-**Le défaut :** `count_instructions()` de `plugin/conductor/scripts/check-instruction-budget.sh`
-exclut délibérément le contenu situé entre triples backticks (design assumé, documenté en tête de
-fonction) — une instruction impérative citée à l'intérieur d'un bloc de code échappe donc au
-ratchet. Hors registre STRIDE actuel de ce script.
-
-**Déclencheur de reprise :** un incident constatant qu'une règle a été déplacée dans un bloc de
-code pour échapper au comptage.
-
-## Blocs `<verify><automated>` de plan qui écrasent un script réel sans `trap` — DIFFÉRÉ (2026-09-15)
-
-**Capturé :** 2026-09-15, audit de la mission d'exécution du plan 25-03 (mandat vf-coder), au-delà
-du périmètre de ce plan (déviation déclarée minimale, non corrigée ici).
-
-**Le défaut :** le bloc `<verify><automated>` de la tâche 1 de `25-02-PLAN.md:154` fait
-`cp`/écrasement/`mv` du gate réel `check-instruction-budget.sh` sans filet de restauration. Une
-interruption entre l'écrasement et la restauration laisse un stub de 27 octets à la place du gate
-réel — aucun `trap ... EXIT INT TERM` ne protège la séquence.
-
-**Déclencheur de reprise :** prochaine révision des scripts de vérification de plan qui manipulent
-un fichier réel par écrasement temporaire — durcir par `trap` à cette occasion, pas avant.
-
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-11-05.md — ## Investiguer ICM (Interpretable Context Methodology) — « folder structure as agent architecture » — INVESTIGUÉ — CLOS (2026-11-05, recherche tierce renvoyée à l'index de recherche) -->
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-11-05.md — ## AGTS-02 — sortie d'expérimental de `mobile-test`(-team) : REPORTÉE avec trace — CLOS (2026-11-05, tracé par le ledger seul) -->
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-10-12.md — ## Budget des SKILL.md et du bootstrap — sans enforcement machine (différé de la Phase 25, 2026-09-15) — CLOS (2026-10-12) -->
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-11-05.md — ## check-agents.sh ne couvre que les chemins auto-déclarés par un protocole de spike, pas l'état réel du disque — CLOS (2026-11-05, fusionné dans Classe gate qui conclut sans juger) -->
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-10-16.md — ## Blocs `<verify><automated>` de plan qui écrasent un script réel sans `trap` — DIFFÉRÉ (2026-09-15) — CLOS (2026-10-16) -->
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-11-05.md — ## Évasion de mesure du budget d'instructions par bloc de code fenced — DIFFÉRÉ (2026-09-15) — CLOS (2026-11-05, abandonné) -->
 ## Dérive documentaire et fragilité latente révélées par le gate de budget d'instructions — DIFFÉRÉ (2026-09-15)
 
 **Capturé :** 2026-09-15, clôture documentaire de la Phase 25 (mandat vf-coder), quatre constats
-remontés par les juges de cette mission — aucun corrigé ici, tous hors du périmètre déclaré de la
-phase (`plugin/validator/`, `.planning/codebase/` et la doctrine de `CONVENTIONS.md` ne sont pas
-dans les fichiers livrés par cette phase).
+remontés par les juges de cette mission, tous hors du périmètre déclaré de la phase. Texte intégral
+d'origine, dont le détail des points 1 et 4 : `.planning/archives/backlog/racine-BACKLOG-2026-10-12.md` § « Détail historique des entrées condensées ».
 
-1. **`plugin/validator/README.md:10` affirme « `AGENT.md` = 249 lignes — à 1 ligne du plafond ».
-   Mesure réelle : 250** (concordante par `awk 'END{print NR}'` et `wc -l`). La marge est **zéro**,
-   pas une. Le `CHANGELOG.md` du même module dit juste (« reste à 250/250 »), seul le README ment.
-   `.planning/codebase/CONCERNS.md:79-82` porte le même 249 mais explicitement daté du 2026-07-26 —
-   honnête comme relevé d'époque, pas une erreur.
-   **Échéance dure : avant l'armement du ratchet en Phase 40** — sans correction, une seule ligne
-   ajoutée à `plugin/validator/AGENT.md` fera passer le gate au rouge alors que le README affirmera
-   encore qu'il reste de la marge.
-2. **`.planning/codebase/CONVENTIONS.md:56`** décrit des codes de sortie « normalisés » (`2` =
-   erreur d'usage, `3` = INDÉTERMINÉ) que `check-instruction-budget.sh` inverse délibérément
-   (`64` usage, `2` indéterminé, `3` = ratchet non armé — le script cite nommément cette ligne dans
-   son en-tête comme la convention dont il s'écarte). C'est désormais le **troisième** gate à
-   dévier de cette ligne : « normalisés » ne décrit plus le parc réel.
-3. **`.planning/codebase/TESTING.md`** : ligne 98, « les gates suivent **tous** le contrat F13 »
-   est faux (trois gates dévient, cf. point 2) ; lignes 29-32, la liste du job `gates` compte 3
-   puces pour **10 étapes réelles** (sept manquaient déjà avant cette phase, `check-instruction-budget`
-   en ajoute une dixième).
-4. **Fragilité latente dans `.github/workflows/ci.yml`, étape `check-instruction-budget`, bloc 1**
-   (preuve de discrimination sur fixture) : l'affectation `I="$(bash "$S" --path "$FIX" … | awk
-   …)"` s'exécute avant que la baseline de la fixture existe, donc `rc=2` à ce point précis. Sous
-   le shell réellement utilisé par GitHub Actions pour cette étape (`bash -e {0}`, **sans**
-   `pipefail`), c'est inoffensif et l'étape reste verte — mesuré. Mais si une future édition ajoute
-   `shell: bash` en tête d'étape (donc `-eo pipefail` par défaut de ce runtime), l'affectation
-   hériterait de `rc=2`, `set -e` tuerait l'étape immédiatement : **exit 2, zéro ligne de sortie,
-   aucun diagnostic**. Durcissement suggéré : capturer explicitement le code de retour de cette
-   affectation. **Ne PAS ajouter `|| true`** — le plan de la Phase 25 l'interdit formellement sur
-   une mesure (le gate doit pouvoir rendre rouge, jamais se replier en silence).
+**Fermés (Phase 40.1, 2026-09-17), re-mesurés le 2026-10-12 :**
+- point 1 (`plugin/validator/README.md:10` affirmait « 249 lignes » pour 250), plan 40.1-11 (`ea7f29d6`) :
+  le README dit « marge de 50 lignes » ; `plugin/validator/AGENT.md` = 250 lignes ;
+- point 4 (étape CI `check-instruction-budget`, affectation à `rc=2` fatale sous `pipefail`), plan
+  40.1-03 (`52256c0d`) : mesure de la fixture à code capturé, sans `|| true`.
 
-**Pourquoi non corrigé ici :** `CONVENTIONS.md` relève de la doctrine transverse du repo (pas d'un
-gate d'une phase) ; `plugin/validator/` et `.planning/codebase/` sont hors du périmètre déclaré de
-la Phase 25 (budget d'instructions), qui s'est délibérément limitée à `plugin/conductor/scripts/`,
-`.github/workflows/ci.yml` et ses propres traces documentaires.
+**Toujours ouverts (re-mesurés le 2026-10-12) :**
+2. **`.planning/codebase/CONVENTIONS.md:56`** décrit des codes de sortie « normalisés » (`2` = erreur
+   d'usage, `3` = INDÉTERMINÉ) que `check-instruction-budget.sh` inverse délibérément (`64` usage, `2`
+   indéterminé, `3` = ratchet non armé). C'est le troisième gate à dévier de cette ligne : « normalisés »
+   ne décrit plus le parc réel.
+3. **`.planning/codebase/TESTING.md`** : l.98, « les gates suivent tous le contrat F13 » est faux (trois
+   gates dévient, cf. point 2) ; l.30-32, la liste du job `gates` compte 3 puces pour bien plus d'étapes
+   réelles.
+
+**Pourquoi non corrigé ici :** `CONVENTIONS.md` relève de la doctrine transverse du repo, hors du
+périmètre de la Phase 25 (budget d'instructions).
 
 **Déclencheur de reprise :** le point 1 avant l'armement du ratchet en Phase 40 (dur) ; les points
 2-3 à la prochaine révision de `CONVENTIONS.md`/`TESTING.md` ou dès qu'un quatrième gate dévie du
 patron F13/codes normalisés ; le point 4 à la prochaine édition de l'étape CI concernée, ou plus
 tôt si quelqu'un ajoute `shell: bash` à une étape du job `gates`.
 
-**Statut partiel (2026-09-17, Phase 40.1) :**
-- point 1 fermé par le plan 40.1-11 (README `plugin/validator/` réécrit, marge exacte sous le
-  plafond révisé) ;
-- point 4 fermé par le plan 40.1-03 (mesure de la fixture de l'étape CI à code capturé, sans
-  `|| true`) ;
-- points 2 et 3 inchangés, toujours différés.
+**Absorbé : lignes d'index absentes dans `docs/ADR.md` (mesuré 2026-09-17, re-mesuré 2026-10-16).** La table d'index saute ADR-071 (`## ADR-071` : l.2487) ET ADR-075
+(`## ADR-075` : l.3028) : après la ligne ADR-070 (l.41) vient ADR-072 (l.42), et après ADR-074 (l.44) vient ADR-076 (l.45). Hors périmètre des phases qui les ont posées.
+Déclencheur : prochain passage sur `docs/ADR.md`.
 
-## Protection de `main` côté GitHub — DIFFÉRÉ, en attente d'un accès admin (2026-09-17)
-
-**Constat et arbitrage** : Samuel, AskUserQuestion session principale, 2026-09-17 — le compte
-`picmakpro` est celui de **Willy, co-mainteneur du dépôt** : c'est lui qui détient l'admin, pas un
-tiers anonyme. Mesure : `gh api repos/picmakpro/vibeflow-os --jq .permissions` →
-`admin: false, maintain: false, push: true` sur le compte de Samuel (`samuel-neveugall`).
-**Dans cette session, personne ne pouvait poser de ruleset**, ni de revue code owner requise, ni de
-PR obligatoire côté serveur — Willy a depuis accepté de poser ce volet lui-même (WhatsApp,
-2026-09-23).
-
-**Correction du 2026-09-23** : la séquence écrite plus bas dans cette entrée (« une fois le jalon
-`fiabilite-v1.0` clos ») était fausse et circulaire — **PROT-01 appartient à ce jalon**, il ne peut
-donc pas se clore avant que les rulesets soient posés. La séquence réelle, demandée par Samuel à
-Willy par WhatsApp le 2026-09-23 : Willy pose les rulesets → on prouve → on clôt le jalon → son
-jalon à lui (Phase 42) démarre.
-
-**Ce qui est différé, tel quel, sans réécriture** : rulesets de branche et de tags, bypass, revue
-code owner requise, PR obligatoire, mesures M-1 à M-4, fermeture de la PR #29, rejeu du flux de
-release sous la règle. Décisions D-01 à D-08 du `41-CONTEXT.md` : **suspendues**, pas annulées.
-Plans concernés : 41-01 (Task 2 et 3), 41-04 à 41-09, et la partie « sous la règle » de 41-11 à
-41-13. Travail conservé : `41-PREUVES.md` (`CONTEXTES-CHECKS` mesuré).
-
-**Déclencheur de reprise** : un accès **admin** au dépôt (droit accordé à un compte de Samuel, ou
-geste posé par Willy lui-même sur `picmakpro`). Ce jour-là, la posture visée est déjà écrite :
-`41-CONTEXT.md` § Arbitrages, et les plans différés se rejouent dans l'ordre.
-
-**Accord obtenu le 2026-09-23** : Willy a accepté de poser lui-même le volet rulesets sur
-`picmakpro` (WhatsApp, 2026-09-23) — geste séquencé **avant** la clôture du jalon `fiabilite-v1.0`
-(PROT-01 en fait partie), pas après (correction du 2026-09-23 de la formulation initialement écrite
-ici, qui inversait la séquence). Séquence réelle : Willy pose les rulesets → preuve → clôture du
-jalon → ouverture du jalon de Willy (cf. Phase 42 du ROADMAP). Le volet reste différé jusqu'à ce
-geste ; d'ici là, aucune garde côté serveur n'existe.
-
-**Ce qui reste faisable sans admin** (à arbitrer avec le nouveau périmètre de la Phase 41) : gardes
-in-repo visibles et tracées — baseline du budget d'instructions, modification d'un gate ou de
-`ci.yml`, détection après coup d'un push direct, durcissement du hook `pre-push`. **Limite de fond,
-à écrire partout** : une garde qui vit dans le dépôt peut être modifiée par la PR qu'elle juge ;
-sans règle côté serveur, on ne ferme rien, on rend visible et tracé.
-
-**Statut partiel (2026-09-18, Phase 41) :** le périmètre sans admin est livré par les plans 41-14 à
-41-19 (trois gardes in-repo — G-1 baseline, G-2 surface de gate, G-3 push sans PR — et la doctrine
-ADR-072). Le volet côté serveur ci-dessus reste différé tel quel, son déclencheur de reprise
-inchangé ; les décisions D-01 à D-08 restent suspendues. Renvoi : `docs/ADR.md` § ADR-072.
-
-**Rulesets posés — PROT-01 clos (2026-09-23/24).** Willy a posé les deux rulesets sur `picmakpro`
-le 2026-09-23 19h56 (`refs/heads/main` id `23892920`, `refs/tags/v*` id `23892922`, tous deux
-`enforcement: active`), re-mesurés le 2026-09-24 (session principale puis mandat de clôture,
-`REQUIREMENTS.md` § PROT-01, `41-PREUVES.md` § « Clôture PROT-01 »). **Écart consigné, non
-corrigé** : le champ `require_extra_approval_for_unattributed_changes: true` est présent côté
-serveur sur les deux rulesets (mesuré `gh api repos/picmakpro/vibeflow-os/rulesets/<id>`) mais
-absent des sources versionnées `.github/rulesets/main.json` et `.github/rulesets/tags-v.json` —
-c'est un défaut posé par GitHub à la création du ruleset, jamais demandé dans les sources, sans
-effet observé sur le comportement décrit par PROT-01 (revue code owner + 4 checks requis, refus de
-merge hors bypass nommé). La divergence entre le fichier relu et l'état réel reste ouverte :
-**déclencheur de reprise** — soit aligner les sources sur la valeur réelle du serveur, soit
-demander à GitHub Support pourquoi ce défaut est appliqué sans qu'il figure dans le payload de
-création envoyé.
-
-## Ligne d'index absente pour ADR-071 dans `docs/ADR.md` — DIFFÉRÉ (2026-09-18)
-
-**Constat mesuré le 2026-09-17**, en posant ADR-072 (Phase 41, plan 41-18) : la table d'index de
-`docs/ADR.md` s'arrête à la ligne ADR-070, alors que la section `## ADR-071` existe plus bas dans
-le fichier — aucune ligne d'index ne la référence. **Hors périmètre de la Phase 41**, non corrigé
-au passage pour ne pas mêler une dérive non arbitrée au diff d'une phase dédiée à une autre
-doctrine. **Déclencheur de reprise** : prochain passage sur `docs/ADR.md`.
-
-## Posture de protection de `main` — TRANCHÉ : phase dédiée à inscrire (2026-09-15)
-
-**Décision** : arbitrage Samuel, AskUserQuestion session principale, 2026-09-15 — ouvrir une **phase
-dédiée « posture de protection du dépôt »** (prochain numéro libre, 41). L'inscription au ROADMAP est
-faite par la session principale **après le merge de la PR #67**, délibérément, pour ne pas créer de
-conflit sur `ROADMAP.md` avec la branche de la Phase 25. Le présent item est la trace côté branche ;
-il cesse d'être un `human_needed` et devient le cahier des charges de cette phase.
-
-**Constat mesuré** (audit de la vague 3, Phase 25) : `gh api repos/picmakpro/vibeflow-os/rulesets`
-rend `[]`, et l'endpoint de protection classique rend 404 avec des permissions `push:true,
-admin:false` — cohérent avec « aucune protection configurée », pas avec un refus d'accès. `main`
-n'est donc protégée par rien.
-
-**Conséquence** : **tout gate in-repo de ce dépôt est neutralisable depuis la PR qu'il juge.** Une
-même PR peut modifier un gate, sa suite de tests et l'étape CI qui l'invoque. Le cas est concret pour
-la Phase 25 (`check-instruction-budget.sh` + `test-check-instruction-budget.sh` + l'étape du job
-`gates`), mais le risque est **structurel et antérieur** : il vaut identiquement pour
-`check-divergence.sh`, `check-agents.sh`, `check-version-sync.sh` et tous les autres. Aucun threat ID
-du registre STRIDE de la Phase 25 ne le nomme — il dépasse le périmètre d'une phase de gate.
-
-**Forme attendue** : un ruleset exigeant la **CI verte avant merge** sur `main`. À poser **dans une
-phase à part, jamais au passage d'une mission** : changer les règles du merge pendant qu'une PR est
-ouverte modifierait les conditions de cette PR en cours de route.
-
-**Points à instruire dans la phase 41** : interaction avec la discipline de release du `CLAUDE.md`
-(le gate `check-release-tag` est déjà `main`-only et échoue par construction au merge, rerun requis
-après le tag) ; sort du hook `pre-push` optionnel (`scripts/hooks`) ; effet sur les hotfix urgents.
-
-**Déclencheur de reprise** : inscription au ROADMAP par la session principale après le merge de
-la PR #67.
-
-**Statut partiel (2026-09-18, Phase 41) :** la phase a été ouverte et cadrée, sa prémisse s'est
-renversée (accès admin absent, cf. l'item ci-dessus), et le cahier des charges est désormais
-scindé — la partie in-repo est traitée par ADR-072 (`docs/ADR.md`), la partie côté serveur reste
-au premier item de cette page. La forme attendue décrite ici (« un ruleset exigeant la CI verte
-avant merge ») n'existe pas encore : cet item n'est pas marqué achevé.
-
-## T-25-SC — journal de sécurité de la Phase 25 : TRANCHÉ, geste de clôture (2026-09-15)
-
-**Décision** : arbitrage Samuel, AskUserQuestion session principale, 2026-09-15 — le `25-SECURITY.md`
-est produit **à la clôture de la phase, après le plan 25-04**, par `/gsd-secure-phase` sur la phase
-**complète**, une fois la calibration livrée (donc après la Phase 40). Ce n'est pas une dette
-oubliée : c'est un geste de clôture daté et attendu.
-
-**Pourquoi pas maintenant** : la Phase 25 n'est pas close — 3 plans sur 4 sont livrés, `25-04`
-(calibration, gravure des baselines, armement de la sentinelle) reste un checkpoint bloquant-humain.
-Un journal produit sur une phase à moitié livrée serait à refaire.
-
-**Contexte** : T-25-SC (chaîne d'approvisionnement) est classé `accept` dans le registre STRIDE de la
-phase. Le lab a `security_enforcement: true` / `security_block_on: "high"` ; T-25-SC est `low`, il ne
-bloque donc pas `/gsd-ship` aujourd'hui. Le précédent d'un accept tracé est établi par
-`24-SECURITY.md` et `27-SECURITY.md` (archivés sous `.planning/milestones/agentique-v1.0-phases/`).
-
-**Déclencheur de reprise** : livraison du plan 25-04, avant la clôture de la Phase 25.
-
-## `check-overlaps.sh` : `present()` aveugle à un agent local installé sous son nom de fichier canonique — DIFFÉRÉ
-
-**Capturé :** 2026-09-15, hygiène documentaire de clôture de la Phase 40 (mandat vf-coder). Faiblesse
-**préexistante** — non introduite par cette phase, non corrigée ici (« un garde ne se desserre
-jamais dans le commit qu'il autorise »).
-
-**Le défaut :** `present()` (`plugin/conductor/scripts/check-overlaps.sh:72-87`) résout un agent
-local par correspondance de nom de fichier : `[ -f "$AGENTS_DIR/$ref.md" ] && return 0`. Sur un lab
-**installé**, l'agent routeur du dev-orchestrator est posé sous `agents/dev-orchestrator.md` — un
-nom de fichier stable, indépendant du nom sous lequel l'agent s'incarne (`vibeflow-head` depuis la
-Phase 40, `vibeflow-dev` avant). La frontière ADR-057 entre deux front doors potentiellement
-concurrentes (`vibeflow-head` et `gsd-next`, la front door GSD pour qui n'a pas d'agent routeur)
-est donc **déjà muette en lab réel** : `present()` ne peut pas la détecter par ce chemin de
-résolution.
-
-**Piste de fix :** résoudre `present()` par le **nom** déclaré dans le frontmatter de l'agent
-(`name:`), pas par le nom de fichier — même logique que la garde anti-alias T36 de la Phase 40
-(motif assemblé, jamais un chemin en dur). La preuve devra être un cas où le nom de fichier et le
-nom incarné divergent, rouge avant/vert après.
-
-**Déclencheur de reprise :** un incident réel de recouvrement de front doors en lab installé, ou un
-prochain audit `check-overlaps.sh`.
-
-## `test-scaffold-docs.sh` cas 22 fige en dur le nombre de références d'un module — DIFFÉRÉ
-
-**Capturé :** 2026-09-15, hygiène documentaire de clôture de la Phase 40 (mandat vf-coder).
-Fragilité de conception à traiter, pas un bug de la Phase 40.
-
-**Le défaut :** le cas 22 de `plugin/conductor/scripts/tests/test-scaffold-docs.sh` compare le
-compte de références d'un module à une valeur numérique écrite en dur dans le test. Cette valeur
-a dû être corrigée de 11 à 12 dans la PR de la Phase 40 (ajout du renvoi vers
-`head-governance.md`). Le cas **cassera à chaque référence ajoutée** au module concerné — toute
-future documentation qui enrichit ses renvois fera rougir ce cas sans rapport avec son objet réel
-(vérifier qu'un scaffold de doc a des références, pas en compter un nombre exact figé).
-
-**Piste de fix :** remplacer l'égalité stricte par une borne basse (« au moins N références »),
-ou dériver N par une commande à l'exécution plutôt que par un littéral écrit dans le test — même
-principe que les leçons `check-overlaps.sh` / `check-instruction-budget.sh` : un nombre transmis
-se re-dérive, il ne se fige jamais dans le test qui le vérifie.
-
-**Déclencheur de reprise :** le prochain cas où ce test casse sur un ajout légitime de référence.
-
-## Un gate câblé sur un seul compartiment de workstream laisse les autres sans garde — DIFFÉRÉ (2026-09-23)
-
-**Capturé :** 2026-09-23, mission « partition réelle du planning D-02 » (`.planning/missions/2026-09-23-partition-planning-d02.md`).
-
-**Le défaut :** l'étape CI « check-state-integrity (anti-régression du frontmatter … ADR-063) »
-(`.github/workflows/ci.yml:353`) cible explicitement `.planning/workstreams/fiabilite/STATE.md` —
-en dur, pas résolu par `GSD_WORKSTREAM` ni par le pointeur partagé. C'est le bon remède contre le
-détournement du gate par l'environnement (défense en profondeur ADR-063, déjà la doctrine avant
-cette mission) — mais son effet de bord est que la CI ne vérifie QUE ce compartiment. Mesuré
-concret : `.planning/workstreams/gouvernance/STATE.md` (compartiment tout juste créé, gabarit frais
-du moteur, pas encore de champ `milestone:` ni de ligne `^Phase:`) rend `rc=2` (« milestone
-introuvable ») si on le vérifie explicitement — et la CI ne le verra JAMAIS, ni pour le dire cassé
-ni pour le dire bon. L'angle mort grandit mécaniquement avec chaque compartiment ajouté (aujourd'hui
-2 : `fiabilite`/`gouvernance` ; demain N).
-
-**Piste de fix :** ne pas revenir à une résolution par `GSD_WORKSTREAM`/pointeur (c'est précisément
-le vecteur de détournement qu'ADR-063 a fermé). À la place, itérer sur les compartiments PRÉSENTS
-SUR LE DISQUE (`.planning/workstreams/*/`) au moment du run CI et appeler
-`check-state-integrity.sh --file .planning/workstreams/<nom>/STATE.md` pour chacun explicitement —
-chemins toujours en dur, énumération dynamique. Même logique que `check-divergence.sh`, qui
-inspecte déjà tous les compartiments présents sans se fier à un pointeur.
-
-**Déclencheur de reprise :** l'ajout d'un troisième compartiment, ou le premier incident réel où un
-compartiment autre que `fiabilite` régresse sans que la CI ne le voie.
-
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-10-12.md — ## Posture de protection de `main` — TRANCHÉ : phase dédiée à inscrire (2026-09-15) — CLOS (2026-10-12) -->
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-10-12.md — ## T-25-SC — journal de sécurité de la Phase 25 : TRANCHÉ, geste de clôture (2026-09-15) — CLOS (2026-10-12) -->
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-10-12.md — ## `check-overlaps.sh` : `present()` aveugle à un agent local installé sous son nom de fichier canonique — DIFFÉRÉ — CLOS (2026-10-12) -->
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-11-05.md — ## Protection de `main` côté GitHub — DIFFÉRÉ, en attente d'un accès admin (2026-09-17) — CLOS (2026-11-05, écart accepté) -->
 ## Mise en conformité du corpus de skills en dérive procédurale non déclarée (différé de la Phase 43, 2026-09-24)
 
 **Capturé :** 2026-09-24, cadrage de la Phase 43 (compartiment `gouvernance`, `43-CONTEXT.md` D-Q5).
@@ -782,74 +162,24 @@ scope projet pour le mode large, ou écrire l'addendum ADR-051-B qui assume l'un
 Tant que rien n'est tranché, tout lab dont `~/.claude.json` déclare context7 donne context7 à
 `vf-app-fixer` à l'installation.
 
+**Absorbé : faux vert de `inject-mcp-tools.sh --verify` sur un dossier mixte (consigné 2026-09-26, Phase 43).** `plugin/dev-orchestrator/scripts/inject-mcp-tools.sh:505` :
+la branche d'une valeur `vf-mcp-tools` malformée fait `continue` sans `indeterminate.append(base)` (l.509-513 le fait pour « serveur absent ») : `--verify` rend `rc=0` sur un dossier mixte.
+Impact actuel nul (`ensure-deps.sh` l'appelle fichier par fichier) ; la règle 4 de `check-capability-activation.sh` lit ce mode. Revue « majeur », audit sécurité « mineur », non tranché.
+Déclencheur : prochaine évolution de `inject-mcp-tools.sh` ou de `check-capability-activation.sh`.
+
 <!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-09-30.md — ## ADPT-06 — canal `hooks`/`plugins` du dépôt jugé jamais répété — RÉSORBÉ (2026-09-24) -->
-## Écart D-08(b) — digest du manager sans interdits du lab sur le chemin vf-dev-manager → vf-design-judge — DIFFÉRÉ (2026-09-25)
+## Juges et digests D-08 : interdits du lab absents du digest, critère RGPD absent des grilles — DIFFÉRÉ (2026-11-05)
 
-**Capturé :** 2026-09-25, nœud `fix-42-condition-samuel` (Phase 42, exécution de la condition
-posée par Samuel en ratifiant D-08, `42-D19-MESURE.md` § Arbitrage D-08).
+**Fusion du 2026-11-05** (arbitrage Samuel, AskUserQuestion session principale, 2026-11-05 : « Les 6 fusions (Recommandé) », F6). Même origine (Phase 42, condition de Samuel sur D-08, 2026-09-25). Texte intégral des deux sujets absorbés : `.planning/archives/backlog/racine-BACKLOG-2026-11-05.md`, aux titres cités. Priorité P3. Rien n'est tranché pour `gouvernance` (« Non pour l'instant (Recommandé) », même date).
 
-**Le défaut :** la condition (b) de Samuel (« le digest du manager porte les interdits du lab »)
-est remplie côté `vf-design-manager` → `vf-design-judge` (sa section « Orchestration par écran »
-le dit désormais explicitement). Mais en étage implémentation croisée d'une mission dev
-(`livrable: specs+implementation`, documenté dans `vf-design-manager.md` § Étage implémentation
-croisée), c'est `plugin/dev-orchestrator/agents/vf-dev-manager.md` qui compose et transmet le
-digest vers `vf-design-judge` — pas `vf-design-manager`. `vf-dev-manager` relève de
-`plugin/dev-orchestrator/`, de la polarité de Samuel (D-12) : aucun commit sur ce module n'est
-autorisé dans ce nœud. La condition (b) reste donc non remplie sur ce chemin précis.
+- **Écart D-08(b)** (absorbé : « Écart D-08(b) : digest du manager sans interdits du lab sur le chemin vf-dev-manager → vf-design-judge », 2026-09-25). La condition (b) est remplie côté `vf-design-manager` → `vf-design-judge`. En étage implémentation croisée (`livrable: specs+implementation`), c'est `plugin/dev-orchestrator/agents/vf-dev-manager.md` qui compose le digest : 0 occurrence de « interdits » dans ce fichier (constat du 2026-11-05). Module de la polarité de Samuel (D-12). Pistes : `vf-dev-manager` porte la même consigne (commit dev-orchestrator, mandat séparé) ; ou digest composé par délégation à `vf-design-manager` ; ou écart jugé sans conséquence par Samuel. Détail : `42-05-SUMMARY.md` § Écart non résolu, `.planning/workstreams/gouvernance/STATE.md` § Dette.
+- **Critère RGPD** (absorbé : « Revue de fond des grilles de quality-gate-client et content-clarity-judge (motif 3, D-08) », 2026-09-25). RGPD n'apparaît qu'à l'étape « lis le CLAUDE.md » (l.49 de `quality-gate-client`, l.46 de `content-clarity-judge`), dans aucun tableau de rubrique, contrairement à `growth-quality-judge` (critère 2, éliminatoire). Piste : critère RGPD explicite, avec pondération et statut éliminatoire le cas échéant, sur le modèle de ce critère 2.
 
-**Piste de fix :** soit `vf-dev-manager` porte lui-même la même consigne (commit sur
-dev-orchestrator, mandat séparé, revue de Samuel) ; soit le digest transmis par `vf-dev-manager`
-à `vf-design-judge` est composé par délégation à `vf-design-manager` (repli architectural
-différent, à évaluer) ; soit l'écart est jugé sans conséquence pratique par Samuel (le
-`CLAUDE.md` projet en contexte dev ne porte pas nécessairement d'interdits RGPD/design
-distincts de ceux déjà couverts). Détail : `42-05-SUMMARY.md` § Écart non résolu,
-`.planning/workstreams/gouvernance/STATE.md` § Dette.
+**Déclencheur de reprise :** la revue code owner de Samuel sur `design-orchestrator` (D-12), la prochaine mission dev qui exerce l'étage implémentation croisée avec `vf-design-judge`, la prochaine revue de fond des grilles des juges business et content, ou un manquement RGPD qui n'a pas fait baisser le score d'un livrable jugé.
 
-**Déclencheur de reprise :** la revue code owner de Samuel sur `design-orchestrator` (déjà
-requise par D-12), ou la prochaine mission dev qui exerce réellement l'étage implémentation
-croisée avec `vf-design-judge`.
-
-## A2 — collision de nom entre scripts de modules non détectée à l'installation — DIFFÉRÉ (2026-09-25)
-
-**Capturé :** 2026-09-25, audit final de la Phase 42 (même famille que CR-01 côté agents,
-jamais corrigée côté scripts installés).
-
-**Le défaut :** `plugin/_internal/vibeflow-update.sh` pose les scripts (et fichiers `*.json`)
-de TOUS les modules installés à plat dans un seul `.claude/scripts/` du lab cible — un même nom
-de fichier `.sh` porté par deux modules différents écrase silencieusement l'un par l'autre, sans
-aucun diagnostic. Dette **antérieure** à la Phase 42 (l'installeur est hors périmètre du nœud
-`fix-42-juges` — décision déléguée par Willy au head, « tranche et avançons », session
-principale, 2026-09-25 : correction reportée, pas traitée là non plus).
-
-**Piste de fix :** détection de collision à l'installation (diagnostic explicite avant
-écrasement silencieux), ou namespacing des scripts posés par module (préfixe ou sous-dossier par
-module dans `.claude/scripts/`).
-
-**Déclencheur de reprise :** le premier incident réel de collision entre deux modules installés
-ensemble, ou une revue de fond de l'installeur.
-
-## Revue de fond des grilles de quality-gate-client et content-clarity-judge (motif 3, D-08) — DIFFÉRÉ (2026-09-25)
-
-**Capturé :** 2026-09-25, audit final de la Phase 42.
-
-**Le défaut :** la correction du nœud `fix-42-juges` (2026-09-25), puis celle du nœud
-`fix-42-condition-samuel` (même jour), réparent l'omission/le mauvais emplacement de la citation
-du `CLAUDE.md` du lab comme source à lire par `quality-gate-client` et `content-clarity-judge`.
-Aucune des deux ne revisite le CONTENU des rubriques /100 elles-mêmes au regard du motif 3 de
-l'arbitrage D-08 (« tout ce qu'un juge doit vérifier vit dans sa grille, jamais dans
-`.claude/rules` ni dans `CLAUDE.md` ») : ni `quality-gate-client` ni `content-clarity-judge` ne
-portent aujourd'hui de critère RGPD EXPLICITE dans leur tableau de rubrique (contrairement à
-`growth-quality-judge`, critère 2 « Consentement / anti-spam / RGPD », éliminatoire) — la
-lecture du `CLAUDE.md` comme source ne garantit pas, à elle seule, qu'un manquement RGPD fasse
-baisser le score ou déclenche un éliminatoire.
-
-**Piste de fix :** ajouter un critère RGPD explicite (avec pondération et statut éliminatoire le
-cas échéant) au tableau de rubrique des deux juges, sur le modèle du critère 2 de
-`growth-quality-judge`.
-
-**Déclencheur de reprise :** la prochaine revue de fond des grilles des juges business/content,
-ou un incident où un manquement RGPD n'a pas fait baisser le score d'un livrable jugé.
-
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-10-16.md — ## A2 — collision de nom entre scripts de modules non détectée à l'installation — DIFFÉRÉ (2026-09-25) — CLOS (2026-10-16) -->
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-11-05.md — ## Écart D-08(b) — digest du manager sans interdits du lab sur le chemin vf-dev-manager → vf-design-judge — DIFFÉRÉ (2026-09-25) — CLOS (2026-11-05, fusionné dans Juges et digests D-08) -->
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-11-05.md — ## Revue de fond des grilles de quality-gate-client et content-clarity-judge (motif 3, D-08) — DIFFÉRÉ (2026-09-25) — CLOS (2026-11-05, fusionné dans Juges et digests D-08) -->
 ## Ramener le socle du bootstrap sous 2 000 tokens (ADR-029) — DIFFÉRÉ (2026-09-26)
 
 **Capturé :** 2026-09-26, planification de la Phase 43 (compartiment `gouvernance`, checkpoint de
@@ -883,44 +213,7 @@ ligne de baseline, et une baisse n'exige pas de citation.
 **Déclencheur de reprise :** exécution de la Phase 43 terminée (la ligne de baseline existe), ou
 tout ajout de skill au socle qui ferait rougir le ratchet.
 
-## FAUX VERT possible de `inject-mcp-tools.sh --verify` sur un dossier mixte — DIFFÉRÉ (2026-09-26)
-
-**Capturé :** 2026-09-26, correction ciblée des findings de revue de la Phase 43 (compartiment
-`gouvernance`, nœud 43-04/FABR-09). Décision : option B, « décision du head sous délégation
-technique de Willy, session principale, 2026-09-26 » — non corrigé dans ce mandat, hors périmètre
-déclaré (`plugin/dev-orchestrator/**` explicitement exclu).
-
-**Le défaut :** `plugin/dev-orchestrator/scripts/inject-mcp-tools.sh` l.505, la branche qui traite
-une valeur `vf-mcp-tools` malformée fait `continue` sans jamais appeler `indeterminate.append(base)`
-— à la différence de la branche « serveur absent du lab » juste en dessous (l.509-513), qui, elle,
-verse le fichier dans `indeterminate` avant de continuer. Un fichier dont la valeur est malformée
-sort donc du calcul de verdict global sans laisser de trace dans aucune des listes de comptage.
-
-**Scénario de reproduction :** un dossier contenant un agent avec une valeur `vf-mcp-tools`
-malformée et un second agent conforme ; `--verify` lancé sur ce dossier rend `rc=0` (« conforme »)
-sans que le fichier malformé ait jamais été comparé — son absence de `indeterminate.append` le
-rend invisible au bilan, alors qu'il aurait dû peser sur le verdict au même titre que le cas
-« serveur absent ».
-
-**Dépendance qui a motivé le report :** la règle 4 de `check-capability-activation.sh` lit ce mode
-`--verify` d'`inject-mcp-tools.sh` — c'est la raison pour laquelle 43-05 avait déjà laissé ce
-correctif hors mandat, et pourquoi ce mandat de correction ciblée (périmètre 43-04 uniquement) le
-laisse également hors de son propre périmètre.
-
-**Impact actuel :** aucun en production. `ensure-deps.sh`, le seul appelant connu, invoque
-`inject-mcp-tools.sh` fichier par fichier — jamais sur un dossier mixte — donc ce faux vert
-spécifique au mode dossier n'a pas de chemin d'appel réel aujourd'hui.
-
-**Les deux avis :** la revue de d7dc755 l'a classé « majeur » ; l'audit sécurité (SECURED) l'a
-classé « mineur ». L'écart entre les deux avis n'a pas été tranché ici — c'est au propriétaire de
-polarité de trancher au moment de la reprise.
-
-**Propriétaire à la relecture :** Samuel (polarité `dev-orchestrator`).
-
-**Déclencheur de reprise :** la prochaine évolution qui touche `inject-mcp-tools.sh` ou
-`check-capability-activation.sh`, ou un incident où un mode `--verify` en dossier mixte a rendu un
-verdict trompeur.
-
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-10-16.md — ## FAUX VERT possible de `inject-mcp-tools.sh -verify` sur un dossier mixte — DIFFÉRÉ (2026-09-26) — CLOS (2026-10-16) -->
 ## Référencer recalc-planning.sh / modele-cycles.md depuis le SKILL.md de planning-core — reporté (2026-09-28)
 
 **Capturé :** 2026-09-28, correction ciblée lot 2 de la Phase 44 (`.planning/workstreams/gouvernance/phases/VFDO-44-…`). Décision : « décision du head sous délégation technique de Willy, session principale, 2026-09-28 », lot 2 L3.
@@ -936,126 +229,207 @@ référence avant le câblage réel produirait une doc qui pointe vers une comma
 **Déclencheur de reprise :** Phase 48 (ou la phase qui câble effectivement `recalc-planning.sh` à
 un déclencheur).
 
-## Pour Samuel — faux rouge local de `test-vibeflow-update.sh` sur `~/.claude/skills/synced/` réécrit par le runtime (constaté 2026-09-28)
-
-**Capturé :** 2026-09-28, correction ciblée lot 2 de la Phase 44. Origine : manager de mission
-`vf-dev-manager-g44`, mesures du 2026-09-28. Hors périmètre de cette correction (jamais touché :
-`plugin/dev-orchestrator/**`, l'installeur, ni sa suite).
-
-**Le défaut** : le garde-fou « `~/.claude` intact » de
-`plugin/_internal/tests/test-vibeflow-update.sh` compte `~/.claude/skills/synced/`, un dossier que
-le runtime Claude Code réécrit lui-même pendant l'exécution du test (`.last-complete-round`,
-`manifest.json`) — d'où un faux rouge **local**, sans lien avec l'installeur.
-
-**Mesures du manager (2026-09-28)** : sur HEAD `72eb408`, avant=1510/après=1509 sur une exécution,
-puis avant=1509/après=1510 sur la suivante (KO les deux fois, en sens inverse) ; sur un export
-figé de la base à `424cb23`, 1509=1509 (vert). L'écart a une seule source identifiée :
-`skills/synced/`, réécrit par le runtime à 07:22:28 pendant l'exécution du test.
-
-**Propriétaire à la relecture :** Samuel (polarité fiabilité de l'installeur).
-
-**Déclencheur de reprise :** la prochaine évolution qui touche `test-vibeflow-update.sh` ou son
-garde-fou d'intégrité de `~/.claude`, ou un incident où ce faux rouge a bloqué une CI/un push.
-
 <!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-09-30.md — ## Pour Samuel — hooks GSD introuvables dans les worktrees (constaté 2026-09-28) — CLOS (Phase 41.3, 2026-09-30) -->
-## guard-driver-lock.sh sous EnterWorktree vise le checkout principal — DIFFÉRÉ (2026-09-29)
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-10-16.md — ## Pour Samuel — faux rouge local de `test-vibeflow-update.sh` sur `~/.claude/skills/synced/` réécrit par le runtime (constaté 2026-09-28) — CLOS (2026-10-16) -->
+## guard-driver-lock.sh sous EnterWorktree vise le checkout principal — OUVERTE pour les labs plats, absorbée pour les labs partitionnés (Phase 57, 2026-10-10)
 
 **Constat :** sous EnterWorktree, `guard-driver-lock.sh` vise le checkout principal, non le
 worktree. `.worktreeinclude` (Phase 41.3, plan 02) y recopie `.claude/scripts/` mais ne corrige pas
 cette résolution : hors périmètre, non traité. **Déclencheur de reprise :** un verrou de driver lu
 ou posé au mauvais endroit depuis un worktree.
 
-## Pour Samuel — `vf_ws_enumerate` ne restitue pas fidèlement un compartiment à saut de ligne
-(constaté 2026-09-28)
+**Labs partitionnés :** absorbée par la Phase 57 — le guard et `driver-lock.sh` résolvent les
+verrous sous `git rev-parse --git-common-dir`, partagés par les worktrees du clone (P57-D-07,
+P57-D-08). **Labs plats :** reste ouverte, aucun changement de comportement (P57-D-03) ;
+déclencheur de reprise inchangé.
 
-**Capturé :** 2026-09-28, pendant l'audit de la Phase 44 (worktree `gouvernance-44`), reproduit
-par exécution dans l'environnement maîtrisé exact du moteur. Motif du report : P44-D-01b
-(`detect-gsd-engine.sh` et `workstream-policy.sh` restent INCHANGÉS en Phase 44 — le lot 6 a fermé
-la conséquence côté appelant, dans `recalc-planning.sh` seul, jamais dans ces deux fichiers).
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-10-16.md — ## Pour Samuel — `vf_ws_enumerate` pose `found=1` même quand `cd` échoue (constaté 2026-09-28) — CLOS (2026-10-16) -->
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-11-05.md — ## Pour Samuel — `vf_ws_enumerate` ne restitue pas fidèlement un compartiment à saut de ligne — CLOS (2026-11-05, fusionné dans Classe gate qui conclut sans juger) -->
+## Garde de fin de geste : objet antérieur imputé à la session et résidus de la Phase 41.3 — DIFFÉRÉ (2026-11-05)
 
-**Le défaut** : `vf_ws_enumerate` (`workstream-policy.sh`) émet un chemin absolu par ligne
-(`printf '%s\n' "$(cd "$entry" && pwd)"`) pour chaque compartiment de `<planning>/workstreams/`.
-Un compartiment dont le nom porte un saut de ligne scinde sa propre ligne en deux à la lecture
-(`while IFS= read -r`), aucune des deux ne pointant vers un chemin qui existe : le compartiment
-devient invisible à tout consommateur de cette énumération, sans qu'aucune ligne stderr ne le
-signale — silence total, indistinguable d'un dépôt non partitionné. Mesuré : masque le marqueur
-`gsd_state_version` de ce compartiment pour `detect-gsd-engine.sh` (priorité 2bis), qui retombe
-alors sur la priorité 3 et rend le code 3 « terrain libre » sans diagnostic. Même primitive,
-même classe de trou, dans `check-planning-state.sh` (~L136-141) : compteur gonflé, diagnostic
-seul, pas un gate d'écriture — impact moindre mais même cause racine.
+**Fusion du 2026-11-05** (arbitrage Samuel, AskUserQuestion session principale, 2026-11-05 : « Les 6 fusions (Recommandé) », F2). Texte intégral des sujets absorbés : `.planning/archives/backlog/racine-BACKLOG-2026-11-05.md`, aux titres cités. Priorité P2 : chaque blocage à tort coûte un tour de session.
 
-**Piste durable** : délimiteur NUL des deux côtés (émission et lecture) plutôt que `\n`, ou
-échappement du nom de compartiment à l'émission (motif déjà en place ailleurs dans ce fichier pour
-d'autres classes de noms piégés).
+**Imputation d'un objet antérieur** (absorbé : « `guard-fin-de-geste.sh` impute à la session un objet antérieur qui change d'état », 2026-11-03, demande de Samuel).
+- **Cause, mesurée :** l'attribution (M3) compare des lignes de verdict de `check-method-budget.sh` (`comm -23 "$NOW" "$SNAP"`, sortie filtrée par `jetons()`), pas l'existence des objets. Une branche intégrée pendant la session fait apparaître une ligne `RANGEABLE … déjà intégrée dans origin/main`, imputée à la session.
+- **Conséquence :** le Stop bloque sur des objets que la session ne doit pas supprimer (worktrees `v2-cockpit` et `etude-floorplan`, d'autres sessions) ; le coupe-circuit à 3 blocages borne le coût.
+- **Piste :** que le snapshot enregistre l'identité des objets (chemins de worktrees, noms de branches locales, SHA de stashes, chemins de mémoires) et n'impute un verdict `RANGEABLE` que si son objet n'existait pas au démarrage. Témoin rouge : un worktree présent au snapshot dont la branche est intégrée pendant la session, aucun blocage ; il rougit aujourd'hui.
+- **Source :** `plugin/conductor/scripts/guard-fin-de-geste.sh` (copie posée dans `~/.claude/scripts/`). Correctif = PR plus release patch. Aucun commit sur ce fichier depuis le 2026-11-03 (constat du 2026-11-05).
 
-**Propriétaire à la relecture :** Samuel (propriétaire de `workstream-policy.sh`, Phase 41.1).
+**Résidus de la Phase 41.3** (absorbé : « Résidus de la Phase 41.3 (revue finale, tour 3) », 2026-09-30, décision du manager). Lignes à re-mesurer avant correction.
+- (1) Snapshot de mission unique par dépôt, écrasé par une mission concurrente (`check-mission-exit.sh:184`) : E7 rend SAIN sur le snapshot d'une autre mission quand le verrou est relâché.
+- (2) Avis d'archivage perdu si la session s'arrête après un Stop bloquant, ou si l'écriture de `.now` échoue après archivage (`guard-fin-de-geste.sh:142`).
+- (3) Snapshot de session pris sans `--auto --dry-run` (`guard-fin-de-geste.sh:126`) : un refus préexistant est rapporté comme neuf.
 
-**Déclencheur de reprise :** la prochaine évolution de `workstream-policy.sh` ou de
-`check-planning-state.sh`, ou un incident où ce trou a masqué un compartiment réel.
+**Ce qui tombe de l'ancienne entrée :** (4) LIVRÉ, entrées CHANGELOG `conductor` `[v1.46.0]` et `dev-orchestrator` `[v2.26.0]`, toutes deux « Phase 41.3 » ; (5) le tri du BACKLOG et du ROADMAP `fiabilite` se fait au tri du 2026-11-05, et `check-method-budget.sh` le constate par machine ; (6) STATE `gouvernance` à 21 Ko, compartiment de Willy, constat machine aussi. Aucun des trois n'a plus besoin d'une entrée.
 
-## Pour Samuel — `vf_ws_enumerate` pose `found=1` même quand `cd` échoue (constaté 2026-09-28)
+**Déclencheur de reprise :** la prochaine reprise de la garde de fin de geste, ou un nouveau blocage à tort.
 
-**Capturé :** 2026-09-28, pendant l'audit de la Phase 44 (worktree `gouvernance-44`), correction de
-classe lot 7 (`recalc-planning.sh`), reproduit par exécution dans l'environnement maîtrisé exact du
-moteur. Motif du report : P44-D-01b (`detect-gsd-engine.sh` et `workstream-policy.sh` restent
-INCHANGÉS en Phase 44 — le lot 7 a fermé la conséquence côté appelant, dans `recalc-planning.sh`
-seul, jamais dans ces deux fichiers). Voisine de l'entrée précédente (même primitive, même fichier,
-même classe de trou plus large) — pas un doublon : le trou de saut de ligne casse le CONTENU d'une
-ligne déjà émise, celui-ci fait émettre une ligne alors que l'émission elle-même a ÉCHOUÉ.
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-11-05.md — ## Résidus de la Phase 41.3 (revue finale, tour 3) — DIFFÉRÉ (2026-09-30) — CLOS (2026-11-05, fusionné dans Garde de fin de geste) -->
+## Recette réelle de `/vf-split-planning` en session interactive (réserve WSCH-01) — DIFFÉRÉ (2026-10-08)
 
-**Le défaut** : dans la boucle d'énumération (`workstream-policy.sh:294-307`), pour chaque entrée
-retenue (dossier réel, non-lien), la ligne `printf '%s\n' "$(cd "$entry" && pwd)"` puis
-`found=1` s'exécutent INCONDITIONNELLEMENT — même quand `cd "$entry"` a ÉCHOUÉ (compartiment sans
-bit `x`, permissions dégradées en `000`/`600`/`400`). `cd` échoue, la substitution de commande
-`$(...)` capture une chaîne VIDE (le code de retour de `cd` n'est jamais testé), `printf` imprime
-une ligne VIDE, et `found=1` est posé quand même — comme si le compartiment avait été énuméré avec
-succès. `detect-gsd-engine.sh` (priorité 2bis, `workstream-policy.sh:305-306` côté lecture — même
-zone que l'entrée précédente) saute cette ligne vide en silence (`[ -n "$_wsdir" ] || continue`) :
-aucune autre ligne ne suit, la priorité 2bis retombe sur la priorité 3/4 et rend le code 3
-« terrain libre » SANS AUCUN diagnostic qui distingue ce cas du cas nominal (aucun compartiment).
-Mesuré : un compartiment RÉELLEMENT tenu par GSD, mais dont le mode empêche `cd`, devient
-indétectable par `vf_ws_enumerate` — le lot 7 ferme la conséquence côté appelant (garde de lecture
-qui relance `vf_ws_enumerate` pour de vrai et compare son résultat à l'ensemble réel du disque),
-mais la primitive elle-même reste silencieuse sur ce cas précis.
+**Origine :** `41.2-VERIFICATION.md` est resté en `human_needed` (5/6). Le contrat écrit du skill est prouvé par
+`test-vf-split-planning.sh`, mais personne n'a vérifié qu'un agent pose bien la question à la fin de l'initialisation
+d'un lab, ni le repli en sous-agent. WSCH-01 a été coché avec cette réserve à la clôture de `fiabilite-v1.0`
+(arbitrage Samuel, AskUserQuestion session principale, 2026-10-08 : « Dette tracée, on clôt »).
 
-**Mesuré aussi, même lot** : un `STATE.md` (racine ou de compartiment) rendu illisible (mode `000`)
-produit le même silence côté LECTEUR — `has_frontmatter_key` (`detect-gsd-engine.sh`) échoue à
-ouvrir le fichier, ne trouve donc pas la clé cherchée, et le code de sortie qui en résulte ne se
-distingue en rien d'un fichier simplement dépourvu du marqueur. Ce n'est pas un défaut de
-`vf_ws_enumerate` elle-même (elle n'ouvre aucun `STATE.md`) mais du même MOTIF, un cran plus loin :
-aucun des deux consommateurs de cette primitive ne distingue aujourd'hui « le marqueur est absent »
-de « je n'ai pas pu vérifier s'il était présent ».
+**Geste attendu :** sur un lab jetable fraîchement initialisé, lancer `/vf-split-planning`, observer la question,
+répondre « non » (planning unique, aucun appel au geste), puis rejouer le même parcours en sous-agent, où
+AskUserQuestion n'est pas disponible. Consigner le résultat dans `41.2-VERIFICATION.md`.
 
-**Piste durable** : tester le code de retour de `cd` avant le `printf` — `found` ne devrait se
-poser QUE si `cd` a réussi ; sur échec, un code de sortie DISTINCT (ni 0, ni le 3 nominal du dépôt
-non partitionné) rendrait le cas AUDIBLE plutôt que silencieusement confondu avec « aucun
-compartiment ». Même remède de principe pour un `STATE.md` illisible côté `has_frontmatter_key`.
+**Déclencheur de reprise :** la prochaine initialisation réelle d'un lab de code, ou une évolution de `vf-split-planning`
+ou de `vf-new-lab`.
 
-**Coût à volume et fenêtre TOCTOU, mesurés lot 8 (2026-09-28)** — deux limites supplémentaires de
-cette même primitive, constatées en construisant la garde de lecture du moteur (`recalc-planning.sh`,
-`_lecture_detecteur_fidele`, qui relance `vf_ws_enumerate` pour de vrai à chaque appel du moteur) :
-- **Volume** : `vf_ws_enumerate` mesurée à environ 98 secondes à 3000 compartiments — plus du double
-  du délai de 30 s que la garde de lecture s'impose (`timeout=30`), qui refuse alors fail-closed
-  (`enumeration-execution-en-echec`) plutôt que d'attendre. Un lab partitionné à ce volume de
-  compartiments ne peut donc plus jamais écrire par cette voie tant que le volume n'a pas baissé (ou
-  que le délai côté appelant n'a pas été révisé) — pas un bug du moteur, mais un plafond de
-  performance de `vf_ws_enumerate` elle-même qui devient visible dès qu'un appelant la relance à
-  chaque recalcul plutôt qu'une seule fois par exécution du détecteur.
-- **Fenêtre TOCTOU** : la garde de lecture et le détecteur lisent le disque INDÉPENDAMMENT, à deux
-  instants distincts d'une même exécution — mesuré, 1 écriture sur 15 essais avec un `mv` concurrent
-  LOCAL exécuté entre les deux lectures (gsd-security-auditor, 2026-09-28). Résolution durable
-  envisagée côté appelant : une seule lecture partagée entre la garde et le détecteur, ce qui
-  suppose que `vf_ws_enumerate` (ou `detect-gsd-engine.sh`) EXPOSE son résultat d'énumération à
-  l'appelant plutôt que de le refaire deux fois en interne à chaque appel — hors périmètre de la
-  Phase 44 (P44-D-01b), à cadrer avec la piste durable ci-dessus si `workstream-policy.sh` évolue.
+## Mineurs des juges des releases v2.73.0 et v2.74.0 (`check-prd.sh`, `check-phase-validation.sh`, `vf-validation.sh`, `check-architecture.sh`, `vf-divergence-hook.sh`) — DIFFÉRÉ (2026-11-05)
 
-**Propriétaire à la relecture :** Samuel (propriétaire de `workstream-policy.sh`, Phase 41.1).
+**Fusion du 2026-11-05** (arbitrage Samuel, AskUserQuestion session principale, 2026-11-05 : « Les 6 fusions (Recommandé) », F3). Même origine (juges frais des Phases 59, 60, 61), même déclencheur « prochaine évolution du fichier ». Mineurs, non bloquants, tracés, non corrigés ; aucun commit sur ces fichiers après `9d59a2d8` (constat du 2026-11-05). Texte intégral des trois sujets absorbés : `.planning/archives/backlog/racine-BACKLOG-2026-11-05.md`, aux titres « Mineurs laissés par les juges de la release v2.73.0 — `check-prd.sh` (bundle produit) », « … v2.74.0 — `check-phase-validation.sh`, `vf-validation.sh`, `check-architecture.sh` » et « … v2.74.0 — `vf-divergence-hook.sh` ». Lignes à re-mesurer avant correction.
 
-**Déclencheur de reprise :** la prochaine évolution de `workstream-policy.sh` ou de
-`detect-gsd-engine.sh`, ou un incident où ce trou a masqué un compartiment réel dont les
-permissions étaient dégradées.
+**`plugin/product-team-bundle/scripts/check-prd.sh` (v2.73.0, Phase 59)**
+- Faux rouge quand le texte du gabarit sert d'amorce à une vraie réponse : `tmplword` cherche une sous-chaîne (`index(t, T[i])`, `:190-192`).
+- Titre de rubrique BRIEF apparié par préfixe : « Problématique de stockage » compte comme Problème (`index(lab, "probl") == 1`, `:421`).
+- `--requirements` passé deux fois : la dernière valeur gagne en silence (`:111-115`, sans garde comme `check-architecture.sh:77`).
+- Sous-puce `  - **REQ-03** dépend de lui` rend le code 3 : faux rouge sur une liste de dépendances (`:50-58`).
 
-## Résidus de la Phase 41.3 (revue finale, tour 3) — DIFFÉRÉ (2026-09-30)
+**`plugin/conductor/scripts/` : `check-phase-validation.sh`, `vf-validation.sh`, `check-architecture.sh` (v2.74.0, Phases 60 et 61)**
+- Suffixe collé après un id décimal ou à lettre (`60.1x`) : « introuvable » alors que gsd résout, contre la promesse du README (`check-phase-validation.sh:121-135` et `:456-472`).
+- Faux rouge conservateur `60-1`, `AUTH-2` : 64 au lieu de 3 (`check-phase-validation.sh:460`).
+- Tolérance au préfixe (`phase-60`, `ZZ-60` lus comme 60) non vérifiée contre `project_code` (`idkey`, `:132-135`).
+- Marqueur `**Validation:**` jamais commité, invisible depuis un worktree : inerte tant qu'ADR-059 tient (`vf-validation.sh:461-463`).
+- `check-architecture.sh` : faux rouge sur une rubrique dont le corps commence par `[` (`isbody`, `:119`).
 
-Tracés, non corrigés (décision du manager, 2026-09-30) : (1) snapshot de mission unique par dépôt, écrasé par une mission concurrente (`check-mission-exit.sh:184`) — E7 rend SAIN sur le snapshot d'une autre mission quand le verrou est relâché ; (2) avis d'archivage perdu si la session s'arrête après un Stop bloquant, ou si l'écriture de `.now` échoue après archivage (`guard-fin-de-geste.sh:142`) ; (3) snapshot de session pris sans `--auto --dry-run` (`:126`) : un refus préexistant est rapporté comme neuf ; (4) entrées CHANGELOG `conductor` et `dev-orchestrator` à écrire à la prochaine release fonctionnelle (aucun bump en 41.3) ; (5) tri humain : BACKLOG racine à 35 sujets ouverts pour 20, ROADMAP `fiabilite` à 143 Ko pour 64 ; (6) STATE `gouvernance` à 21 Ko (Willy).
-**Déclencheur de reprise :** la prochaine release fonctionnelle (4), la clôture du jalon `fiabilite-v1.0` (5), une reprise de la garde de fin de geste (1 à 3).
+**`plugin/conductor/scripts/vf-divergence-hook.sh` (v2.74.0, Phase 61)**
+- Refus global au premier hook tiers : un `post-commit` tiers empêche l'armement des deux autres, et `update --all` ne réarme pas (`REFUS hook-tiers`, `:634`).
+- Bruit `NON VERIFIABLE` à chaque `commit --amend` quand le cache est purgé (`:306-307`), et ligne manuelle muette jusqu'à `update --all` (même repli).
+- Le désarmement lit le dossier résolu par `core.hooksPath`, pas `.git/hooks` (`:241`, `do_disarm` `:671-682`) ; commentaire d'en-tête inexact sur `cherry-pick` (`:130`).
+
+**Déclencheur de reprise :** la prochaine évolution de `check-prd.sh` ou la Phase 63 (`TBD:` admis dans la section des questions ouvertes) ; du marqueur de phase ou de la porte `check-phase-validation` ; du filet de divergence, ou un incident de hook tiers sur un clone réel.
+
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-11-05.md — ## Mineurs laissés par les juges de la release v2.73.0 — `check-prd.sh` (bundle produit) — DIFFÉRÉ (2026-10-29) — CLOS (2026-11-05, fusionné dans Mineurs des juges v2.73 et v2.74) -->
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-11-05.md — ## Mineurs laissés par les juges de la release v2.74.0 — `check-phase-validation.sh`, `vf-validation.sh`, `check-architecture.sh` — DIFFÉRÉ (2026-10-29) — CLOS (2026-11-05, fusionné dans Mineurs des juges v2.73 et v2.74) -->
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-11-05.md — ## Mineurs laissés par les juges de la release v2.74.0 — `vf-divergence-hook.sh` — DIFFÉRÉ (2026-10-29) — CLOS (2026-11-05, fusionné dans Mineurs des juges v2.73 et v2.74) -->
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-11-05.md — ## Réexamen approche C (plateforme collaborative) — 2027-01-31 — DIFFÉRÉ (2026-10-29) — CLOS (2026-11-05, échéance reportée au STATE) -->
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-11-02.md — ## Installeur et tests `plugin/_internal` sans module dans la carte — DIFFÉRÉ (2026-11-02) — CLOS (2026-11-02) -->
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-11-02.md — ## `dev-orchestrator` : 26 500 lignes et responsabilités mêlées — DIFFÉRÉ (2026-11-02) — CLOS (2026-11-02) -->
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-11-02.md — ## Gates de `dev-orchestrator` à rejouer sur témoin rouge — DIFFÉRÉ (2026-11-02) — CLOS (2026-11-02) -->
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-11-05.md — ## Choix de la langue de l'interface du cockpit (français / anglais) — DIFFÉRÉ (2026-11-01) — CLOS (2026-11-05, devenu SEED-005) -->
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-11-05.md — ## Cockpit en largeur mobile et clarté de la visite guidée — DIFFÉRÉ (2026-11-02) — CLOS (2026-11-05, livré PR #200) -->
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-11-05.md — ## Commande `/vf-recette` — recette humaine pas à pas — DIFFÉRÉ (2026-11-02) — CLOS (2026-11-05, abandonné) -->
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-11-05.md — ## Cockpit : « Où en est-on ? » sur un lab sans STATE rend des champs vides — DIFFÉRÉ (2026-11-03) — CLOS (2026-11-05, livré PR #200) -->
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-11-05.md — ## Cockpit : anglais résiduel et coquilles du chrome — DIFFÉRÉ (2026-11-03) — CLOS (2026-11-05, livré PR #200) -->
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-11-05.md — ## `guard-fin-de-geste.sh` impute à la session un objet antérieur qui change d'état — DIFFÉRÉ (2026-11-03) — CLOS (2026-11-05, fusionné dans Garde de fin de geste) -->
+## `/vf-update` ne propose pas un module apparu dans une release — CORRECTIF EN PR (2026-11-05)
+
+**État (2026-11-05) :** correctif en PR, branche `fix/vf-update-nouveaux-modules` (arbitrages BL35-Q1..Q3, BL35-A1..A5, BL35-R5-S1, BL35-R5-S4 : Samuel, AskUserQuestion session principale, 2026-11-05). À clore au merge.
+
+**Priorité : P1** (relevée le 2026-11-05 au tri du planning, constat de l'inventaire, sans arbitrage). La prochaine release groupée publiera tout le travail cockpit des Phases 68 à 71 à des postes qui n'ont pas le module ; même famille que l'issue #188 (volet 1) : « `/vf-update` ne voit pas un retard ou une nouveauté de module ». À traiter avant la release groupée. Aucun commit sur `plugin/conductor/skills/vf-update/SKILL.md` ni sur `plugin/_internal/vibeflow-update.sh` depuis le 2026-11-03.
+
+**Origine :** session principale du 2026-11-03. Après avoir mis VibeFlow en v2.75.0, Samuel n'a pas `/vf-cockpit`. Inscription demandée par Samuel, avec un correctif après la planification de la Phase 69 (session principale Claude Code, 2026-11-03).
+- **Constat, mesuré :** le plugin 2.75.0 est bien dans le cache (`~/.claude/plugins/cache/vibeflow-os/vibeflow/2.75.0/`), mais le registre `~/.claude/scripts/.vibeflow-installed` liste 13 modules sans `cockpit`. `/vf-update` ne met à jour que les modules déjà inscrits au registre et ne dit rien des modules du catalogue qui n'y sont pas.
+- **Conséquence :** un module livré dans une release reste invisible pour les utilisateurs existants. Il n'arrive que par un `/vibeflow-install` qu'ils n'ont aucune raison de relancer.
+- **Piste :** en fin de `/vf-update`, comparer les modules du catalogue de la version posée à ceux du registre et proposer les nouveaux, sous confirmation, jamais installés d'office. Il ne faut pas reproposer un module que l'utilisateur a retiré exprès. Témoin rouge : un registre sans `cockpit` face au catalogue v2.75.0 → aucune proposition aujourd'hui.
+- **Source :** `plugin/conductor/skills/vf-update/SKILL.md` et `plugin/_internal/vibeflow-update.sh`. Correctif = PR plus release patch.
+
+**Déclencheur de reprise :** juste après la planification de la Phase 69 (demande de Samuel, session principale Claude Code, 2026-11-03).
+
+## Cockpit : mineurs d'affichage et sécurité basse (R8, carte Session, N4, N6, goût de la 71, H1-b) — DIFFÉRÉ (2026-11-05)
+
+**Fusion du 2026-11-05** (arbitrage Samuel, AskUserQuestion session principale, 2026-11-05 : « Les 6 fusions (Recommandé) », F1). Texte intégral des sujets absorbés : `.planning/archives/backlog/racine-BACKLOG-2026-11-05.md`, au titre cité. Rien n'est corrigé ici ; chaque ligne garde sa preuve (re-mesurée le 2026-11-05) et son déclencheur. Priorité P2.
+
+- **R8 de la recette de la Phase 68** (absorbé : « R8 de la recette de la Phase 68 : le panneau latéral ne dit pas l'état de la mission », 2026-11-04, P70-D-24). Le panneau ne dit pas l'état de la mission ; un nœud en cours a le même point qu'un nœud fait. Déclencheur du report rempli (PR #199 mergée le 2026-11-04), aucun commit R8 depuis. Preuve : `plugin/cockpit/scripts/vf-cockpit-project.mjs:107` (le résumé dit seulement « N nœuds, M faits »).
+- **Carte « Session » de l'onglet Équipe** (absorbé : « Carte « Session » de l'onglet Équipe : pied « en attente », badge « En cours » », 2026-11-04, `70-RECETTE-JUGES.md`). Défaut de la 69 révélé par la 70. Preuve : `plugin/cockpit/skills/cockpit-moteur/assets/ui/72-vf-equipe.js:140`, `x.st = w.etat === 'termine' ? 'done' : 'active'` : tout état autre que « terminé » devient actif. Témoin rouge : une session en attente rend le badge « En cours ».
+- **N4** (absorbé : « Écarts de recette de la Phase 68 reportés au BACKLOG (N4, N5, N6) », 2026-11-04, P68-D-38). Le panneau Phase affiche « Ligne de ROADMAP : … » avec le markdown `**` brut. Preuve : `plugin/cockpit/scripts/vf-cockpit-planning.mjs:39` garde `line: m[3]` brut. N5 est LIVRÉ (PR #202, `a6912f25`, cockpit v1.2.1) : il sort d'ici.
+- **N6** (même entrée). Hors d'une branche `feat/phase-N`, une mission abandonnée n'apparaît nulle part dans la pane vf-signal, alors que la carte Projet du cockpit web la montre. Non re-sondé le 2026-11-05.
+- **Goût résiduel de la 71** (non tracé au BACKLOG jusqu'ici ; `71-RECETTE-HUMAINE.md:232-233`, PR #203 « Goût résiduel »). Cartes à 0,29 en 1280×720 tiroir ouvert ; « Terminé » face à « Python 3 introuvable » (`plugin/cockpit/scripts/vf-cockpit-terminal-tiroir.mjs:17`, `termine: 'Terminé'`). Aucun commit de rendu après `d4171ded` ; sans capture, pas de preuve visuelle ; point de goût à faire confirmer.
+- **`shell_sous` sans attente bornée** (mineur de la PR #204, « tracé, non corrigé »). `plugin/cockpit/scripts/tests/test-cockpit-terminal-session.sh:101` : une seule passe `pgrep`, pas de boucle.
+- **Libellé « écrit à un agent »** (arbitré P70-D-23, option 2a, `70-RECETTE-JUGES.md:67-70` ; livré conforme, `vf-cockpit-who.mjs:71-73`). Résidu possible : le rôle ne se résout que parmi les sous-agents (`rolesDe`), donc un message vers la session principale s'affiche « un agent ». Point de goût à faire confirmer.
+- **H1-b, sécurité basse** (hérité de `main`, mandat H-1, `71-SECURITY.md:300,320`). `sous()` de `plugin/cockpit/scripts/vf-cockpit-env.mjs:12` laisse passer un dossier nommé `..xxx` : `!r.startsWith('..')` traite `<lab>/..xxx` comme hors du lab.
+
+**Déclencheur de reprise :** la prochaine passe sur l'affichage du cockpit ou de la pane vf-signal ; H1-b, la prochaine modification de `vf-cockpit-env.mjs`.
+
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-11-05.md — ## R8 de la recette de la Phase 68 : le panneau latéral ne dit pas l'état de la mission — DIFFÉRÉ (2026-11-04) — CLOS (2026-11-05, fusionné dans Cockpit mineurs d'affichage et sécurité basse) -->
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-11-05.md — ## Carte « Session » de l'onglet Équipe : pied « en attente », badge « En cours » — DIFFÉRÉ (2026-11-04) — CLOS (2026-11-05, fusionné dans Cockpit mineurs d'affichage et sécurité basse) -->
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-11-05.md — ## `scripts/check-machine-paths.sh` : vert sous macOS, rouge sous Linux — DIFFÉRÉ (2026-11-04) — CLOS (2026-11-05, fusionné dans Classe gate qui conclut sans juger) -->
+<!-- vf-archive: .planning/archives/backlog/racine-BACKLOG-2026-11-05.md — ## Écarts de recette de la Phase 68 reportés au BACKLOG (N4, N5, N6) — DIFFÉRÉ (2026-11-04) — CLOS (2026-11-05, fusionné dans Cockpit mineurs d'affichage et sécurité basse) -->
+
+## Cockpit : plusieurs terminaux — DIFFÉRÉ (2026-11-05)
+
+**Priorité : non fixée.** Entrée non cadrée, à cadrer avec la Phase 72 ou après.
+
+**Origine :** demande de Samuel, session principale Claude Code, 2026-11-05, mot pour mot : « Je pense que pour le soucis "un seul terminal" devrait etre améliorer, pour l'instant c'est bien mais il faudrait pouvoir en ouvrir plusieurs ».
+- **Constat :** aujourd'hui, il n'y a qu'une session de terminal par serveur du cockpit ; une seconde est refusée (`plugin/cockpit/README.md`, § terminal). Le secret de session reste lié à l'onglet qui a échangé le jeton d'amorçage (même README, § jeton d'amorçage) : un second onglet n'a aucun moyen de s'y rattacher.
+- **Piste :** aucune arrêtée. Le cadrage devra dire comment plusieurs sessions coexistent (une par onglet, ou plusieurs dans le même tiroir), et ce que devient le modèle d'amorçage à usage unique et de secret par onglet.
+
+**Déclencheur de reprise :** le cadrage de la Phase 72, ou la prochaine passe sur le terminal du cockpit.
+
+## Hook `SubagentStop` : bloquer la fin d'un agent tant que `background_tasks` n'est pas vide — DIFFÉRÉ (2026-11-05)
+
+**Priorité : non fixée.** Spike puis phase.
+
+**Origine :** arbitrage Samuel, AskUserQuestion session principale, 2026-11-05, « Plus tard, en spike » (A2 du mandat du correctif des workers orphelins). La règle écrite (`plugin/conductor/references/team-kernel.md` § Fin de tour inerte) ne garantit rien à la machine : un hook ferait la garantie.
+- **Piste :** un hook `SubagentStop` qui refuse la fin d'un agent tant que `background_tasks` n'est pas vide.
+- **Deux points NON vérifiés :** (1) la forme plugin — `hooks.json`, ou les hooks de frontmatter sont-ils ignorés pour les agents de plugin ? (2) le plafond de 8 continuations consécutives (`CLAUDE_CODE_STOP_HOOK_BLOCK_CAP`) : que devient un agent qui l'atteint ?
+
+**Déclencheur de reprise :** le spike, avant toute phase ; ou un nouvel orphelin malgré la règle de fin de tour inerte.
+
+## Cockpit : un script de la page Projet peut piloter le chat (`POST /api/ask`) — SURFACE DES PHASES 69-70, HORS PHASE 72 (2026-11-06)
+
+**Priorité : non fixée.** À vérifier avant toute décision.
+
+**Origine :** signalé par la Phase 72 (audit F-1) ; décision de ne pas le traiter dans la phase, sur ordonnancement de la session principale du 2026-11-06.
+- **Observé (lecture du code, sondes d'audit du lot 2 de la Phase 72) :** un script qui s'exécute dans la page Projet peut piloter le chat du cockpit : `POST /api/ask` est accepté avec le jeton de la page (`plugin/cockpit/scripts/vf-cockpit-server.mjs`, vers la l.113). Ce chat tourne en `dontAsk`, avec `--tools Read,Grep,Glob,Bash` et une liste blanche `--allowedTools` (`plugin/cockpit/scripts/vf-cockpit-agent.mjs`, vers les l.14-16).
+- **NON vérifié :** le contenu exact de la liste blanche Bash et ce qu'elle permet ; l'exécution réelle d'une commande par un chat piloté par script ; l'existence d'autres gardes.
+
+**Déclencheur de reprise :** une passe de sécurité sur le chat du cockpit, ou toute phase qui touche `POST /api/ask`.
+
+## Cockpit : le `claude` lancé depuis le terminal reçoit `CLAUDE_EFFORT` et `CLAUDE_PID` de la session parente — NON VÉRIFIÉ (2026-11-06)
+
+**Priorité : non fixée.** À vérifier avec le vrai binaire avant toute décision.
+
+**Origine :** recette par juge de la Phase 72, 2026-11-06.
+- **Observé :** le `claude` lancé depuis le terminal du cockpit reçoit `CLAUDE_EFFORT` et `CLAUDE_PID`, ceux de la session Claude Code qui a démarré le serveur du cockpit. Le filtre de `plugin/cockpit/scripts/vf-cockpit-terminal-env.mjs` (vers la l.18, Phase 71) retire `CLAUDE_CODE_*` et `CLAUDECODE`, mais pas ces deux variables.
+- **NON vérifié :** que `CLAUDE_EFFORT` impose bien au `claude` lancé l'effort du parent (avec le vrai binaire).
+- **Attention :** retirer tout `CLAUDE_*` enlèverait aussi des réglages voulus, comme `CLAUDE_CONFIG_DIR` ; le filtre doit rester nominatif.
+
+**Déclencheur de reprise :** une passe sur l'environnement du shell du terminal, ou un lancement dont l'effort surprend.
+
+## Cockpit : une proposition qui ouvre le tiroir pendant que le focus est dans la barre de question range la barre (`#ask-input`) — UX MINEURE (2026-11-06)
+
+**Priorité : non fixée.** Aucune fuite.
+
+**Origine :** recette par juge de la Phase 72, 2026-11-06.
+- **Observé :** quand le tiroir s'ouvre automatiquement sur une proposition alors que le focus est dans la barre de question (`#ask-input`), la barre se range (comportement de la Phase 71). Le focus tombe sur `BODY` et les frappes sont perdues, sans aller au cadre ni au shell.
+- **NON vérifié :** les autres éléments de la page qui se rangent à l'ouverture du tiroir.
+
+**Déclencheur de reprise :** une passe sur l'ouverture automatique du tiroir.
+
+## Cockpit : points de fusion 71.5 × 72 laissés en place à la release v2.76.0 (`vf-lancer-style`, replis `var(--sp-N, px)`, id `P27` en double) — DIFFÉRÉ (2026-11-06)
+
+**Priorité : basse.** Aucun effet visible : le rendu de la branche assemblée a été recetté et validé par Samuel (message direct en session principale, 2026-11-06 : « c'est parfait on valide. On garde ca en release. »).
+
+**Origine :** relevé de clôture de la Phase 72 (`72-BRANCHEMENTS-MERGE.md` §6) et relecture des résolutions de merge de la release v2.76.0 (2026-11-06).
+- **Laissé en place :** la feuille `<style id="vf-lancer-style">` posée à l'exécution par `poserStyleProposition` (`plugin/cockpit/scripts/vf-cockpit-terminal-vue.mjs`), à fondre dans `vf-cockpit-terminal-style.mjs` ; les deux replis `var(--sp-N, <px>)` de `vf-cockpit-lancer-style.mjs`, à retirer maintenant que les jetons d'espacement de la 71.5 sont fusionnés.
+- **Motif du report :** la mission de release n'admettait ce rangement que s'il était prouvé sans effet de rendu (captures avant/après identiques sur tous les états du bandeau de proposition) ; une autre branche partie du même commit (`feat/cockpit-retours-utilisateurs`) travaillait au même moment sur la zone basse du cockpit, le rangement y aurait créé des conflits.
+- **Id de patch en double :** dans `plugin/cockpit/skills/cockpit-moteur/VENDORED.txt`, `P27` désigne à la fois la garde `VF_COCKPIT_GIT_DURCI` de `scripts/lib/common.mjs` (Phase 78) et les patches d'espacement de la 71.5 (sept lignes) : chaque branche a pris le numéro suivant sans connaître l'autre. Ambiguïté documentaire seule, aucun gate connu ne lit ces ids (non vérifié).
+- **Affirmation héritée :** le README et le CHANGELOG du module disent que le calcul de l'arbre « sale » est reporté à la Phase 78 ; la 78 est fusionnée sans l'avoir câblé (`AVERTISSEMENTS_RESERVES` reste inactif). `LANC-12` est encore « Pending » dans `REQUIREMENTS.md` alors que la 72 est à 16/16 plans (identique au parent de la 72).
+
+**Déclencheur de reprise :** la prochaine phase qui touche le bandeau de proposition ou le style du terminal, après la fusion de `feat/cockpit-retours-utilisateurs`.
+
+## Verrou de driver par phase : trois mineurs de la relecture adverse de la release v2.76.0 — DIFFÉRÉ (2026-11-06)
+
+**Priorité : basse.** Aucun verrou orphelin observé ; arbitrage Samuel, AskUserQuestion session principale, 2026-11-06 (relayé par la session principale) : au BACKLOG.
+
+**Origine :** relecture adverse SOBR-04 de la release v2.76.0 (volet hors cockpit, SHA `f0bbcf4c`).
+- **Graphie du numéro de phase :** `driver-lock.sh` (`vf_dl_phase_valid`, dossier `phases/<N>`) accepte `--phase=41.1` puis `--phase=041.1` comme deux verrous distincts, alors que `phase_covers` de `guard-driver-lock.sh` les tient pour équivalents. Sondé : deux `acquire` rendus `acquired: true`. Propriété attendue : le numéro est normalisé avant de nommer le dossier.
+- **Dossier vide :** `phases/<N>/` reste vide sous `.git/vf-driver/ws/<ws>/` après `release`. Inoffensif (`status --all`, le guard et la sonde de hiérarchie le tolèrent).
+- **Versions mixtes :** un `driver-lock.sh` de v2.75.1 ignore les verrous de phase et accorde le verrou de compartiment pendant qu'une phase est tenue. Ne vaut que si deux sessions d'un même dépôt n'ont pas la même version du plugin.
+
+**Déclencheur de reprise :** la prochaine phase qui touche `driver-lock.sh` ou `guard-driver-lock.sh`.
+
+## Mod vf-signal : version minimale de Claude Code pour ses hooks — NON MESURÉ (2026-11-06)
+
+**Priorité : basse.** Arbitrage Samuel, AskUserQuestion session principale, 2026-11-06 (relayé par la session principale) : « Noter et reporter » — la release v2.76.0 dit seulement « mesuré sur Claude Code 2.1.319 ».
+
+**Origine :** relecture adverse SOBR-04 de la release v2.76.0 (volet cockpit, SHA `f0bbcf4c`).
+- **Observé :** `plugin/.claude-plugin/plugin.json` déclare `hooks: ./cockpit/signal/hooks/hooks.json`, au format `{modules:[...]}` ; `claude plugin validate plugin` passe sur Claude Code 2.1.319.
+- **NON mesuré :** le comportement d'un Claude Code plus ancien (fichier de hooks refusé, plugin entier refusé, ou hooks seuls ignorés) ; aucune version minimale n'est écrite pour le mod.
+
+**Déclencheur de reprise :** un utilisateur sur une version ancienne de Claude Code, ou la prochaine phase qui touche le mod vf-signal. Mesure dans un `HOME` jetable avec une version ancienne installée à part.

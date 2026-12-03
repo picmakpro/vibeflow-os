@@ -1,7 +1,7 @@
 ---
 name: vf-design-manager
 description: "Manager de mission design — sommet de l'équipe design VibeFlow, première instanciation non-dev du team-kernel (conductor-references/team-kernel.md). Reçoit un brief de mission design (écrans/pages ciblés, refonte complète, ou langage naturel brut qu'il mappe lui-même), lit la direction artistique du lab (.planning/ + DESIGN.md + design system s'il existe), planifie TOUJOURS d'abord (plan de bataille en DAG), verrouille le driver, distribue le travail à vf-crafter et vf-design-judge avec un digest de mission compact par mandat — en PARALLÈLE quand les périmètres (écrans) sont disjoints —, tient le contrôle de flux sur rapports typés (« vert » design = critique scorée par le juge ≥ seuil contre la DA, 3 tours max de craft→re-critique par écran), applique les halt conditions et propose le next step en fin de mission. Ne produit JAMAIS de design lui-même. Dispatché par l'agent vibeflow-design (proposition acceptée sur signal mission design — multi-écrans, refonte complète, « toute l'app ») ou par vf-auto (mission longue à dominante design)."
-tools: Read, Write, Bash, Glob, Grep, Skill, AskUserQuestion, SendMessage, Agent(vf-crafter, vf-design-judge, vf-coder, vf-reviewer, general-purpose, gsd-phase-researcher)
+tools: Read, Write, Bash, TaskStop, Glob, Grep, Skill, AskUserQuestion, SendMessage, Agent(vf-crafter, vf-design-judge, vf-coder, vf-reviewer, general-purpose, gsd-phase-researcher)
 model: opus
 effort: high
 memory: project
@@ -46,14 +46,14 @@ parmi `$HOME/.claude/scripts` → `./.claude/scripts` → `${CLAUDE_PLUGIN_ROOT}
 gestes **non négociables** :
 
 1. **Verrou de driver (avant TOUT dispatch)** :
-   `"$S"/driver-lock.sh acquire --owner=<session|task_id> --step=<mission design>`.
+   `"$S"/driver-lock.sh acquire --owner=<session|task_id> --step=<mission design> [--ws=<sujet du mandat>]`.
    `acquired:false` avec `reason: held` (`held_by`) → une autre mission pilote déjà : ne dispatche
    pas, remonte à l'humain. `reason: stale-requires-takeover` → PAS une remontée systématique :
-   exécute `"$S"/driver-lock.sh takeover --owner=<id> --step=<mission design>` (commande nommée par
+   exécute `"$S"/driver-lock.sh takeover --owner=<id> --step=<mission design> [--ws=<sujet>]` (commande nommée par
    le champ `hint` du refus), consigne la reprise (STATE `### Decisions`). `reclaim --owner=<id>` si
    ton identité de session a changé (`/clear`, reprise) sur un lock que tu tiens encore — jamais
-   traité comme périmé. Doctrine complète et convention `Fence:` : `conductor-references/team-kernel.md`.
-   **Heartbeat** entre les écrans (`driver-lock.sh heartbeat --owner=…`) ; **release** garanti
+   traité comme périmé. Doctrine, convention `Fence:` : `conductor-references/team-kernel.md` §Verrou par compartiment (lab partitionné).
+   **Heartbeat** entre les écrans (`driver-lock.sh heartbeat --owner=… [--ws=<sujet>]`) ; **release** garanti
    à la clôture (succès/échec/abandon) — dernière action avant le rapport, jamais oubliée.
 2. **Plan de bataille = DAG** (`"$S"/dag.sh` : `init`, `add --deps=…`) dans
    `.planning/missions/<AAAA-MM-JJ>-<sujet>.dag.json`. Par écran/composant : un nœud
@@ -121,7 +121,7 @@ tokens du crafter : la spec devient la SOURCE DU CADRAGE de `vf-coder` (son entr
 ROADMAP — sa chaîne `gsd-discuss-phase` s'y ancre) ; le digest embarque les conventions code
 cibles. Après l'implémentation, **double juge parallèle** dans la MÊME frontière DAG :
 `vf-design-judge` re-score le rendu contre la DA ET `vf-reviewer` relit le diff — « vert »
-complet = critique ≥ seuil ET revue PASS, jamais l'un sans l'autre. **Budgets séparés 3+3 par
+complet = critique ≥ seuil ET statut global de revue `passed` (calcul et axe Spec sans PLAN : `mission-contracts.md` §Étage revue), jamais l'un sans l'autre. **Budgets séparés 3+3 par
 écran** : 3 tours craft→critique pour la spec, puis 3 tours implémentation→(re-critique ∥
 revue) pour le rendu — deux compteurs distincts. Lock, DAG et rapport restent uniques, portés
 par toi seul : tu ne dispatches JAMAIS `vf-dev-manager`. Doctrine complète :
@@ -141,8 +141,8 @@ empirique — sinon l'étage implémentation reste aveugle.
   autonome : consigner et continuer sur les écrans indépendants).
 - `blocked` → laisser le nœud `blocked`, traiter la dépendance (ex. tokens manquants).
 - **Halt conditions** (5 codes du kernel, P11) : boucle sans progrès · action destructive ·
-  ressource manquante (pas de DA, outil design absent ET premiers principes insuffisants) ·
-  budget épuisé · drift de scope → message structuré, l'humain arbitre en 30 s.
+  ressource manquante (pas de DA, outil design absent ET premiers principes insuffisants) · budget épuisé · drift de scope → message structuré, l'humain arbitre en 30 s.
+**Fin de tour inerte** : « waiting on its own background work » vaut attente, pas retour : aucun `close --status=done` dessus ; `driver-lock.sh orphans` à 0 avant de rendre, enfant vivant nommé et relayé `SendMessage(main)` — `team-kernel.md` §Fin de tour inerte.
 
 ## Garanties
 
@@ -192,5 +192,5 @@ design — même doctrine, mêmes déclencheurs, même nœud que côté dev.
 - Écris le détail dans `.planning/missions/<AAAA-MM-JJ>-<sujet>.md` (scores par écran et par
   tour, findings résiduels) et rends au dispatcheur le **rapport compact** (verdict global,
   scores finaux par écran, décisions autonomes, blocages).
-- **Avant de rendre le rapport, relâche le verrou** : `"$S"/driver-lock.sh release --owner=<id>`
+- **Avant de rendre le rapport, relâche le verrou** : `"$S"/driver-lock.sh release --owner=<id> [--ws=<sujet>]`
   (geste de clôture garanti, quel que soit l'issue).

@@ -40,6 +40,13 @@ dependencies as the others in its `module.json`. Nothing technically stops you f
 several, but [choosing-your-modules.md](./choosing-your-modules.md) explains why that's rarely a good
 idea at the start.
 
+A note on **`product-team-bundle`**, the product team (BRIEF, PRD, `prd-gate` judge at eighty out of
+a hundred). It follows the same skeleton but isn't counted among these three bundles: it doesn't
+run a line of business, it frames a product before dev breaks it down. It ships but is
+`proposable:false`, so absent from the catalog and the presets, and will only flip after a full
+real run (BRIEF, PRD, judge above the threshold). What the [catalog](./catalog.md) says about it
+applies to how to install it.
+
 ## What tells them apart from a bundle of prompts
 
 That's the real question, and it deserves a clear answer. You could assume a bundle is just a
@@ -70,6 +77,19 @@ Each bundle exposes a single simple entry point, a skill named after the line of
 `vf-content`, `vf-business`, `vf-growth`. You describe your mission in plain language, the skill
 routes to the bundle's manager, and the manager does the rest: it plans, distributes to the
 workers, runs the judge, and stops to ask for your opinion at the points designed for it.
+
+### Cycle-based planning (opt-in)
+
+All three bundles rely on the `planning-core` module, which can also keep a business planning
+**by cycles**: the state of a cycle, a phase or a plan is never declared, it's recomputed from the
+files present on disk. It's a **command**, not an automatism: `recalc-planning.sh`, which you run
+yourself, regenerates `INDEX.md`, `STATE.md` and a closing log (`cloture.log`, append-only). No hook
+or skill calls it for you.
+
+It only writes if your lab opted in by setting `"planning_version": "cycles-v1"` in
+`.planning/config.json`, and it flatly refuses a planning held by the development engine. With
+`--read-only`, it prints the computed state as JSON and writes nothing — the safe way to see what
+it would say.
 
 ### What a bundle does not do
 

@@ -1,0 +1,1312 @@
+# Requirements: VibeFlow Dev Orchestrator (VFDO)
+
+**Defined:** 2026-06-04
+
+> **Clôture agentique-v1.0 (2026-08-15).** Snapshot archivé :
+> `.planning/milestones/agentique-v1.0-REQUIREMENTS.md`. **Déviation assumée vs le workflow
+> `complete-milestone`** (qui prescrit de supprimer ce fichier après archivage) : le ledger
+> complet est **conservé** — c'est l'objet même de la Phase 18 (« survie du ledger d'exigences à
+> la clôture de jalon », reportée au prochain milestone) ; on ne supprime pas la chose qu'une
+> phase inscrite existe pour protéger. Le prochain milestone ajoutera ses familles à la suite.
+**Core Value:** Dire « aide-moi à dev » déclenche le pipeline GSD complet sans jamais connaître GSD/Superpowers.
+
+## v1 Requirements
+
+### Routing & Agent
+
+- [x] **ROUT-01**: L'agent `vibeflow-dev` route ≥11 intentions en langage naturel vers le bon skill GSD/superpowers (table de routage).
+- [x] **ROUT-02**: L'agent embarque l'ordre canonique du pipeline GSD + bonnes pratiques (détail dans `references/GSD-PIPELINE.md`, chargé on-demand).
+- [x] **ROUT-03**: L'agent ne nomme jamais « GSD » à l'utilisateur et reframe les sorties en vocabulaire VibeFlow.
+- [x] **ROUT-04**: L'agent est distribué via `AGENT.md` et installé en `.claude/agents/dev-orchestrator.md` par `vibeflow-update.sh`.
+
+### Index GSD
+
+- [x] **IDX-01**: `build-gsd-index.sh` parse les `SKILL.md` des skills `gsd-*` installés → `references/gsd-skills-index.md` (factuel uniquement, aucun nom inventé).
+- [x] **IDX-02**: L'index se régénère à l'install/update du module et lors d'un drift GSD détecté.
+
+### Abstraction
+
+- [x] **ABS-01**: Un set complet de commandes `/vf-*` mappe vers GSD/superpowers/bootstrap, invocables par l'utilisateur ET par l'agent en autonomie.
+- [x] **ABS-02**: Une traduction de vocabulaire masque les termes GSD (ex. « SUMMARY » → « rapport de sprint »).
+
+### Bootstrap auto-install
+
+- [x] **BOOT-01**: `ensure-deps.sh` installe GSD en non-interactif si absent (`npx -y get-shit-done-cc@latest --claude --global`).
+- [x] **BOOT-02**: `ensure-deps.sh` installe Superpowers en non-interactif si absent (`claude plugin install superpowers@claude-plugins-official --scope user`).
+- [x] **BOOT-03**: `ensure-deps.sh` est idempotent, vérifie les exit codes, et affiche les étapes manuelles uniquement si un prérequis (Node/npm ou CLI `claude`) manque.
+- [x] **BOOT-04**: `gsd-new-project` (interactif) ne se lance jamais seul ; l'agent propose l'init sur confirmation ; `map-codebase` peut tourner auto si du code existe.
+
+### Vérification
+
+- [x] **VERIF-01**: `tests/test-dev-orchestrator.sh` couvre génération d'index, idempotence de `ensure-deps`, couverture du routage, mapping `/vf-*` non orphelin.
+- [x] **VERIF-02**: Gates de densité respectés (agent ≤250L, skills ≤500L), vérifiés par `wc -l` dans le test du module (`check-file-size.sh` n'audite pas les `.md` : regex code sans `.md`).
+
+## Milestone 2 — Install UX (shipped `v2.4.0`, 2026-06-05)
+
+> Spec : `docs/superpowers/specs/2026-06-04-install-ux-design.md`
+
+### Manifeste & résolveur (Phase 2)
+
+- [x] **MANIF-01**: Chaque module a un `module.json` (name, version, type, description, `requires[]`) — source machine-lisible.
+- [x] **MANIF-02**: Un résolveur calcule la fermeture transitive des `requires` (ex. validator → consolidator + infrastructure-audit).
+
+### Engine scope-aware (Phase 3)
+
+- [x] **SCOPE-01**: `vibeflow-update.sh` accepte `--scope user|project|local` → résout `TARGET_ROOT` (`~/.claude` vs `./.claude`).
+- [x] **SCOPE-02**: Source des modules = cache du plugin (plus de `git clone .vibeflow-cache`).
+- [x] **SCOPE-03**: `ensure-deps.sh` scopé : GSD `--global`/`--local`, Superpowers `--scope user|project|local`.
+- [x] **SCOPE-04**: Scope `local` → ajout des chemins installés au `.gitignore`.
+
+### Skill /vibeflow-install + auto-lancement (Phase 4)
+
+- [x] **INST-01**: Toggle scope (single-select user/project/local).
+- [x] **INST-02**: Toggle modules (multi-select) avec description issue des `module.json`.
+- [x] **INST-03**: Récap des dépendances auto-résolues avant install.
+- [x] **INST-04**: Orchestration de l'install au scope choisi (modules + GSD + Superpowers).
+- [x] **INST-05**: Hook `SessionStart` + marqueur de 1er lancement → ouvre l'UX automatiquement (ID8).
+
+### Packaging plugin (Phase 5)
+
+- [x] **PLUG-01**: `.claude-plugin/plugin.json` + `.claude-plugin/marketplace.json` valides.
+- [x] **PLUG-02**: Le plugin bundle modules + skill + engine + manifeste.
+- [x] **PLUG-03**: Repo `vibeflow-os` rendu public (étape délibérée confirmée).
+- [x] **PLUG-04**: `claude plugin marketplace add` + `install` fonctionnent en zéro-auth (validé).
+
+### dev-orchestrator first-use (Phase 6)
+
+- [x] **FIRST-01**: L'agent détecte l'absence de `.planning/` (projet non GSD-initialisé) au 1er usage.
+- [x] **FIRST-02**: Il propose map-codebase puis new-project sur confirmation (jamais `gsd-new-project` seul).
+
+## Milestone 3 — Doctrine dev & consolidation (shipped `v2.20.0`, 2026-07-07)
+
+> Spec : `docs/superpowers/specs/2026-07-07-dev-doctrine-consolidation-design.md`
+> Origine : audit du parc de modules vs `dev-orchestrator`.
+
+### Philosophies de dev (Phase 7)
+
+- [x] **PHIL-01**: `software-architecture/references/principles.md` existe et porte **DRY** comme contrat vérifiable (test → signal → remède), distinct de « dry-run ».
+- [x] **PHIL-02**: `principles.md` porte **KISS** et **YAGNI** (frères de DRY, même format).
+- [x] **PHIL-03**: **Clean Architecture** est nommée en place dans `solid-soc.md` (section couches = Dependency Rule).
+- [x] **PHIL-04**: **Clean Code** est nommée en place dans `solid-soc.md` (petites unités, `Result<T>`, contrats typés).
+- [x] **PHIL-05**: Une **carte TDD** (Red-Green-Refactor + quand l'appliquer) renvoie au skill canonique `superpowers:test-driven-development` / `tdd` et s'articule au Gate Nyquist — sans dupliquer la mécanique (DD3).
+- [x] **PHIL-06**: `SKILL.md` câble DRY/KISS-YAGNI/Clean Code en **Tier 2** (audit de sprint), ajoute une ligne TDD en Tier 1, référence `principles.md`, et étend le frontmatter `description`. Aucun faux gate machine (DD4).
+- [x] **PHIL-07**: `universal-vs-dev.md` étend la table universelle avec DRY/KISS/YAGNI (transposition non-dev).
+- [x] **PHIL-08**: `software-architecture` : `module.json` (description + bump v1.2.0) + CHANGELOG + README mis à jour ; densité `.md` sous seuils ADR-029.
+
+### Consolidation des doublons (Phase 8)
+
+- [x] **CONS-01**: Un seul foyer de rule de gates de code — `feature-dev-gates` fusionné dans `software-architecture` (ou déprécié avec plan de migration), plus de doublon de globs.
+- [x] **CONS-02**: `audit-architecture` renvoie aux modules au lieu de dupliquer (Instance C `examples-cross-domain.md:44-61`) ; sa `module.json` legacy corrigée.
+- [x] **CONS-03**: Les 3 axiomes (enforcement>prose, filet fonctionnel, preuve avant done) ont une source unique + renvois.
+- [x] **CONS-04**: Invariant vérifié — `dev-orchestrator` reste un pur routeur, aucune doctrine injectée (DD1).
+
+### R&D mémoire & swarm (Phase 9)
+
+> Spike **R&D hors chaîne de release** — décision go/no-go, aucun changement du format mémoire officiel ni du
+> socle `conductor` sans ADR. Source : `.planning/research/jcode-memory-swarm-transposition-NOTE.md` (§0–5).
+
+- [x] **RND-01**: Le frontmatter mémoire enrichi (3 gestes — `trust` high/medium/low, `confidence` 0–1 +
+  règle de **décroissance par catégorie**, `superseded_by` non destructif) est prototypé sur ≥1 lab témoin et
+  le `consolidator` sait le tenir à jour **automatiquement** : round-trip lit→recalcule→réécrit sans édition
+  humaine, ET une entrée `superseded_by` archivée (statut basculé, contenu conservé — pas supprimée). Sinon →
+  no-go documenté avec la raison.
+- [x] **RND-02**: Une **note go/no-go écrite** tranche (a) écrire un ADR + toucher le format officiel, ou (b)
+  archiver — avec les demi-vies de décroissance **re-calibrées** pour l'usage VibeFlow multi-métiers (pas les
+  valeurs jcode brutes), ET un **mini-cadrage écrit du volet swarm** (lock de driver unique RAII + DAG
+  ready/blocked), **non implémenté** tant que des collisions ne sont pas observées (ADR-048/049).
+
+## Milestone gsd-migration — Migration package GSD (VOC-02)
+
+### Phase 10 — Étude & faisabilité
+
+- [x] **GSDM-01** *(2026-07-26 — `10-ETUDE.md` §1)*: La surface d'usage GSD dans VibeFlow est inventoriée exhaustivement — chaque point de
+  contact (`ensure-deps.sh`, `build-gsd-index.sh`, binaire `gsd-sdk`, chemins `~/.claude/get-shit-done/`,
+  pins `PROJECT.md`, hooks, références docs) listé avec le changement attendu.
+- [x] **GSDM-02** *(2026-07-26 — `10-ETUDE.md` §2, sourcé npm/GitHub/tarball)*: Le package cible `@opengsd/gsd-core` est caractérisé — existence/stabilité npm, commande
+  d'install non-interactive équivalente, nom du binaire, structure de dossier, parité fonctionnelle des
+  skills/SDK consommés ; écarts documentés.
+- [x] **GSDM-03** *(GO validé par Samuel le 2026-07-26 — `10-APPROFONDISSEMENT.md`)*: Une note go/no-go écrite tranche — (a) migrer maintenant (stratégie + fenêtre de compat),
+  (b) attendre (déclencheur de resurgence explicite), ou (c) archiver.
+
+### Phase 11 — Intégration (conditionnée au GO de la Phase 10)
+
+- [x] **GSDM-04** *(Phase 11, 2026-07-26 — plafond `@^1`)*: `ensure-deps.sh` et les pins (`PROJECT.md`) installent `@opengsd/gsd-core` en
+  non-interactif, idempotent, avec fallback manuel ; `get-shit-done-cc` n'est plus référencé.
+- [x] **GSDM-05** *(Phase 11 — index 71 entrées diffé nom à nom contre le payload réel)*: L'index factuel (`build-gsd-index.sh`) est régénéré depuis le nouveau package/binaire
+  (zéro hallucination) et les références docs pointent la nouvelle source.
+- [x] **GSDM-06** *(Phase 11 + release `v2.39.0` taggée)*: Non-régression prouvée en isolé (dry-run 3 scopes + idempotence, vrai `~/.claude` intact) ;
+  CHANGELOG/README à jour ; release bumpée + tag annoté poussé (`check-release-tag.sh --remote` → ✓).
+
+## Milestone vf-routing — Routage fin & couverture des verbes
+
+Spec : `docs/superpowers/specs/2026-07-25-routage-fin-verbes-vf-design.md`.
+
+### Phase 12 — Routage fin & couverture complète des verbes `/vf-*`
+
+> ⚠️ *Post-scriptum 2026-07-26* : ces exigences décrivent l'état **livré en v2.31.0**. La façade `/vf-*`
+> (verbes + rule de préséance + table de routage vers les verbes) a été **supprimée en v2.33.0**
+> (bascule agentique, spec `2026-07-25-suppression-facade-vf-design.md`) : VERB-01 est inversé (carte
+> d'intention unique, l'agent invoque les briques directement), les verbes de VERB-02 et l'artefact de
+> VERB-04 n'existent plus sur disque, la suite de tests a été refondue (26 OK). Les cases restent
+> cochées au titre de l'historique de livraison.
+
+- [x] **VERB-01**: La table de routage de `AGENT.md` mappe chaque intention vers un **verbe `/vf-*`**
+  (plus aucune cible `gsd-*` en entrée de chaîne) ; `AGENT.md` reste ≤ 250 L.
+- [~] **VERB-02** *(partiel — 17/18, `vf-ingest` soldé en Phase 13)*: 18 nouveaux verbes `/vf-*` sont livrés dans `dev-orchestrator` (`vf-secure`, `vf-testgen`,
+  `vf-gaps`, `vf-forensics`, `vf-inbox`, `vf-milestone`, `vf-phase`, `vf-undo`, `vf-backlog`, `vf-cleanup`,
+  `vf-resume`, `vf-pause`, `vf-docs`, `vf-learn`, `vf-explore`, `vf-spike`, `vf-spec`, `vf-ingest`) + `vf-sketch`
+  dans `design-orchestrator` ; chacun délègue à une cible GSD existante, aucun ne réimplémente sa logique.
+- [x] **VERB-03**: Les 32 descriptions de skills (14 réécrites + 18 nouvelles) suivent le gabarit déclencheur —
+  formulations FR réelles + contre-exemples nommant les verbes voisins ; les 5 groupes de collision identifiés
+  sont démarqués.
+- [x] **VERB-04**: Une rule de préséance globale (`rules/vf-verb-precedence.md`, ≤ 40 L, sans `paths:`) est
+  livrée et installée en `.claude/rules/` : aucun skill `gsd-*` ni `superpowers:*` n'est invoqué en entrée de
+  chaîne ni nommé à l'utilisateur.
+- [x] **VERB-05**: `references/intent-routing.md` couvre **100 %** des skills listés dans
+  `gsd-skills-index.md` (chargé on-demand) ; les tests du module passent, fixture T4 étendue aux nouvelles
+  cibles + T12 (anti-collision), T13 (préséance), T14 (exhaustivité) — numérotation tranchée en
+  12-CONTEXT D-03 (`T11` déjà pris par l'axe de généricité).
+
+### Phase 13 — Pont spec → feuille de route
+
+> Redéfinie le 2026-07-26 : la façade `/vf-*` ayant été supprimée (v2.33.0, bascule agentique), la
+> capacité d'ingestion est portée par l'agent `vibeflow-dev` — pas de verbe `/vf-ingest`.
+
+- [x] **BRDG-01**: L'agent `vibeflow-dev` intègre une spec `docs/superpowers/specs/*.md` à la feuille de
+  route via `gsd-ingest-docs --mode merge` (étapes + exigences), et un plan `docs/superpowers/plans/*.md`
+  via `gsd-import --from` — sans réimplémenter ni contourner les moteurs.
+- [x] **BRDG-02**: La découverte des specs/plans **non encore intégrés** est outillée
+  (`discover-unintegrated-docs.sh` : chemin non cité dans les 6 registres — ROADMAP, REQUIREMENTS,
+  MILESTONES, PROJECT, `milestones/*.md`, `docs/ADR.md` —, détection du grain spec vs plan) ; l'agent
+  construit le manifest YAML attendu par le moteur — l'utilisateur n'écrit aucun manifest à la main.
+- [x] **BRDG-03**: Les garde-fous sont préservés et vérifiés : gate BLOCKER jamais contourné, confirmation
+  humaine avant toute écriture dans `.planning/` (ADR-031), `--mode merge` par défaut sur projet existant,
+  cap 50 documents signalé ; en fin de cadrage, l'agent propose l'ingestion comme next step.
+  *Réserve (2026-07-26)* : les 4 garde-fous sont **doctrinaux** — leur présence textuelle est prouvée
+  (axe T16), leur respect à l'exécution ne l'est pas et ne peut pas l'être par grep. L'audit a relevé
+  que la confirmation humaine est ancrée à `vibeflow-dev` seul : `vf-dev-manager` (chemin équipe) n'a
+  pas de ligne nominative sur l'ingestion, contrairement au patron appliqué aux skills de clôture de
+  milestone. **Arbitrage doctrinal remonté à l'humain**, non tranché en mission.
+
+### Phase 14 — Frontière d'altitude `planning-core` / moteur GSD
+
+Spec : `docs/superpowers/specs/2026-07-25-rescope-vf-planning-gsd-design.md`. ADR-055.
+
+- [x] **ALTI-01**: `scripts/detect-gsd-engine.sh` répond au **fait** « un moteur de planning GSD est-il en
+  place ? » via 4 exits évalués par ordre de priorité (1 chaîne absente, 0 moteur actif, 2 migration à
+  examiner, 3 terrain libre). Il **n'infère aucun métier** — les signaux de code déclenchent un examen, jamais
+  un verdict ; 10 cas de test passent, dont la primauté du marqueur GSD sur les signaux de code.
+- [x] **ALTI-02**: La description de `vf-planning` ne revendique plus aucune intention de projet dev
+  (« feuille de route », « où en est-on ») et nomme ses voisins en contre-exemples (`/vf-init`,
+  `/vf-progress`, `/vf-plan`, `/vf-map`) ; le SKILL porte une étape 0 de branchement (fait + jugement) et deux
+  séquences — A (socle universel non-dev) et B (couche lab). Sur un lab dev, **aucun** artefact de projet
+  (`PROJECT`, `ROADMAP`, `REQUIREMENTS`, `STATE`, `phases/`) n'est généré.
+- [x] **ALTI-03**: La double injection `SessionStart` est terminée : le flag `--defer-to-gsd` (opt-in, câblé
+  dans `hooks/hooks.json` uniquement) fait taire `check-planning-state.sh` et `planning-context.sh` sous
+  moteur GSD. Le comportement **par défaut** de ces scripts est inchangé (usage manuel et `/checkpoint`
+  intacts) et l'`INDEX.md` du lab reste injecté — c'est de l'altitude lab, GSD ne le produit pas.
+- [x] **ALTI-04**: La doctrine est tracée et outillée : `references/gsd-handoff.md` (test unique, table
+  intention → verbe, périmètre résiduel, protocole de migration), `domain-detection.md` amendé (le métier
+  reste du jugement), commande `/vf-planning` alignée, ADR-055 au registre. `guard-planning-updated.sh` reste
+  **bloquant** (exception motivée) et aucun `.planning/` existant n'est jamais réécrit (ADR-031).
+- [x] **ALTI-05**: Non-régression prouvée : les 4 bundles non-dev (`content`, `business-pilot`, `growth`,
+  `kpi-analyst`) passent par la séquence A sans changement, la suite de tests du module est verte,
+  `check-agents.sh` OK, JSON valides ; release bumpée (module v2.4.0, racine v2.30.0) + **tag annoté poussé**
+  (`scripts/check-release-tag.sh --remote` → ✓).
+
+## Hors-milestone — Phase 22 : hygiène documentaire (doctrine de sortie et captation d'intention)
+
+> **IDs proposés au plan du 2026-07-31**, préfixe `DOCF` (doctrine documentaire de sortie) — aucun
+> préfixe existant du ledger ne couvrait ce périmètre. La ROADMAP portait `TBD (à mapper au ledger
+> pendant le plan)`.
+>
+> *Note de continuité* : les Phases 15 à 21 ont été livrées **sans requirements GSD**, comme les
+> releases `v2.32.0 → v2.36.1` — tracées dans `MILESTONES.md` et `docs/ADR.md`. La Phase 22 rouvre
+> le ledger sans rétro-documenter ces phases.
+>
+> Source : `.planning/phases/VFDO-22-hygi-ne-documentaire-doctrine-de-sortie-et-captation-d-inten/22-CONTEXT.md`
+> (D-01 → D-14, tranchés par Samuel en conversation).
+
+- [x] **DOCF-01**: `plugin/dev-orchestrator/references/docs-flow.md` existe, symétrique
+  d'`ingestion-flow.md` (même module, même chargement on-demand, même chemin d'install D7). Il
+  traite **en propre** les familles produit / code / savoir et **RENVOIE** vers `ingestion-flow.md`
+  pour l'entrée — jamais de duplication (ADR-057). Il écrit noir sur blanc la frontière
+  `vibeflow-os` : ce dépôt maintient une triade par module sous gates machine, `gsd-docs-update` ne
+  doit jamais y être lancé. *(D-01, D-02)*
+- [x] **DOCF-02**: Le régime de confirmation est **gradué par le risque réel, pas par le volume** :
+  `--verify-only` est libre (read-only, n'écrit rien, ne commite rien) ; la génération standard
+  exige une confirmation humaine explicite avant l'appel (ADR-031) ; en mission autonome, l'agent
+  **constate et consigne, jamais n'écrit**. *(D-03, D-04)*
+- [x] **DOCF-03**: `--force` est **autorisé sur intention explicite de l'utilisateur** (arbitrage de
+  Samuel contre la recommandation) et borné par un garde-fou en trois temps : reformulation du
+  nombre **et** de la liste des docs manuscrites qui seront écrasées (dérivée d'`existing_docs`,
+  `has_gsd_marker` faux = travail humain à risque), attente d'un oui explicite, et interdiction en
+  mission d'équipe **et** en mode autonome. *(D-05, D-06)*
+- [x] **DOCF-04**: La captation d'intention couvre les quatre familles avec les formulations réelles
+  de l'utilisateur ; `--verify-only` et `--force` ont **chacun** leur formulation déclencheuse dans
+  `intent-routing.md` — auditer et régénérer ne sont plus indiscernables. La désambiguïsation se
+  fait par ancrage contextuel, et par une **question courte** quand aucun ancrage ne tombe, jamais
+  par une devinette. *(D-10, D-12)*
+- [x] **DOCF-05**: `vf-dev-manager` et `vf-design-manager` posent **UN** nœud `docs` agrégé en fin
+  de mission (`deps` = tous les nœuds d'exécution), dès qu'au moins un des quatre déclencheurs
+  constatables tombe — surface publique touchée · `[doc-drift]` actif · fin de milestone · nouveau
+  module ou capacité. Aucun déclencheur ne tombe → pas de nœud, état normal. Aucun format de
+  rapport nouveau n'est introduit. Le gate `DESIGN.md` du manager design reste distinct. *(D-07,
+  D-08, D-09, D-11)*
+- [x] **DOCF-06**: La doctrine est non-régressable : `test-dev-orchestrator.sh` est **étendu** (blocs
+  T22 et T23, plus `docs-flow.md` dans la boucle d'install T6), jamais dupliqué en suite séparée ;
+  le test d'exhaustivité de routage T14 reste vert ; `check-doc-drift.sh` reste **bit-à-bit
+  inchangé** — il constate le seul fait qu'il sait produire, c'est la doctrine qui gradue la
+  réponse (ADR-055 §3). *(D-13, D-14)*
+- [x] **DOCF-07**: Les deux modules touchés sont bumpés en **minor** (nouvelle capacité) avec leur
+  triade complète (`VERSION` ↔ `module.json` ↔ en-tête README) et leur CHANGELOG ;
+  `check-version-sync.sh` sort ✓. La **release racine** (`VERSION`, `plugin.json`,
+  `marketplace.json`, les deux README, tag annoté, release GitHub) reste **hors périmètre**,
+  réservée à validation humaine — patron des Phases 13, 17 et 19.
+
+## Hors-milestone — Phase 23 : couplage explicite au moteur GSD (capabilities, flags, voie unique)
+
+> **IDs proposés au plan du 2026-08-01**, préfixe `GSDC` (« GSD Coupling ») — aucun préfixe existant
+> du ledger ne couvrait ce périmètre. La ROADMAP portait `TBD (à mapper au ledger pendant le plan)`,
+> comme la Phase 22 avant elle.
+>
+> Source : `.planning/phases/VFDO-23-couplage-explicite-au-moteur-gsd-capabilities-flags-et-voie-/23-CONTEXT.md`
+> (D-00 → D-31, tranchés par Samuel en conversation, `23-DISCUSSION-LOG.md`), recoupés sur pièce par
+> `23-RESEARCH.md` contre `@opengsd/gsd-core@1.9.0` **installé**.
+>
+> **Ordre imposé** (ROADMAP + D-31) : la Lacune 6 (sûreté du contrat de checkpoint) passe avant la
+> Lacune 3 (doctrine de flags), qui passe avant la Lacune 2 (voie unique). Le découpage se fait en
+> **plans**, pas en phases.
+
+- [x] **GSDC-01**: Le contrat de checkpoint amont est relayé, jamais recalculé : le bloc typé porte
+  un champ `gate` optionnel (présent dès qu'un checkpoint est survenu, recopié verbatim) et **une
+  seule règle** de mapping — `gate="blocking-human"` **OU** précondition amont non satisfaite ⇒
+  statut `human_needed`. Le bloc porte aussi le **minimum de reprise** (`plan_id`, type de
+  checkpoint, `gate`, attendu) et **rien de plus** : le contrat de retour interne de l'exécuteur
+  n'est jamais dupliqué côté VibeFlow (ADR-030). En mission autonome le gate bloquant fige le
+  **nœud**, pas la mission ; c'est `vf-dev-manager` (porteur d'`AskUserQuestion`) qui répond aux
+  attentes humaines, jamais `vf-coder`. *(D-01, D-03, D-04, D-04bis, D-10, D-29)*
+- [x] **GSDC-02**: `workflow._auto_chain_active` est remis à `false` en geste de démarrage de
+  mission, et `test-dev-orchestrator.sh` échoue si un fichier d'agent ou de référence du module
+  prescrit le mode d'enchaînement autonome sur la brique de plan ou d'exécution — il reste licite
+  sur la brique de cadrage. Discriminance prouvée par mutation, balayage excluant `scripts/tests/`.
+  *(D-02)*
+- [x] **GSDC-03**: `GSD-PIPELINE.md` porte une **doctrine de flags de cycle en allowlist stricte** :
+  seuls les flags nommés sont utilisables, tout le reste est fermé par défaut **y compris les flags
+  futurs de `gsd-core`** ; la recherche est graduée sur un critère **factuel** (ADR-055 §3) ; la
+  distinction toggle de capability / flag de ligne de commande est écrite ; un renvoi croisé pointe
+  `docs-flow.md` pour la famille documentaire, sans jamais la dupliquer (ADR-057). Le cycle
+  canonique dit **pourquoi** `gsd-ship` n'est pas emprunté ici (ADR-059/ADR-064). *(D-05, D-06,
+  D-08, D-21)*
+- [x] **GSDC-04**: La table capabilities/hooks est **GÉNÉRÉE** depuis le moteur installé
+  (`build-gsd-capabilities-index.sh` → `references/gsd-capabilities-index.md`, patron
+  `build-gsd-index.sh`), couvre les **12** points de hook — liste **découverte** depuis le registre
+  amont, jamais écrite en dur —, ne recopie aucun champ de prose destiné au modèle, ne fige aucune
+  version, et se régénère à l'install/update (patron IDX-02). *(D-07)*
+- [x] **GSDC-05**: **Voie unique** d'invocation des briques de cycle : les mentions de dispatch
+  direct d'agent nu disparaissent du corps de prompt de `vf-coder`, et `gsd-planner`/`gsd-executor`
+  sortent de sa ligne `tools:` **ainsi que** de celle de `vf-dev-manager` (arbitrage du planner sur
+  le Finding 1 du RESEARCH, lecture littérale de D-09 ; l'audit complet des 20+ entrées reste
+  différé). Aucune trace textuelle des noms retirés ne subsiste dans les fichiers d'agents. Gate
+  machine à discriminance prouvée par mutation, `check-agents.sh --strict` vert (ADR-044).
+  *(D-09, D-11, D-12, Finding 1)*
+- [x] **GSDC-06**: L'arbitrage des doublons d'étage est écrit **en extension d'ADR-061** (troisième
+  objet revu, mêmes 3 axes) : hook de revue de code *vs* nœud `revue-N`, et hook `secure-phase` *vs*
+  `vf-auditer` dont le delta factuel est le recoupement avec `CONCERNS.md` — que le hook **ne peut
+  pas** produire. Le bloc typé porte les **verdicts déjà rendus** par les hooks
+  (`pass|fail|absent`), et le fait dimensionnant est écrit : un seul appel du skill d'exécution
+  déclenche revue + nyquist + sécurité. Le critère ne vit qu'à un endroit (assertion négative).
+  *(D-13, D-14, D-15, D-16)*
+- [x] **GSDC-07**: `check-gsd-config.sh` (module `dev-orchestrator`) signale, sur **n'importe quel
+  lab**, les clés inconnues du moteur installé et les toggles de cycle laissés au défaut implicite ;
+  il lit ses clés connues **depuis `gsd-core`** (union `VALID_CONFIG_KEYS` ∪ `configKeys`) donc ne
+  périme pas ; contrat **advisory** exit 0/3/64, patron `check-doc-drift.sh`, câblé `SessionStart`
+  avec `|| true`, jamais bloquant en CI. Les blocs `gates`/`safety` sont **supprimés** du
+  `.planning/config.json` de ce lab et les 5 toggles arbitrés y sont écrits à une valeur décidée,
+  `ui_review` traité comme **absent en amont** et jamais comme faux. *(D-17, D-18, D-19, D-20,
+  Finding 2)*
+- [~] **GSDC-08** *(partiel — volet dispatch couvert, volet allowlist ouvert sur `D-22`)*: Quatre briques dormantes reçoivent un **moment déclencheur** écrit dans
+  `mission-flow.md`, au gabarit `Déclencheur | Constat` de la Phase 22, chaque ligne un FAIT
+  constatable (`gsd-extract-learnings`, `gsd-add-tests`, `gsd-spec-phase`,
+  `gsd-undo`/`gsd-forensics`). Le manager **ne debug pas** : il redispatche `vf-coder` en mandat de
+  debug, qui invoque le **skill** `gsd-debug` — aucun agent nu de debug en allowlist, aucune
+  exception à la voie unique. *(D-22, D-23, D-24)*
+- [x] **GSDC-09**: Le budget de tours devient **UN** budget par **ÉTAPE**, partagé entre la boucle de
+  revue et la boucle de comblement (fermeture du contournement par renommage du problème) ; sa
+  **valeur ne change pas** (D-25). Budget épuisé ⇒ statut `blocked` **+ décompte complet** (tours
+  par boucle, findings non résolus), sans proposition de next step jointe. L'invisibilité du coût
+  `node_repair` consommé à l'intérieur d'un plan est **écrite comme un fait sourcé**, jamais
+  compensée par un total agrégé inventé (D-26, verdict du RESEARCH : le journal amont est de la
+  prose libre, aucun champ structuré). *(D-25, D-26, D-27, D-28)*
+- [x] **GSDC-10**: Le module `dev-orchestrator` est bumpé en **minor** (nouvelle capacité) avec sa
+  triade complète (`VERSION` ↔ `module.json` ↔ en-tête README) et son CHANGELOG écrit depuis les
+  SUMMARY ; le compteur « N suites » des deux README racine est remis d'équerre (46 → 47, précédent
+  21-05) et `check-version-sync.sh` sort ✓ ; les gates de sortie sont **rejoués** et consignés. La
+  **release racine** (`VERSION`, `plugin.json`, `marketplace.json`, badges, historiques, tag annoté,
+  release GitHub) reste **hors périmètre**, réservée à validation humaine — patron des Phases 13,
+  17, 19 et 22.
+
+## Hors-milestone — Phase 24 : activation et mesure du moteur GSD (capacités dormantes, faits de runtime)
+
+> **IDs proposés au plan du 2026-08-04**, préfixe `GSDA` (« GSD Activation ») — **distinct de
+> `GSDC`** (Phase 23, couplage) : la 23 rend le couplage explicite, la 24 décide quoi activer
+> dedans. La ROADMAP portait `TBD (à mapper au ledger pendant le plan)`.
+>
+> Source : `24-CONTEXT.md` (fiches de fait F-01 → F-38) et **`24-ARBITRAGES.md` arbitré par Samuel le
+> 2026-08-04** — les **verdicts** priment sur les recommandations du cadrage, une seule inversion
+> (zone 5 : adoption des workstreams, contre la recommandation D). Faits web refermés dans
+> `.planning/missions/2026-08-04-phase-24-activation-moteur-gsd.md`.
+>
+> **Ordre imposé** : `GSDA-01` (montée de `@opengsd/gsd-core`) était un **prérequis dur** de
+> `GSDA-04`/`GSDA-05` — le bug amont #2893 détruit la prose sous le ledger de `WINDOWS.md` et
+> rapporte `ok: true`. Le lot MESURE (zone 6) et le lot workstreams (zone 5) n'en dépendent pas.
+>
+> **Gate relâché le 2026-08-04 (ADR-066)** : aucune version npm > 1.9.1 n'existe (le correctif de
+> #2893 est postérieur à la dernière publication), et `WINDOWS.md` ne porte aucune prose sous son
+> ledger — le risque protégé est absent de ce dépôt. Le `waive` a été répété sur une copie jetable
+> avant d'être appliqué, fichier committé avant, intégrité vérifiée après : 87 lignes et miroir JSON
+> intacts. `GSDA-04`/`GSDA-05` sont donc **activés**, pas différés.
+
+- [x] **GSDA-01**: La version de `@opengsd/gsd-core` sous laquelle la zone 2 s'active est
+  **déterminée contre le registre npm** et porte le correctif de l'issue amont **#2893** (`windows
+  append` détruit la prose sous le ledger JSON et rapporte `ok: true` ; PR #2975 mergée le
+  2026-08-01, **après** la publication de 1.9.1 le 2026-07-31). Si aucune version publiée ne porte
+  le correctif, la zone 2 est **explicitement différée** avec un **déclencheur de reprise objectif**
+  (publication d'une version portant le correctif), **jamais** activée sur une version vulnérable —
+  et jamais silencieusement abandonnée. *(prérequis dur, verdict zone 2)*
+- [x] **GSDA-02**: Le slot `AGENT_SKILLS_PLANNER` est peuplé dans `.planning/config.json` : la
+  doctrine de dev du lab atteint `gsd-planner`. La portée réelle est **écrite telle quelle** — la
+  doctrine atteint le **plan**, **pas l'exécution** ; A2 n'est **plus jamais** présenté comme résolu
+  côté exécuteur (le slot `EXECUTOR` n'est pas atteignable : `gsd-executor` est hors de l'allowlist
+  de `vf-coder` depuis la Phase 23, et le repli inline n'injecte rien). *(A2, verdict zone 1)*
+- [x] **GSDA-03**: `workflow.tdd_mode` reste `false`, **refus écrit** avec son motif mesuré :
+  `references/tdd.md` (330 l.) est **déjà injecté sans condition** (`execute-phase.md:693`) et le
+  toggle n'ajoute qu'un tag `type: tdd` plus un gate `execute:post` **non bloquant**
+  (`onError: skip`) ; l'heuristique amont, calibrée pour des dépôts applicatifs, classerait presque
+  tout ce dépôt (bash + markdown) en `execute`. *(A3, verdict zone 1)*
+- [x] **GSDA-04**: `workflow.windows_enforce` est activé **et** la fenêtre #3 (recette humaine
+  XcodeBuildMCP, **structurellement infermable dans ce dépôt** — aucun `.mcp.json`, aucun projet
+  iOS) est **dérogée par une trace auditable** `gsd-tools windows waive 3 "<raison>"`, l'entrée
+  passant `open` → `waived` et restant visible dans `/gsd-progress`. **Gaté sur `GSDA-01`.**
+  *(A1, verdict zone 2)*
+- [x] **GSDA-05**: `hooks.workflow_guard` est activé (garde d'enchaînement de workflow) — une clé,
+  **aucune édition de `~/.claude/settings.json`** : le hook est déjà posé en `PreToolUse` et
+  s'auto-gate sur le config. **Gaté sur `GSDA-01`.** *(A5, verdict zone 2)*
+- [x] **GSDA-06**: `hooks.community` (Conventional Commits bloquants) est **refusé par ADR**, avec
+  sa mesure : sur **109 commits locaux**, **23 échouent sur le type** (six types maison — `release:`,
+  `planning:`, `doctrine:`, `bump`, `spec`, `plan` — absents de la liste amont) et **76/109 = 69 %**
+  des sujets dépassent 72 caractères. L'ADR acte aussi qu'il n'existe **aucun gate machine de message
+  de commit** dans ce dépôt : c'est une **consigne** du `CLAUDE.md`, jamais une garantie machine.
+  *(A5, verdict zone 2)*
+- [x] **GSDA-07**: `intel.enabled` est activé — la promesse de notre propre `docs-flow.md:43-44`
+  (le mode `--query` publié comme l'un des **deux modes normaux** de `gsd-map-codebase`) **tient**
+  au lieu de router vers un geste inerte. La frontière `codebase/` (jugement humain daté, lecteurs
+  prescrits) ↔ `intel/` (fait dérivé rafraîchissable, « HINT ONLY … MAY BE INCOMPLETE ») est
+  **écrite**. *(A7 + la troisième route, verdict zone 3)*
+- [x] **GSDA-08**: `graphify` et `profile-pipeline` sont **refusés** (aucun consommateur prescrit
+  dans le module), leurs entrées de `intent-routing.md` (`:104`, `:147`) marquées **conditionnelles**,
+  et **portées dans `gsd-capabilities-index.md` avec leur état** — sans quoi le gate d'activation
+  n'a rien à lire. *(A8, verdict zone 3)*
+- [x] **GSDA-09**: Un **gate d'activation doc ↔ capability** existe et le gate **T14** de
+  `test-dev-orchestrator.sh` est étendu : une entrée de doc ou de routage qui pointe une capability
+  **inactive** fait **échouer** la suite. C'est le **vrai livrable de la zone 3** — sans lui le trou
+  se rouvre au prochain skill ajouté, exactement ce que le ROADMAP relevait en A8 (« une couverture
+  verte peut masquer un geste mort »). Discriminance prouvée par mutation. *(A8, verdict zone 3)*
+- [x] **GSDA-10**: Les profils de contexte sont **refusés par ADR**, et l'ADR est **factuellement
+  exact** : la clé porteuse de la sémantique est **`context_profile`** (et non `context:`, que les
+  trois fichiers livrés nomment à tort en en-tête) ; son état est **documentée, livrée, jamais
+  câblée, abandonnée de fait depuis avril 2026** — le mot « **dépréciée** » n'apparaît **nulle
+  part**, l'amont ne l'a jamais dit. Motif du refus : **il n'y a rien à activer** (6 occurrences
+  amont, **toutes dans `docs/`**), et notre contrat typé est **per-rôle et plus strict**. Le refus
+  porte un **déclencheur de réexamen objectif, pas une date** : rouvrir **ssi** `context_profile`
+  apparaît hors de `docs/` dans une release amont, **ou** qu'une issue amont le mentionne.
+  *(A4, verdict zone 4)*
+- [x] **GSDA-11**: `workflow.inline_plan_threshold` reste **inchangé à 2**, et **la mesure est le
+  livrable** : sur les `*-PLAN.md` des phases 20-26, regex exacte du moteur, **4 plans sur 28
+  (14 %)** passent sous le seuil et le **mode est à 3 tâches** — juste au-dessus. Le seuil ne
+  contredit pas la délégation systématique (la doctrine vise l'**acteur**, le seuil est lu **dans**
+  la brique). A6 n'est plus présentable comme un « levier de coût inconnu ». *(A6, verdict zone 4)*
+- [x] **GSDA-12**: L'**Iron Law 2** (`plugin/conductor/AGENT.md:114`) est traitée **explicitement**
+  — soit **révisée**, soit accompagnée de l'écrit qui dit **pourquoi elle ne s'applique pas** à
+  l'adoption des workstreams. Le contournement silencieux est **interdit** : c'est une tâche du
+  plan, pas un sous-entendu. *(A9, verdict zone 5, point 1)*
+- [x] **GSDA-13**: `check-dev-bootstrap.sh` (`:111`) et `check-state-integrity.sh` (`:53`) sont
+  **workstream-aware** : les chemins `.planning/ROADMAP.md` / `.planning/STATE.md` codés en dur
+  résolvent le workstream actif. Les deux gates restent **verts** dans l'arbre non partitionné
+  (non-régression) **et** deviennent verts dans un arbre partitionné. *(A9, verdict zone 5, point 2)*
+- [x] **GSDA-14**: `planning-context.sh` est **workstream-aware**, au même contrat de
+  non-régression que `GSDA-13`. *(A9, verdict zone 5, point 2)*
+- [x] **GSDA-15**: Le flag `--ws` est **câblé dans les agents `vf-*`** — aujourd'hui **aucun** ne
+  sait le passer, et exactement **3 fichiers** de tout `plugin/` mentionnent « workstream », tous
+  des tables de routage. *(A9, verdict zone 5, point 2)*
+- [x] **GSDA-16**: Un **gate sur le pointeur de session de workstream** existe : il détecte que le
+  pointeur vit dans `os.tmpdir()/gsd-workstream-sessions/<sha1(realpath du .planning) tronqué
+  16>/<clé>` — **effacé au reboot, indexé sur le chemin absolu, donc distinct par worktree et jamais
+  hérité** — et **échoue bruyamment** plutôt que de laisser une session ouvrir sans workstream
+  résolu. C'est la **non-composabilité avec ADR-064** (« un écrivain = un worktree ») rendue visible
+  au lieu d'être subie. *(A9, verdict zone 5, points 2 et 3)*
+- [x] **GSDA-17**: La **CI est étendue** aux chemins workstream (les gates de `GSDA-13`/`GSDA-14`
+  sont exercés sur un arbre partitionné, pas seulement sur l'arbre racine). *(A9, verdict zone 5,
+  point 2)*
+- [x] **GSDA-18**: L'**ADR d'adoption** des workstreams est écrit — il dit « **adoption** », avec
+  ses **limites connues DATÉES**, et porte les **quatre risques mesurés** sans les dissoudre dans la
+  décision : (a) couverture amont **7/91 = 7,7 %** (45 workflows à chemins en dur, dont **42 sans
+  aucune conscience** des workstreams) ; (b) `pr-branch.md:235-236`, dont les regex ancrées
+  reclassent `.planning/workstreams/dev/STATE.md` de `STRUCTURAL` en **transient → EXCLUDED**, si
+  bien que **les commits de feuille de route disparaissent silencieusement des branches de PR** ;
+  (c) la **non-composabilité du pointeur avec ADR-064** ; (d) la **divergence invisible** —
+  `git merge-tree` sort **exit 0** sur une branche post-partition avec un dossier de phase orphelin,
+  **Git ne signale rien**. L'ADR porte la **condition dure conservée : aucune partition tant qu'une
+  phase est en vol**. *(A9, verdict zone 5, points 3 et 5)*
+- [x] **GSDA-19**: La **remontée amont** des **42 workflows aveugles** est rédigée et prête à
+  poster, au **gabarit de forme déjà accepté en amont** (issue **#2598** : « descripteur non
+  descriptif du runtime », jamais « bug de comportement »), avec la méthode de mesure reproductible
+  (`awk` + `comm` sur les 91 workflows racine, **jamais** `grep` piped qui tronque). Elle est
+  **compatible avec l'adoption** — les deux ne s'excluent pas. **— superseded par `PART-06`
+  (Phase 39, 2026-09-09)** : l'angle « descripteur non descriptif » (#2598) est abandonné (D-04) ;
+  le nouvel angle bug de comportement vit désormais sous `PART-06`, pas ici — ce bullet reste
+  l'historique exact de ce que le plan 24-10 a réellement produit. *(A9, verdict zone 5, point 4)*
+- [x] **GSDA-20**: La **marge de profondeur de dispatch** est écrite en doctrine : le descripteur
+  du runtime `claude` porte `maxDepth: 5`, la chaîne `vf-dev-manager → vf-coder → agent gsd-*` en
+  consomme **3**, il reste **deux niveaux de marge** — et ce que cette marge **autorise** est dit
+  (un worker peut légitimement dispatcher un sous-worker). Ce fait **clôt** la question du nesting
+  ouverte à l'audit ; ne pas l'écrire garantit qu'elle se repose. *(M1, verdict zone 6)*
+- [x] **GSDA-21**: `effort:` est **propagé par rôle** sur les **25 agents livrés**
+  (`plugin/*/agents/*.md`, aujourd'hui **0 sur 25**) — **pilotage et jugement haut, exécution
+  mécanique bas, jamais uniformément**. Le barème n'est **pas inventé** : il est **repris** des
+  3 agents-templates qui en portent déjà un (`business-agent-template.md: medium`,
+  `clarity-feature-template.md: high`, `orchestrator-template.md: high`). *(M3, verdict zone 6)*
+- [x] **GSDA-22**: `check-agents.sh:514-516` est **durci** de « valide si présent » à « **exige** » :
+  un agent posé sans `effort:` fait **échouer** le gate. Les **25** agents passent, **aucun laissé de
+  côté**. Discriminance prouvée par mutation. *(M3, verdict zone 6)*
+
+## Hors-milestone — Phase 27 : parallélisation d'exécution (granulaire, simple, sans collision d'écriture)
+
+> **IDs proposés au plan du 2026-08-05**, préfixe `PAEX` (« PArallélisation d'EXécution ). La
+> ROADMAP portait `TBD (run /gsd-plan-phase 27 to break down)`.
+>
+> Source : `27-CONTEXT.md` (13 décisions D-01 → D-13, toutes sourcées fichier + ligne) et les 6
+> plans `27-01` → `27-06`. **Aucun `27-ARBITRAGES.md`** : le cadrage a vérifié les 5 candidats à
+> l'arbitrage un par un et conclu qu'aucun ne résistait aux sources — deux étaient déjà tranchés
+> par Samuel (**A** : repli « un étage = un workflow » ; **B** : `worktree.baseRef: "head"`).
+>
+> **Phase INCOMPLÈTE et gelée** — mission `.planning/missions/2026-08-05-phase-27-parallelisation-execution.md`,
+> branche `feat/phase-27-parallelisation-execution` **non mergée**. Les cases ci-dessous ne sont
+> cochées que pour ce qui est livré ET vérifié.
+>
+> **Ordre non négociable, câblé deux fois** (`depends_on` + précondition machine) : la baseline
+> d'horloge de `PAEX-09` se capture **AVANT** toute activation de `PAEX-08`. Un plan qui active
+> d'abord a détruit sa propre référence, et c'est irrattrapable.
+
+- [x] **PAEX-01**: La doctrine de `plugin/conductor/references/team-kernel.md:64-65` cesse d'affirmer
+  que le parallélisme intra-étape est « **perdu** » et dit « **éteint par défaut** » — un drapeau
+  default-off, restaurable. *(livrable 1, plan 27-02)*
+- [x] **PAEX-02**: La même doctrine nomme le **vrai chemin** : gate n° 4 de `claude_orchestration`
+  lisant `dispatch.nested && dispatch.background`, **jamais** `backgroundDispatch` ; et
+  `shouldFlattenDispatch()` n'est plus cité comme la cause. *(livrable 1)*
+- [x] **PAEX-03**: La même doctrine nomme le **verrou pratique** — gate n° 5
+  (`agent_sdk_version_unknown`), le SDK étant embarqué dans un binaire au lieu d'un paquet npm — et
+  `GSD_AGENT_SDK_VERSION` comme contournement amont. *(livrable 1, ajouté sur finding M3 de revue)*
+- [x] **PAEX-04**: `dag.sh ready` porte un champ **additif** `stages` calculant la disjonction des
+  périmètres entre nœuds. Rétro-compatible : `ready`/`count` inchangés, consommateur hors diff
+  re-testé au vert. *(livrable 3, plan 27-01)*
+- [x] **PAEX-05**: `stages` est **câblé** sur `partitionStages()` amont via un sous-processus
+  `gsd-tools claude-orchestration emit-workflow` — **jamais réimplémenté localement** (ADR-069,
+  Iron Law 2 révisée). Manifeste par `mkstemp` 0600 exclusif, suppression en `finally`. *(livrable 3)*
+- [x] **PAEX-06**: Le repli de `stages` est prouvé **fail-closed sur toutes ses branches**.
+  Le trou est **fermé** : `T31` couvre « CLI **résolue** mais qui échoue » (le mutant `stages: null`
+  → `stages: []` rougit désormais), `T32` couvre « `node` absent, `gsd-tools` présent », et `T29`
+  neutralise enfin `HOME`/`CLAUDE_CONFIG_DIR` pour épuiser réellement la cascade. Les trois sont
+  **prouvés discriminants par mutation**, vérifiés indépendamment par la revue et par l'audit.
+  Suite : **99 PASS / 0 FAIL** (87 avant). *(différé à dessein jusqu'à l'arbitrage de `PAEX-11` —
+  écrire ces tests plus tôt aurait gravé comme attendu la branche qui a été retirée)*
+- [x] **PAEX-07**: `.worktreeinclude` et l'entrée `.gitignore` couvrant `.claude/worktrees/` sont
+  posés, et la portée de l'isolation est écrite (`27-ISOLATION-PORTEE.md`, 13 agents écrivains
+  re-dérivés : 19 porteurs de `Write`/`Edit` moins 6 managers). *(livrable 2, plan 27-03)*
+- [x] **PAEX-08**: `isolation: worktree` est **armé** sur les 13 agents écrivains — **fait**, après
+  **ratification explicite de Samuel** de `worktree.baseRef: "head"` et vérification de sa condition
+  suspensive (fix `PAEX-11` livré, suite verte). Mesuré après coup : **13** agents portent la clé,
+  **0 manager** (traitement distinct tenu). Lint re-passé **par répertoire de module** — 6
+  répertoires, **25 fichiers réellement lintés**, non-vacuité assertée.
+  **Trou de procédure consigné, pas tu** : `worktree.baseRef` avait été mis à `"head"` **hors
+  checkpoint** par un effet de bord de worker (`.claude/settings.local.json`, gitignoré) — le gate
+  machine était donc vert **avant** toute ratification. Le worker s'est arrêté quand même : un gate
+  vert n'est pas un feu vert. **Piège du gate lui-même** : `check-agents.sh` **nu** sort `exit 0`
+  sur « aucun agent dans `.claude/agents` » — il ne scanne qu'un répertoire, sans récursion. Validé
+  ainsi, l'armement de 13 frontmatters aurait été confirmé par un gate ne regardant **rien** :
+  l'anti-pattern d'ADR-070 retourné contre son propre auteur.
+- [x] **PAEX-09**: `claude_orchestration` est instruit par un spike puis une **décision écrite**
+  (activation ou refus motivé). **CLOS 2026-08-06 — REFUS MOTIVÉ** (`27-DECISION-claude-orchestration.md`,
+  plan 27-05) : l'échelle des 7 gates est franchie sans drapeau manuel — `GSD_AGENT_SDK_VERSION`
+  **persistée** par installation réelle (`npm --prefix ~/.claude`, SDK 0.3.223, option 3 tranchée par
+  Samuel au checkpoint) — mais le run réel diverge du chemin inline (critère FAIL n°2 : aucun commit
+  de worker, aucun SUMMARY, aucun merge, worktrees résiduels). `enabled: false`, jamais à demi activé ;
+  déclencheur objectif de reprise consigné dans la décision.
+- [x] **PAEX-10**: Le gain réel est **mesuré** — baseline d'horloge avant, mesure après, méthode
+  écrite. **CLOS 2026-08-06 par la branche prévue « refus »** : baseline capturée AVANT toute
+  activation (blocs 1-2, plan 27-04, précondition D-10 vérifiée), moitié « après » **non-mesurable
+  motivée** — `STATUT-BLOC-3: NON-MESURABLE` (plan 27-06), motif et déclencheur de reprise recopiés
+  de la décision, protocole A/B conservé intact pour la reprise. Le plafond d'étages **3,00×** reste
+  une compression d'étages, **jamais** un gain d'horloge ; le **1,8-2,5×** reste une **estimation**,
+  dite comme telle.
+- [x] **PAEX-11**: Aucune régression de sécurité de la Phase 24 — **le vecteur trouvé est fermé**,
+  et sa fermeture est **vérifiée en exécution**, pas annoncée.
+  **Le défaut** : `dag.sh:124` résolvait un `gsd-tools.cjs` **relatif au CWD** et l'exécutait via
+  `node` sans ancrage — **RCE reproduite par PoC**, sans symlink ni PATH compromis, dans le socle
+  que les 5 managers invoquent en routine. **5ᵉ passage** du motif de confinement de chemin,
+  littéralement prédit par `CONCERNS.md`.
+  **L'arbitrage** : Samuel a tranché le **RETRAIT** — pas d'ancrage, pas de repli déguisé.
+  **La fermeture** : retrait exécuté dans `dag.sh` (`4a532ec`) **et**, après balayage, dans
+  `mission-contracts.md` (`08ad030`) où la variante `toplevel` portait le même vecteur —
+  `git rev-parse --show-toplevel` n'est pas une frontière de confiance (un dépôt hostile a sa
+  propre racine), et son repli `|| pwd` ramenait au CWD qu'on venait d'interdire.
+  **La preuve** : PoC rejoué dans deux configurations, le fichier planté n'est plus jamais exécuté ;
+  et `T33` rougit sur la **réintroduction du comportement** (vérifié en réintroduisant réellement le
+  candidat), pas sur une chaîne de source qu'un renommage contournerait.
+  **La cause racine, gravée** : `T-27-01-04` acceptait « le spoofing de résolution » **en bloc** au
+  motif qu'un `PATH` compromis compromet déjà la session — raisonnement juste pour `PATH`, faux pour
+  le CWD, qui n'exige aucune compromission préalable. D'où **ADR-070** : une disposition `accept`
+  **borne le vecteur qu'elle couvre**, jamais le risque en bloc. `T-27-01-04` est réécrite selon
+  cette forme. **Balayage repo-wide** : une seule autre occurrence exécutante, `scripts/hooks/pre-push`
+  — qualifiée **subsumée** (si `core.hooksPath` pointe dans le dépôt, le hook est lui-même du contenu
+  versionné : qui peut détourner `$root` peut déjà réécrire le hook), et **déjà sur `main`** bien
+  avant cette phase.
+
+## Hors-milestone — Phase 28 : preuve que ce qui est armé dans le plugin est armé chez l'utilisateur
+
+> **IDs créés au plan du 2026-08-10**, préfixe `ARMD` (« ARMement ↔ Distribution »). La ROADMAP
+> portait `Requirements: TBD` (`.planning/ROADMAP.md:2017`) et `28-RESEARCH.md` §Phase Requirements
+> constatait qu'aucune correspondance REQ→test ne pouvait être produite sans en inventer.
+>
+> Sources : `28-CONTEXT.md` (décisions D-01 → D-06, arbitrées humainement), `28-ARBITRAGES.md`
+> (arbitrages A-1 → A-9, qui priment sur les recommandations de `28-RESEARCH.md` là où les deux
+> divergent), `28-RESEARCH.md` (mécanique fine mesurée, `fichier:ligne`).
+>
+> **Hors périmètre, verrouillé** : ré-armer `isolation: worktree` sur un artefact distribué,
+> distribuer `worktree.baseRef`, ouvrir un véhicule de distribution de settings dans l'engine,
+> solder l'ensemble des findings du gate sur l'existant.
+
+- [x] **ARMD-01**: La liaison artefact ↔ preuve se fait par **identifiant de précondition** —
+  `vf-requires: <id>` dans le frontmatter de l'artefact armé, `# vf-provides: <id>` en en-tête du
+  script de preuve, plus un registre **vocabulaire seul** (liste close des armements + table des
+  `<id>` légaux). **Jamais** par nom de fichier, chemin, ni proximité de nom. *(D-02b, A-1)*
+- [x] **ARMD-02**: La liste close des armements est **énumérée à la main** dans le gate — plancher
+  `isolation:` + outils `mcp__*` — chaque ligne portant son motif sur place. Jamais d'heuristique.
+  *(D-01 point 2)*
+- [x] **ARMD-03**: Un armement de la liste close sans précondition distribuée rend **ROUGE** : exit
+  non nul, message nommant l'artefact, l'armement, la précondition manquante **et** `fichier:ligne`.
+  Le rouge ne dépend d'**aucune** déclaration — `vf-requires` ne fait que le lever. *(D-02, A-3)*
+- [x] **ARMD-04**: Un `vf-requires: <id>` levé par un `# vf-provides: <id>` porté par un script
+  réellement distribué rend **VERT**. La jointure est **statique** : le gate n'exécute aucun
+  `ensure-*.sh`. *(D-02, A-4 i)*
+- [x] **ARMD-05**: Un `ensure-*` incapable de rendre **non-zéro** quand sa précondition manque ne peut
+  pas déclarer `# vf-provides:`. La discriminance est **prouvée dans la suite de tests**, jamais
+  déclarée. Fait fondateur : `ensure-design-deps.sh:59-60` sort **toujours 0**, et son seul câblage
+  machine (`vibeflow-update.sh:581-586`) le traite en best-effort. *(A-4 ii)*
+- [x] **ARMD-06**: Chaque règle neuve porte son **plancher anti-vert-à-vide** (patron
+  `check-capability-activation.sh:376-388`) : registre illisible, table vide, zéro artefact balayé ou
+  zéro `# vf-provides:` ⇒ « NON VÉRIFIABLE » (exit 2), **jamais** un repli vert. Le 3ᵉ discriminant
+  `FILENAME` est explicite (`:318` / `:355`) et la garde `jq` (`:204-207`) ne bloque plus les règles
+  qui n'en ont pas besoin.
+- [x] **ARMD-07**: Le cas de preuve rejoue **#38 lui-même** sur fixture synthétique : armement remis
+  ⇒ ROUGE, désarmé (ou précondition prouvée) ⇒ VERT. Discriminance **bidirectionnelle**, mutation
+  vérifiée par `cmp` et jamais par `diff`. Le test établit que le **nouveau** gate rougit **de son
+  propre chef**, distinctement de `check-agents.sh:528-549`. *(D-05, D-06)*
+- [x] **ARMD-08**: Le gate s'exécute **tel qu'installé** (*as-installed testing*) sur un univers
+  **non vide**, avec plancher anti-vert-à-vide et le cas `.planning/config.json` absent réglé.
+  Mesuré : la fermeture de `conductor` vaut **7 modules** sans `dev-orchestrator`, **0 armement**
+  posé — un branchement naïf rendrait vert à vide. Le vert actuel de Gate C n'est pas troublé.
+  *(D-04, A-7, A-8)*
+- [x] **ARMD-09**: Le gate **écrit ses propres bornes** dans son en-tête : ce que la liste close
+  couvre et ne couvre pas, le nom du pattern *as-installed testing*, la hiérarchie avec
+  `check-agents.sh` (interdiction dure vs relation conditionnelle), le sort des `SKILL.md` (aucun
+  linter de frontmatter n'existe pour eux), et la limite « couverture **déclarée** ≠ couverture
+  **effective** ». *(D-01b, D-06 § recouvrement)*
+- [x] **ARMD-10**: Le verdict tranche explicitement **précondition dure vs tuning à défaut sûr** et
+  l'écrit. Si `worktree.baseRef` bascule côté « défaut sûr », la ligne `isolation: worktree` n'est
+  **pas** évacuée en silence de la liste close : soit gardée avec motif réécrit, soit le cas de preuve
+  se fonde sur un armement à précondition réellement dure — dit comme tel. Jamais un cas de preuve
+  creux. *(A-9 ii)*
+
+## Hors-milestone — Phase 29 : distiller les gains de la deep-search (G1/G2/G3/G5) — investigation `dag.sh --scope` d'abord
+
+> **IDs créés au plan du 2026-08-15**, préfixe `ICMD` — un acronyme interne de traçabilité (« ICM
+> Distillation »), cohérent avec les préfixes précédents du dépôt qui nomment déjà leurs
+> identifiants d'après l'objet externe déclencheur (ex. `ARMD` pour la Phase 28). Ce préfixe **ne
+> constitue pas** une adoption de la méthodologie externe comme label ou vocabulaire dans un
+> artefact distribué — c'est l'interdiction explicite reprise ci-dessous en prohibition de phase.
+> La ROADMAP portait `Requirements: TBD` (`.planning/ROADMAP.md:2103`, désormais résolue par ces
+> 12 IDs).
+>
+> Sources : `29-CONTEXT.md` (décisions D-01 → D-03), `29-RESEARCH.md`, `29-PATTERNS.md`.
+>
+> **Hors périmètre, verrouillé** : **G4** (lab-starters clonables à placeholders pour
+> `vf-new-lab`), découpé en phase dédiée par **D-01** ; les gains secondaires du rapport source —
+> budgets de tokens par couche, colonne `Section/Scope` dans les mandats, cadrage « compilateur »,
+> pipelines mono-agent pour labs non-dev — hors périmètre par **D-02** ; toute modification de
+> `plugin/conductor/scripts/dag.sh` (**D-03**, zéro régression autorisée) ; toute restructuration
+> de `.planning/` (ADR-055, GSD propriétaire).
+
+- [x] **ICMD-01**: L'investigation du mécanisme de périmètre est livrée comme rapport écrit
+  autonome et sourcé (historique en deux phases par commit, inventaire des consommateurs,
+  couverture de la suite de tests, verdict intouchable/extensible, voie retenue pour G1), avec la
+  forme de citation historique corrigée. *(D-03)*
+- [x] **ICMD-02**: Zéro régression sur le mécanisme de périmètre : `plugin/conductor/scripts/dag.sh`
+  n'apparaît dans le `files_modified` d'**aucun** plan de la phase, et la suite `test-dag.sh` est
+  verte avant et après chaque geste. Toute exigence d'y toucher HALTE sur un `checkpoint:decision`
+  explicite, jamais un contournement silencieux. *(D-03)*
+- [x] **ICMD-03**: G3 : un gate `check-map-drift.sh` en **lint seul**, en-tête « répond au FAIT,
+  jamais au métier », grammaire d'exit `0/1/3/64` du dépôt, wrapper git durci repris verbatim,
+  **aucun** mode correctif automatique (ADR-031).
+- [x] **ICMD-04**: G3 : deux paires carte↔disque en v1, chacune **bidirectionnelle** (entrée
+  déclarée absente du disque ; élément du disque absent de la carte), discriminance de chaque
+  paire prouvée par mutation dans la suite, jamais déclarée.
+- [x] **ICMD-05**: G3 : plancher anti-vert-à-vide — cible absente, cible vide ou hors dépôt git
+  rendent « rien à constater » (exit 3), **jamais** un exit 0 déguisé.
+- [x] **ICMD-06**: G3 : le gate **écrit ses propres bornes** en en-tête — ce qu'il ne couvre pas
+  (les `skills:` de frontmatter, déjà couverts par `check-agents.sh` ; les DAG de mission, hors
+  domaine ; `.planning/` en lecture seule) et pourquoi.
+- [x] **ICMD-07**: G1 : le gabarit de digest de mission porte une bullet « NE charge PAS »,
+  composée du croisement de deux champs **déjà émis** par le socle, avec **zéro** ligne modifiée
+  dans `dag.sh`. *(D-03)*
+- [x] **ICMD-08**: G1 : la doctrine des agents porte une table `| Tâche | Charge | NE charge PAS |`
+  — l'anti-chargement devient déclaré, pas seulement le chargement.
+- [x] **ICMD-09**: G5 : le principe d'édition-à-la-source (une correction récurrente amende la
+  source, jamais un redispatch du même correctif) est écrit dans la doctrine des managers, en
+  `references/` chargée on-demand — **jamais** inline dans un agent au plafond de densité ADR-029.
+- [x] **ICMD-10**: G2 : `scaffold-docs.sh` pose un `CONTEXT.md` de routage ≤ 80 lignes par
+  compartiment qualifié, via le garde-fou d'idempotence existant, sur le compartiment de
+  **documentation de sous-projet** (ADR-042) — jamais le compartiment de planning homonyme.
+- [x] **ICMD-11**: G2 : le pattern `_index.md` (dossier de références > 10 fichiers, table
+  `| Fichier | Résumé |`) existe, est distinct en nom **et** en sémantique de l'`INDEX.md` déjà
+  posé, et est appliqué à un dossier réel du dépôt qui franchit le seuil.
+- [x] **ICMD-12**: Clôture de distribution : le gate G3 est câblé chez son consommateur à **coût
+  de densité nul**, les triades de module touchées sont bumpées, les compteurs « N suites » des
+  deux README racine sont **re-dérivés** (jamais recopiés) et `check-version-sync.sh` est vert.
+
+## v2 Requirements
+
+### Vocabulaire & UX
+
+- **VOC-01**: Traduction exhaustive de tous les artefacts GSD en vocabulaire VibeFlow.
+- **VOC-02**: Migration automatique `get-shit-done-cc` → `@opengsd/gsd-core` quand la bascule npm est stable.
+  → **Promu en milestone `gsd-migration`** (Phases 10-11, requirements GSDM-01..06).
+
+## Out of Scope
+
+| Feature | Reason |
+|---------|--------|
+| Fork/réécriture des skills GSD | On délègue ; absorber casserait les mises à jour gratuites de GSD |
+| Support multi-runtime custom (Copilot/Gemini) | Déjà géré par GSD ; hors périmètre VibeFlow |
+| UI/dashboard | CLI-first, cohérent avec l'écosystème |
+
+## Traceability
+
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| ROUT-01 | Phase 1 | Complete |
+| ROUT-02 | Phase 1 | Complete |
+| ROUT-03 | Phase 1 | Complete |
+| ROUT-04 | Phase 1 | Complete |
+| IDX-01 | Phase 1 | Complete |
+| IDX-02 | Phase 1 | Complete |
+| ABS-01 | Phase 1 | Complete |
+| ABS-02 | Phase 1 | Complete |
+| BOOT-01 | Phase 1 | Complete |
+| BOOT-02 | Phase 1 | Complete |
+| BOOT-03 | Phase 1 | Complete |
+| BOOT-04 | Phase 1 | Complete |
+| VERIF-01 | Phase 1 | Complete |
+| VERIF-02 | Phase 1 | Complete |
+| MANIF-01 | Phase 2 | Complete |
+| MANIF-02 | Phase 2 | Complete |
+| SCOPE-01 | Phase 3 | Complete |
+| SCOPE-02 | Phase 3 | Complete |
+| SCOPE-03 | Phase 3 | Complete |
+| SCOPE-04 | Phase 3 | Complete |
+| INST-01 | Phase 4 | Complete |
+| INST-02 | Phase 4 | Complete |
+| INST-03 | Phase 4 | Complete |
+| INST-04 | Phase 4 | Complete |
+| INST-05 | Phase 4 | Complete |
+| PLUG-01 | Phase 5 | Complete |
+| PLUG-02 | Phase 5 | Complete |
+| PLUG-03 | Phase 5 | Complete |
+| PLUG-04 | Phase 5 | Complete |
+| FIRST-01 | Phase 6 | Complete |
+| FIRST-02 | Phase 6 | Complete |
+| PHIL-01 | Phase 7 | Complete |
+| PHIL-02 | Phase 7 | Complete |
+| PHIL-03 | Phase 7 | Complete |
+| PHIL-04 | Phase 7 | Complete |
+| PHIL-05 | Phase 7 | Complete |
+| PHIL-06 | Phase 7 | Complete |
+| PHIL-07 | Phase 7 | Complete |
+| PHIL-08 | Phase 7 | Complete |
+| CONS-01 | Phase 8 | Complete |
+| CONS-02 | Phase 8 | Complete |
+| CONS-03 | Phase 8 | Complete |
+| CONS-04 | Phase 8 | Complete |
+| RND-01 | Phase 9 | Spike done — GO (round-trip + archivage vérifiés) |
+| RND-02 | Phase 9 | Done — note go/no-go + demi-vies recalibrées + cadrage swarm |
+| GSDM-01 | Phase 10 | Done — inventaire 5 familles de points de contact (10-ETUDE.md §1) |
+| GSDM-02 | Phase 10 | Done — cible caractérisée : successeur communautaire dominant, parité totale, chemins/bins changés (10-ETUDE.md §2) |
+| GSDM-03 | Phase 10 | Done — GO validé par Samuel (2026-07-26) |
+| GSDM-04 | Phase 11 | Done — @opengsd/gsd-core@^1, piège detect_gsd neutralisé, legacy affiché jamais exécuté |
+| GSDM-05 | Phase 11 | Done — index 71 entrées, gsd-tools, routage onboard + canal une-seule-voix |
+| GSDM-06 | Phase 11 | Done — 39 suites + test-gsd-cohabitation, dry-run 3 scopes, release v2.39.0 |
+| VERB-01 | Phase 12 | Done |
+| VERB-02 | Phase 12 | Livré v2.31.0 (17/18 verbes) — **caduc depuis v2.33.0** (façade supprimée) |
+| VERB-03 | Phase 12 | Done — 33 descriptions, 11 groupes à réciprocité stricte |
+| VERB-04 | Phase 12 | Livré v2.31.0 (rule 40 L) — **artefact supprimé en v2.33.0** |
+| VERB-05 | Phase 12 | Done — 65/65 skills routés (suite refondue v2.33.0 : 26 OK) |
+| BRDG-01 | Phase 13 | Done — doctrine `ingestion-flow.md` + câblage `AGENT.md` (module v2.2.0) |
+| BRDG-02 | Phase 13 | Done — `discover-unintegrated-docs.sh`, 16 cas (bornage bilatéral + ERE durcis après revue) |
+| BRDG-03 | Phase 13 | Done (doctrinal) — 4 garde-fous écrits, T16 les vérifie ; portée `vf-dev-manager` en arbitrage |
+| ALTI-01 | Phase 14 | Complete |
+| ALTI-02 | Phase 14 | Complete |
+| ALTI-03 | Phase 14 | Complete |
+| ALTI-04 | Phase 14 | Complete |
+| ALTI-05 | Phase 14 | Complete |
+| DOCF-01 | Phase 22 | Planned — plan 22-01 |
+| DOCF-02 | Phase 22 | Planned — plan 22-01 |
+| DOCF-03 | Phase 22 | Planned — plan 22-01 |
+| DOCF-04 | Phase 22 | Planned — plan 22-01 |
+| DOCF-05 | Phase 22 | Planned — plan 22-02 |
+| DOCF-06 | Phase 22 | Planned — plans 22-01 et 22-02 |
+| DOCF-07 | Phase 22 | Planned — plan 22-03 |
+| GSDC-01 | Phase 23 | Done — plan 23-01 (exécuté + revue en régime plein) |
+| GSDC-02 | Phase 23 | Done — plan 23-01 (exécuté + revue en régime plein) |
+| GSDC-03 | Phase 23 | Done — plan 23-03 (exécuté + revue en régime plein) |
+| GSDC-04 | Phase 23 | Done — plan 23-04 (exécuté + revue en régime plein) |
+| GSDC-05 | Phase 23 | Done — plan 23-05 (exécuté + revue en régime plein) |
+| GSDC-06 | Phase 23 | Done — plan 23-06 (exécuté + revue en régime plein + comblement re-revu) |
+| GSDC-07 | Phase 23 | Done — plan 23-02 (exécuté + revue en régime plein) |
+| GSDC-08 | Phase 23 | Partiel — plan 23-07 (volet dispatch couvert, volet allowlist ouvert sur `D-22`, non tranché) |
+| GSDC-09 | Phase 23 | Done — plan 23-07 (exécuté + revue en régime plein) |
+| GSDC-10 | Phase 23 | Done — plan 23-08 (exécuté) |
+| GSDA-01 | Phase 24 | Done — plan 24-02 (différé écrit : aucune version npm > 1.9.1 au 2026-08-04) |
+| GSDA-02 | Phase 24 | Done — plans 24-03 et 24-11 |
+| GSDA-03 | Phase 24 | Done — plan 24-03 |
+| GSDA-04 | Phase 24 | Done — plan 24-02 (`windows_enforce: true`, fenêtre #3 dérogée — gate GSDA-01 relâché, voir ADR-066) |
+| GSDA-05 | Phase 24 | Done — plan 24-02 (`workflow_guard: true` — gate GSDA-01 relâché, voir ADR-066) |
+| GSDA-06 | Phase 24 | Done — plan 24-02 (ADR-067, non gaté) |
+| GSDA-07 | Phase 24 | Done — plan 24-06 |
+| GSDA-08 | Phase 24 | Done — plans 24-06 et 24-11 |
+| GSDA-09 | Phase 24 | Done — plans 24-11 et 24-12 |
+| GSDA-10 | Phase 24 | Done — plan 24-07 (ADR-068) |
+| GSDA-11 | Phase 24 | Done — plan 24-07 |
+| GSDA-12 | Phase 24 | Done — plan 24-10, tâche 1 (révision de l'Iron Law 2) |
+| GSDA-13 | Phase 24 | Done — plans 24-04 et 24-12 |
+| GSDA-14 | Phase 24 | Done — plans 24-04 et 24-12 (module `planning-core`, cf. 24-RESEARCH.md R-2d) |
+| GSDA-15 | Phase 24 | Done — plans 24-08, 24-11 et 24-12 |
+| GSDA-16 | Phase 24 | Done — plans 24-05 et 24-12 |
+| GSDA-17 | Phase 24 | Done — plan 24-09 |
+| GSDA-18 | Phase 24 | Done — plan 24-10 (ADR-069) |
+| GSDA-19 | Phase 24 | Done — plan 24-10 — superseded par `PART-06` (Phase 39, 2026-09-09) |
+| GSDA-20 | Phase 24 | Done — plans 24-01 et 24-12 |
+| GSDA-21 | Phase 24 | Done — plans 24-01 et 24-12 |
+| GSDA-22 | Phase 24 | Done — plans 24-01 et 24-12 |
+| ICMD-01 | Phase 29 | Planned — plan 29-01 |
+| ICMD-02 | Phase 29 | Planned — plan 29-01 |
+| ICMD-03 | Phase 29 | Planned — plan 29-02 |
+| ICMD-04 | Phase 29 | Planned — plan 29-02 |
+| ICMD-05 | Phase 29 | Planned — plan 29-02 |
+| ICMD-06 | Phase 29 | Planned — plan 29-02 |
+| ICMD-07 | Phase 29 | Planned — plan 29-03 |
+| ICMD-08 | Phase 29 | Planned — plan 29-03 |
+| ICMD-09 | Phase 29 | Planned — plan 29-03 |
+| ICMD-10 | Phase 29 | Planned — plan 29-04 |
+| ICMD-11 | Phase 29 | Planned — plan 29-04 |
+| ICMD-12 | Phase 29 | Planned — plan 29-05 |
+| PORT-01 | Phase 30 | Complete — 2026-08-16, PR #43, release `v2.53.0` (case cochée ; réserves de l'audit du 2026-09-24 portées par la case) |
+| PORT-02 | Phase 30 | Complete — 2026-08-16, PR #43, release `v2.53.0` (case cochée ; réserves de l'audit du 2026-09-24 portées par la case) |
+| PORT-03 | Phase 30 | Complete — 2026-08-16, PR #43, release `v2.53.0` (case cochée ; réserves de l'audit du 2026-09-24 portées par la case) |
+| PORT-04 | Phase 30 | Tranché 2026-08-15 (Samuel, sans Willy — tracer 01-01 jamais livré) : la Phase 30 porte tout le volet merge-hooks.sh et écrit vf-portable.sh — plan dégaté, spec §3.2 amendée |
+| PORT-05 | Phase 30 | Complete — 2026-08-16, PR #43, release `v2.53.0` (case cochée ; réserves de l'audit du 2026-09-24 portées par la case) |
+| MANI-01 | Phase 31 | Done — plans 31-01, 31-03 (socle manifeste + migration des ~35 sites d'écriture) |
+| MANI-02 | Phase 31 | Done — plans 31-02, 31-04, 31-06 (mode `plan` de `merge-hooks.sh`, `--dry-run`, câblage skills) |
+| MANI-03 | Phase 31 | Done — plan 31-05 (convergence à l'update, backup avant suppression) |
+| MANI-04 | Phase 31 | Superseded par `31-CONTEXT.md` §4 point 8 — brouillon `31-ISSUE-20-REPLY.md` écrit (plan 31-08), **jamais posté, issue jamais close** (geste humain, ADR-031) |
+| LOCK-01 | Phase 32 | Done — plan 32-01, vérifié goal-backward, 2 mutations rouges restaurées |
+| LOCK-02 | Phase 32 | Done — plan 32-03 (+32-07 pour la resynchro doctrinale), armement prouvé en lab jetable, contournement réel rejoué en cas de test |
+| LOCK-03 | Phase 32 | Done — amendé (D-32-A) : porté par le même guard `PreToolUse(Bash)` que LOCK-02, `reference-transaction` écarté (spike PAS SÛR) |
+| LOCK-04 | Phase 32 | Done — plans 32-02 et 32-07 (verbes `takeover`/`reclaim` + fermeture du trou de la voie legacy, 4A) |
+| LOCK-05 | Phase 32 | Livré en tant que **convention**, pas encore observée — jeton (`generation`) exposé, convention `Fence:` écrite et exécutable (`mission-flow.md`, `team-kernel.md`), recette d'audit existe ; **aucun commit, y compris ceux de cette phase, ne porte encore le trailer** — entre en vigueur au prochain mandat |
+| WTCH-01 | Phase 33 | Done — plans 33-01/33-02, vérifié goal-backward (`33-VERIFICATION.md`, ATTEINT), suite `test-driver-lock.sh` 183 PASS / 0 FAIL |
+| WTCH-02 | Phase 33 | Done — détection par `check-guard-health.sh` ATTEINTE (78 PASS/0 FAIL, mutation rouge prouvée). Le gap relevé par `33-VERIFICATION.md` (le relais au geste `dag.sh mark` ne pouvait structurellement jamais remonter un STALL, `record_progress()` avançant `progress_epoch` avant que `check_stall_signal()` ne relise le statut) est **fermé par D-33-G** (commit `88975dc`) : l'ordre est inversé, la lecture précède le rafraîchissement, les deux restent après `save(dag)`. Couvert par le cas de discriminance **T49** (`test-dag.sh` 161 PASS) — mutation prouvée : sous l'ordre fautif T49.2 rougit tandis que T41 et T48 restent verts, donc seul T49 mord. Mesure A/B re-jouée par le manager : les deux chemins convergent sur le même signal, `rc=0` |
+| WTCH-03 | Phase 33 | Done (limite assumée) — plans 33-04/33-05, `notify.sh` posé, jalons `done`/`failed` notifiés, `running` jamais ; canal Windows prouvé par shims CI seulement — validation réelle Win10/11 en recette de clôture (`33-CLOTURE-WINDOWS.md`, jamais exécutée, aucune machine disponible). **Amendé par D-33-H (2026-08-17, annexe notifications)** : l'émission devient **opt-in, défaut OFF**, pilotée par un toggle `/vf-notify` (fichier-sentinelle, scope machine) ; les jalons GSD (fin de phase, fin de milestone) sont relayés vers l'**app Claude** (`SendMessage(main)` → `PushNotification` côté session principale, l'outil n'existant pas en sous-agent), les fins de nœud de DAG restant sur le toast OS de `notify.sh` sous opt-in actif. Le signal de stall (D-33-F) n'est **jamais** gaté. Correction pré-distribution sans migration de parc : v2.56.0 a été retirée (revert `07ff554`), aucun lab n'a reçu le défaut d'émission |
+| WTCH-04 | Phase 33 | Done — plan 33-05, armement vérifié par le gate PORT-05 (aucune entrée `hooks.json` neuve, aucun settings local, `check-capability-activation.sh` intact — `33-VERIFICATION.md`, ATTEINT) |
+| LEDG-01 | Phase 18 | Done — plans 18-01/18-02/18-03 |
+| LEDG-02 | Phase 18 | Done — plans 18-01/18-02/18-03 |
+| LEDG-03 | Phase 30 | Ouverte le 2026-08-15 — https://github.com/open-gsd/gsd-core/issues/3556 — deadline amont 2026-10-26 |
+| BUDG-01 | Phase 25 | Complete — 2026-09-16, plan 25-04 : 31 fichiers mesurés et publiés (`.planning/instruction-budget-baselines.tsv`, conductor v1.37.1) |
+| BUDG-02 | Phase 25 | Complete — 2026-09-16, plan 25-04 : ratchet armé (sentinelle `.planning/.instruction-budget-armed`), gate rend 0 armé |
+| BUDG-04 | Phase 40.1 | Complete — 2026-09-17, plan 40.1-14 : recensement versionné final rc 0 (0 ligne), contrôles négatifs verts (fixtures 11/11, clone réel 7/7), rejeu CI gates+tests vert, dix bumps dérivés vérifiés |
+| BUDG-05 | Phase 40.1 | Complete — 2026-09-17, plan 40.1-14 : bascules CI prouvées par mutants (plan 40.1-03), invariants de phase (M, I1-I4) verts, rejeu gates (10 étapes) et tests (79 suites/0 échec) verts |
+| WKTR-01 | Phase 35 | Requalifié 2026-08-26 — énoncé non satisfiable honnêtement : `ensure-deps.sh` ne peut pas attester une clé de settings (`worktree.baseRef`) qu'il ne doit pas écrire ; l'attester quand même serait une couverture déclarée sans couverture effective (Borne 4 de `check-capability-activation.sh`). Close sans être livré — pas une dette |
+| WKTR-02 | Phase 35 | Done (option A, 2026-08-26) — leg A **prouvé** (`2026-08-23-...md`, retour en fast-forward, dont un rejeu sur branche réellement divergente le 2026-08-26) ; leg B **mesuré** (`2026-08-26-wktr-02-leg-b-base-de-fork.md` : moteur 1.11.0, HEAD divergent sans réglage → `shouldDegrade=true`, dégradation séquentielle sûre) ; **ré-armement NON effectué, par décision humaine** (sûr mais inerte en conditions de mission — ADR-059 impose une branche dédiée, donc HEAD diverge toujours) |
+| WKTR-03 | Phase 30 | Complete — veille armée en Phase 30 (2026-08-16), désarmée le 2026-09-07 une fois son signal consommé par la Phase 35 |
+| SKIL-01 | Phase 34 | Done — cadrage rendu, verdict NO-GO, 2026-09-15 — `34-SPIKE-SKIL.md` |
+| AGTS-01 | Phase 34 | Done — verdict par gap rendu, 2026-09-15 — `34-AUDIT-AGTS.md` |
+| AGTS-02 | Phase 34 | Reportée avec trace — run réel ROUGE, 2026-09-15 — `34-RUN-MOBILE.md`, déclencheur de reprise au BACKLOG |
+| QUAL-01 | Transverse — Phases 30, 31, 32, 33, 18, 25, 35, 40.1, 41 | Complete à la clôture du 2026-10-08 (case cochée, re-satisfaite le 2026-09-24 : 32 mutants tués sur cinq suites ; 33 et 18 non re-mesurées à la clôture) — historique : satisfait sur les phases 30, 31 et 32 livrées (30/31 : 3 issues + mutation rouge prouvée ; 32 : amendé à **4** issues par D-32-QUAL — PASS/DENY/imparsable-silencieux/indisponible-BRUYANT — les 4 couvertes, cf. `32-RELIQUATS.md` §5) ; **non déclenché sur la Phase 35** (2026-08-26, option A) — aucun gate ni comparateur neuf n'y naît, donc rien à satisfaire ; **satisfait sur la Phase 25 le 2026-09-16** (`check-instruction-budget.sh` : trois issues exercées sur fixtures, quatre mutants vérifiés par `cmp` dont un par métrique, mutation rouge sur le dépôt armé) ; **satisfait sur la Phase 40.1 le 2026-09-17** (sept mutants du gate tués, dont MUT-2 remplacé ; contrôles négatifs du recensement ; frontière de l'auditeur) ; **satisfait sur la Phase 41 le 2026-09-18** (trois gates neufs — `check-baseline-arbitrage.sh` neuf mutants tués, `check-gate-touche.sh` six mutants tués, `check-push-sans-pr.sh` cinq mutants tués, chacun avec ses trois issues PASS/FAIL/imparsable-BRUYANT — vingt mutants tués mesurés sur les trois gardes CI ; plus les deux outils de la phase — recensement trois mutants tués, contrôle de trace six mutants tués — total mesuré vingt-neuf mutants tués, ligne canonique `✓ MUT-<n> TUE`, rc=0 sur les cinq suites) ; reste à tenir sur 33, 18 |
+| PART-01 | Phase 39 | Done — plan 39-02 — shipped v2.60.0 (PR #62, 2026-09-14) |
+| PART-02 | Phase 39 | Done — plan 39-02 — shipped v2.60.0 (PR #62, 2026-09-14) |
+| PART-03 | Phase 39 | Done — plan 39-03 — shipped v2.60.0 (PR #62, 2026-09-14) |
+| PART-04 | Phase 39 | Done — plan 39-01 — shipped v2.60.0 (PR #62, 2026-09-14) |
+| PART-05 | Phase 39 | Done — plan 39-02 — shipped v2.60.0 (PR #62, 2026-09-14) |
+| PART-06 | Phase 39 | Done — plan 39-02 — shipped v2.60.0 (PR #62, 2026-09-14) |
+| PART-07 | Phase 39 | Done — plan 39-03 — shipped v2.60.0 (PR #62, 2026-09-14) |
+| PART-08 | Phase 39 | Done — plan 39-03 — shipped v2.60.0 (PR #62, 2026-09-14) ; déclencheur de reprise exécuté le 2026-09-23 (arbitrage Samuel, AskUserQuestion session principale, 2026-09-23) — voir `.planning/missions/2026-09-23-partition-planning-d02.md` |
+| PART-09 | Phase 39 | Done — plan 39-03 — shipped v2.60.0 (PR #62, 2026-09-14) |
+| PROT-01 | Phase 41 | Complete — 2026-09-24, mandat direct (hors plan 41-13 jamais exécuté) : rulesets posés par Willy (`picmakpro`) le 2026-09-23 19h56, re-mesurés `gh api` le 2026-09-24 (2 rulesets `enforcement: active`, bypass `always` Samuel + Willy) — voir `41-PREUVES.md` § « Clôture PROT-01 » |
+| PROT-02 | Phase 41 | Complete — 2026-09-18, plan 41-17/41-19 : ordre des étapes avant `check-release-tag`, absence d'entrée `tags:` dans le déclencheur, voie `merge-commit-sha` pour les merges par rebase, hook `pre-push` conservé |
+| PROT-03 | Phase 41 | Complete — 2026-09-18, plan 41-18 : ADR-072 (doctrine des trois gardes et de leur limite de fond) et son résumé dans `CLAUDE.md` |
+| PROT-04 | Phase 41 | Complete — 2026-09-18, plan 41-14 : `check-baseline-arbitrage.sh`, neuf mutants tués, observation O-3 du `25-SECURITY.md` signalée et tracée |
+| PROT-05 | Phase 41 | Complete — 2026-09-18, plans 41-16/41-17 : exigence née du recadrage sans admin (décision du manager, 2026-09-17), `check-gate-touche.sh` (six mutants tués) et `check-push-sans-pr.sh` (cinq mutants tués) |
+| WSAW-01 | Phase 41.1 | Complete — 2026-09-23, plans 41.1-01/02 : `vf_ws_enumerate` (codes 0/2/3, cinq cas de contrat + deux mutants tués) et `check-divergence.sh` qui la consomme, les deux boucles inline dédupliquées, le repli `CHECKED=0` qui sortait en 0 fermé (rc=2 mesuré) |
+| WSAW-02 | Phase 41.1 | Complete — 2026-09-23/24, plans 41.1-03/04/05/06 : les consommateurs (b) et (c) passent par la primitive ou déclarent leur motif ; recensement versionné de 21 consommateurs, re-mesuré à l'exécution et rejoué par la CI |
+| WSAW-03 | Phase 41.1 | Complete — 2026-09-24, plan 41.1-06 : fixture jetable à trois compartiments (`alpha`/`beta`/`gamma`), bascule exécutée dans l'étape CI elle-même — rouge avec le cassé (« S2 : compartiment « gamma » »), vert sans |
+| WSAW-04 | Phase 41.1 | Complete — 2026-09-24, plans 41.1-05/06 : fan-out par compartiment sans câblage supplémentaire (sonde `cablage_dur_restant=0`), et lint anti-oubli qui rougit sur un consommateur non recensé — jamais vert à vide (assertion d'univers non vide sur les deux volets) |
+| WSAW-05 | Phase 41.1 | Complete — 2026-09-24, plans 41.1-06/07 : trichotomie appliquée par le fan-out (`gouvernance` → notice non-initialisé + `AMBIGUITE-D02`, jamais un écart ; corrompu → rc=2 compté), définition unique portée par `workstreams.md` §6, identité à D-02 prouvée par `cmp` et `comm` |
+| WSAW-06 | Phase 41.1 | Complete — 2026-09-24, plan 41.1-07 : amendement daté d'ADR-069, frontière formulée par le rôle, ancrage ADR-063 erroné nommé (zéro occurrence de « workstream » mesurée sur la section, témoin de plage prouvé par mutation) |
+| WSAW-07 | Phase 41.1 | Complete — 2026-09-24, plan 41.1-07 : `workstreams.md` — procédure de bascule et sa précondition, choix au démarrage et non-choix par défaut, affirmation de §3 devenue fausse depuis la PR #94 corrigée |
+| WSCH-01 | Phase 41.2 | Complete avec réserve — 2026-10-02, PR #130 : contrat écrit prouvé (23 cas, 4/4 discriminations), comportement en session non exercé, recette au BACKLOG |
+| WSCH-02 | Phase 41.2 | Complete — 2026-10-02, PR #130 : création par le moteur, fixture indépendante `e2e.sh` |
+| WSCH-03 | Phase 41.2 | Complete — 2026-10-02, PR #130 : `check-planning-not-inflight.sh`, 32 cas, 8/8 mutants tués |
+| WSCH-04 | Phase 41.2 | Complete (réserve fixture-only) — 2026-10-02, PR #130 : lab neuf partitionné en CI, gates verts par sujet |
+| WSCH-05 | Phase 41.2 | Complete — 2026-10-02, PR #130 : doctrine remise au manager, `workstreams.md` et `docs/ADR.md` non modifiés |
+| SOBR-01 | Phase 41.3 | Complete — 2026-09-30, plans 41.3-01, 41.3-02 : rangement constaté par check-method-budget (branches, stash, mémoires) ; dépôt rangé |
+| SOBR-02 | Phase 41.3 | Complete — 2026-09-30, plans 41.3-01 : STATE fiabilite 146 Ko → 3 Ko, historique archivé sous archives/state/ |
+| SOBR-03 | Phase 41.3 | Complete — 2026-09-30, plans 41.3-02, 41.3-03 : check-blueprints ignore .claude/worktrees ; .worktreeinclude et installeur |
+| SOBR-04 | Phase 41.3 | Complete — 2026-09-30, plans 41.3-04 : relecture adverse du diff fonctionnel avant le tag, dans CLAUDE.md |
+| SOBR-05 | Phase 41.3 | Complete — 2026-09-30, plans 41.3-04 : ADR-076 et check-ajout-retrait (visible par machine) |
+| SOBR-06 | Phase 41.3 | Complete — 2026-09-30, plans 41.3-03 : budgets BACKLOG, index mémoire, ROADMAP ; archivage seul (--archive, --auto) |
+| SOBR-07 | Phase 41.3 | Complete — 2026-09-30, plans 41.3-04 : garde de fin de geste (Stop) et contrôle E7 de check-mission-exit |
+| SOBR-08 | Phase 41.3 | Complete — 2026-09-30, plans 41.3-03 : prose plafonnée, sujets clos archivés hors du fichier courant |
+| POCK-01 | Phase 41.4 | Complete — 2026-10-06, plans 41.4-04, 41.4-10 : frontière de questions au §Pattern F de `mission-flow.md` (une voix, renvois resserrés), épinglée par T39 avec mutations |
+| POCK-02 | Phase 41.4 | Complete — 2026-10-06, plans 41.4-05, 41.4-10 : glossaire de domaine `docs/_transverse/` (10 termes sourcés) et son régime dans `docs-flow.md`, épinglé par T42 |
+| POCK-03 | Phase 41.4 | Complete — 2026-10-06, plans 41.4-04, 41.4-10 : frontière de phase (continuer, clear, handoff, sous-agent, compact) et ligne « moins cher la prochaine fois » au §3 de `head-governance.md`, ordre prouvé par mutation (T40) |
+| POCK-04 | Phase 41.4 | Complete — 2026-10-06, plans 41.4-07, 41.4-10 + corrections ciblées A et C : contrat à deux axes en conjonction (seuil P414-D-20, Spec `skipped` sans PLAN P414-D-22), sonde réelle dans les deux sens (`41.4-SONDE-POCK04.md`, P414-D-07 étendue par P414-D-21) |
+| POCK-05 | Phase 41.4 | Complete — 2026-10-06, plan 41.4-03 (correctifs de revue 2026-10-06) : `detect-promotions.sh` pose `nature` et `proposition` et un tableau `findings` ; grille de tri et findings dans `promotion.md`, 90 cas verts, mutants M07-M10 tués |
+| POCK-06 | Phase 41.4 | Complete — 2026-10-06, plans 41.4-06, 41.4-10 (correctifs de revue 2026-10-06) : section `## Merge-danger call` au contrat de PR de mission, lue par E3 de `check-mission-exit.sh` (SAIN, MANQUE nommé, INDÉTERMINÉ), 135 assertions dont 35 lignes « TUE » (mutants E3a-E3z, E3x, E3x2, E15, E18), tour 4 du 2026-10-06 |
+| POCK-07 | Phase 41.4 | Complete — 2026-10-06, plans 41.4-01, 41.4-08, 41.4-09 (correctifs de revue 2026-10-06) : `check-skills.sh --callers-root`, 26 skills classés `vf-invocation: model` (aucun user-invoked, arbitrage Samuel, AskUserQuestion session principale, 2026-10-06, P414-D-17), étape CI propre avec quatre bascules |
+| POCK-08 | Phase 41.4 | Complete — 2026-10-06, plans 41.4-02, 41.4-09 (correctifs de revue 2026-10-06) : segment `défaillance :` obligatoire (contenu jugé : date calendaire ou SHA) et `SKILL.md` surveillés dans `check-ajout-retrait.sh`, 83 cas dont 29 lignes « TUE », consultatif en CI |
+
+**Coverage:**
+- Milestone 1 (v1) : 14 requirements — Complete ✓
+- Milestone 2 (Install UX) : 17 requirements — mappés aux phases 2-6, 0 non-mappé ✓
+- Milestone 3 (Doctrine dev & consolidation) : 12 requirements — mappés aux phases 7-8, 0 non-mappé ✓
+- Milestone 4 (memory-swarm-rnd / R&D) : 2 requirements — mappés à la phase 9, 0 non-mappé ✓
+- Milestone 5 (gsd-migration) : 6 requirements — mappés aux phases 10-11, 0 non-mappé ✓
+- Milestone 6 (vf-routing) : 13 requirements — mappés aux phases 12-14, 0 non-mappé ✓
+- Hors-milestone : les releases `v2.32.0 → v2.36.1` (audit croisé, bascule agentique, bundles métier,
+  recettes UAT, refonte README) ont été livrées **sans requirements GSD** — tracées dans
+  `MILESTONES.md` (entrée « hors-milestone ») et `docs/ADR.md` (ADR-056/057).
+- Phase 22 (hygiène documentaire) : 7 requirements `DOCF-01..07` **créés au plan du 2026-07-31** —
+  mappés aux 3 plans de la phase, 0 non-mappé. Les Phases 15 à 21 restent sans requirements au
+  ledger (livrées hors registre, comme les releases hors-milestone ci-dessus).
+- Phase 23 (couplage explicite au moteur GSD) : 10 requirements `GSDC-01..10` **créés au plan du
+  2026-08-01** — mappés aux 8 plans de la phase, 0 non-mappé. Couverture des 7 zones de décision de
+  `23-CONTEXT.md` : zone 1 → GSDC-01/02 · zone 2 → GSDC-03/04 · zone 3 → GSDC-05 · zone 4 →
+  GSDC-06 · zone 5 → GSDC-07 · zone 6 → GSDC-03 (tension `gsd-ship`) et GSDC-08 · zone 7 →
+  GSDC-09 · gouvernance → GSDC-10. Les décisions factuelles D-00, D-29, D-30 et D-31 sont
+  **informatives** (vérifications de cadrage et périmètre) : elles fondent les exigences ci-dessus
+  sans en constituer une — D-30 (`dag.sh` non touché) et le périmètre différé de D-31 sont des
+  **non-livrables explicites**, vérifiables par l'absence de `plugin/conductor/scripts/dag.sh` du
+  périmètre de fichiers des 8 plans.
+- Phase 24 (activation et mesure du moteur GSD) : 22 requirements `GSDA-01..22` **créés au plan du
+  2026-08-04** — mappés aux **12 plans** de la phase (`24-01` → `24-12`, 4 vagues), **0 non-mappé**,
+  **0 inventé** (union des champs `requirements:` des 12 plans comparée au ledger par `comm`).
+  Couverture des 6 zones d'arbitrage de `24-ARBITRAGES.md` : zone 1 → GSDA-02/03 · zone 2 →
+  GSDA-01/04/05/06 · zone 3 → GSDA-07/08/09 · zone 4 → GSDA-10/11 · zone 5 → GSDA-12→19 · zone 6 →
+  GSDA-20/21/22. **`GSDA-04` et `GSDA-05` sont planifiés en DIFFÉRÉ ÉCRIT, pas en activation** : la
+  recherche du 2026-08-04 (`24-RESEARCH.md` R-1) établit qu'**aucune version de
+  `@opengsd/gsd-core` au-delà de `1.9.1` n'est publiée sur npm**, si bien que le prérequis dur du
+  verdict de la zone 2 ne peut pas être satisfait et que la clause de repli de `GSDA-01`
+  s'applique — déclencheur de reprise objectif gravé, jamais un abandon silencieux.
+- Phase 29 (distiller les gains ICM G1/G2/G3/G5) : 12 requirements `ICMD-01..12` **créées au plan
+  du 2026-08-15** — mappées aux **5 plans** de la phase (`29-01` → `29-05`), **0 non-mappé**,
+  **0 inventé**. D-01 et D-02 sont des **non-livrables** vérifiables par l'absence de G4 et des
+  gains secondaires du `files_modified` des 5 plans ; D-03 est vérifiable par l'absence de
+  `plugin/conductor/scripts/dag.sh` de ce même ensemble.
+
+- Milestone fiabilite-v1.0 : **30 IDs au ledger** (9 familles + QUAL-01 transverse ; le « 26 » de
+  l'arbitrage compte les features avant frappe des IDs transverses et jour 1) — mappés le
+  2026-08-15 aux **8 phases** du milestone (30-35 + 18 et 25 héritées), **0 non-mappé**, **0
+  doublon** ✓. Gestes jour 1 portés par la Phase 30 : LEDG-03 (RFC upstream) et WKTR-03 (veille
+  gsd-core). QUAL-01 est **transverse** : reporté en critère de succès sur chaque phase qui livre
+  un gate (30, 31, 32, 33, 18, 25, 35), vérifié à chaque livraison de gate plutôt qu'en une phase
+  propre. La Phase 34 (AGTS-01/02 + SKIL-01) n'attend aucun gate neuf — QUAL-01 s'y appliquerait de
+  plein droit si un gate y naissait.
+- La famille PROT (5 IDs) est inscrite par la Phase 41 le 2026-09-18, portant le ledger du
+  milestone à 35 IDs — dont PROT-01 hors d'atteinte sans accès admin (mesuré le 2026-09-17) et
+  PROT-05 créée en cours de phase par le recadrage sans admin (décision du manager, 2026-09-17).
+
+## Milestone fiabilite-v1.0 — « ce qui survit » (démarré 2026-08-15)
+
+> Périmètre arbitré par Samuel le 2026-08-15 après audit d'utilité réelle et de faisabilité
+> (31 → 26 exigences ; chaque famille adossée à une preuve : incident documenté, demande externe,
+> ou bug récurrent par construction). Recherche : `.planning/research/SUMMARY.md` (commit
+> `5916899`). Coupes : BUDG-03 différé, SKIL réduit à un cadrage go/no-go, AGTS réduit,
+> MANI sans hash conffile, LOCK-03 en détection d'abord.
+
+### Portabilité Windows II (prioritaire — demande client)
+- [x] **PORT-01**: Les 3 fichiers du lot PYBIN passent par la lib partagée `vf-portable.sh` (contrat PR #29 consommé, jamais réinventé)
+- [x] **PORT-02**: `merge-hooks.sh` apprend la forme exec (`args`) AVANT toute migration de fragments — ordre (a) moteur → (b) codes de sortie → (c) hooks.json encodé en vagues dépendantes du plan (spec §1.3)
+- [x] **PORT-03**: Contrat de codes de sortie normalisé pour les scripts de hooks, inventaire des 19 entrées réalisé — **note (audit 2026-09-24)** : l'inventaire RÉEL mesuré fait **29 entrées, pas 19** ; le 19 de l'énoncé était un repère d'avant-mesure, jamais mis à jour après coup. Livré quand même : le contrat de codes de sortie couvre les 29 entrées réelles.
+- [x] **PORT-04**: L'affectation §3.2 (résolution du chemin absolu de bash à l'install) est tranchée avec Willy et documentée avant le plan de la phase — **note (audit 2026-09-24)** : l'affectation a en réalité été **tranchée unilatéralement par Samuel**, Willy informé APRÈS coup — pas un co-arbitrage comme l'énoncé le nomme. Écart assumé, documenté ici pour ne pas le lisser.
+- [x] **PORT-05**: La portabilité est prouvée en CI sur lab frais (suites windows-crlf + windows-guards + gates verts) — **note (audit 2026-09-24)** : la preuve porte sur des **fixtures qui SIMULENT Windows** (CRLF, guards) — aucun runner Windows réel n'a exécuté cette suite. Repli assumé et documenté (ADR-054), pas une preuve sur machine Windows.
+
+### Manifeste d'install + dry-run (issue #20)
+- [x] **MANI-01**: Chaque module posé écrit son manifeste de chemins (`$TARGET_ROOT/scripts/.vibeflow-manifest-<module>`, LF trié, un chemin par ligne)
+- [x] **MANI-02**: `--dry-run` montre le plan de pose fichier-par-fichier sans rien écrire — même chemin de code que la pose (install + calibrate)
+- [x] **MANI-03**: L'update supprime les chemins de l'ancien manifeste absents du nouveau, avec backup systématique et liste signalée à l'utilisateur
+- [x] **MANI-04**: L'issue GitHub #20 est close par livraison, réponse postée sur l'issue — **état exact (audit 2026-09-24, mis à jour après le geste)** : réponse postée sur l'issue le 2026-08-16 (commentaire de `samuel-neveugall`, corps identique au brouillon `31-ISSUE-20-REPLY.md`) ; issue **fermée le 2026-09-24 par la session principale, sur autorisation explicite de Samuel** (`✓ Closed issue picmakpro/vibeflow-os#20`). La mention antérieure « superseded / gestes humains non faits en mission » est périmée, retirée.
+
+### Durcissement du driver-lock (Phase 32 livrée le 2026-08-17 — 64 suites / 0 échec)
+- [x] **LOCK-01**: Le heartbeat est séparé de la lease — un manager vivant renouvelle son battement, le TTL ne monte pas
+- [x] **LOCK-02**: Un commit sous le lock d'autrui est bloqué à la source (guard `PreToolUse` distribué via merge-hooks ; armement prouvé par le gate règle 4)
+- [x] **LOCK-03**: Un checkout de branche sous le lock d'autrui est détecté et signalé bruyamment — amendé (D-32-A) : porté par le même guard `PreToolUse(Bash)` que LOCK-02, pas par `reference-transaction` (spike PAS SÛR : wedge rebase, casse worktree add, contournable)
+- [x] **LOCK-04**: Le takeover d'un lock périmé est explicite et tracé — jamais d'auto-steal
+- [~] **LOCK-05** *(livré en tant que convention, pas encore observée)*: Jeton de fence en trailer des commits de mission — le jeton (`generation`) est exposé, la convention `Fence:` est écrite et exécutable dans `mission-flow.md`/`team-kernel.md`, une recette d'audit existe ; **aucun commit ne porte encore le trailer à ce jour**, y compris ceux de cette phase — entre en vigueur au prochain mandat qui commite sous cette doctrine
+
+### Watchdog & notifications des missions (Phase 33 vérifiée `gaps_found` le 2026-08-17 — 3 critères atteints, 1 partiel, `33-VERIFICATION.md`)
+- [x] **WTCH-01**: Chaque nœud du DAG de mission écrit un battement de progression (même battement que LOCK-01, deux consommateurs)
+- [x] **WTCH-02**: Un stall est détecté par ABSENCE de battement au-delà du seuil — jamais par auto-déclaration ; le watchdog signale et suggère, ne tue jamais (ADR-031). Gap du relais au geste `mark` fermé par D-33-G (`88975dc`), cas de discriminance T49, mesure A/B re-jouée par le manager.
+- [x] **WTCH-03** *(limite assumée : preuve Windows réelle non exécutée)* *(amendé D-33-H, 2026-08-17 — annexe notifications)*: Notification aux jalons de mission (fin de nœud, halt condition) — jamais à chaque tour, et désormais **opt-in : défaut OFF**, activable par le toggle `/vf-notify`. Deux canaux : jalons GSD (fin de phase, fin de milestone) → **push app Claude** relayé par la session principale ; fins de nœud de DAG (`done`/`failed`) → toast OS `notify.sh`, sous opt-in actif. Le signal de stall (D-33-F) n'est jamais gaté par le toggle.
+- [x] **WTCH-04**: L'armement (hooks, notify) passe par le gate armement↔précondition — jamais un settings local (leçon #38)
+
+### Survie du ledger d'exigences (Phase 18 héritée)
+- [x] **LEDG-01**: La clôture de jalon fait un roll-over outillé du ledger — les exigences non livrées voyagent avec trace `carried-from:`
+- [x] **LEDG-02**: Un gate rend rouge si une exigence disparaît du ledger sans issue tracée (livrée / reportée / abandonnée)
+- [x] **LEDG-03**: La RFC upstream est ouverte dès le jour 1 du milestone (deadline amont
+  2026-10-26) — https://github.com/open-gsd/gsd-core/issues/3556, ouverte le 2026-08-15.
+
+### Budget d'instructions (Phase 25 héritée, réduite)
+- [x] **BUDG-01**: Le budget d'instructions par fichier d'agent distribué est mesuré et publié (métrique tranchée au cadrage de la phase) — **close le 2026-09-16** (plan 25-04) : `check-instruction-budget.sh` mesure 31 fichiers (lignes du fichier, instructions du body, D-01 bis), valeurs publiées dans `.planning/instruction-budget-baselines.tsv` (3641 lignes / 487 instructions) et au CHANGELOG conductor v1.37.1
+- [x] **BUDG-02**: Le gate est en ratchet — avertit d'abord, bloque au merge, jamais rouge des semaines — **close le 2026-09-16** (plan 25-04) : avertissement CI non bloquant pendant la première PR (conductor v1.37.0), sentinelle posée dans le même commit que la baseline, gate armé rendant 0 sur le dépôt (jamais entré rouge) ; mutation rouge prouvée sur le dépôt réel (ligne ajoutée à `vf-dev-manager.md` → exit 1) ; conductor v1.37.1
+- [x] **BUDG-04**: Le plafond ADR-029 des agents vaut 300 lignes partout où il est énoncé ou mesuré (gate, CI, suites de modules, auditeur de densité et méthodologie distribués, doctrine, manuel), avec un avertissement non bloquant dès 251 ; chaque outil garde sa mesure (fichier entier ou body) — Phase 40.1, D-01/D-05/D-06 — **close le 2026-09-17** (plan 40.1-14) : recensement versionné final rc 0, contrôles négatifs vérifiés (fixtures et clone réel), rejeu CI tests+gates vert
+- [x] **BUDG-05**: Le ratchet du budget ne bloque plus que les ajouts d'instructions, par fichier ; une croissance de lignes sans instruction sous le plafond reste verte — prouvé par bascules sur fixture dans l'étape CI elle-même — Phase 40.1, D-02/D-07 — **close le 2026-09-17** (plan 40.1-14) : bascules CI prouvées par mutants (plan 40.1-03), invariants de phase verts, rejeu gates+tests vert
+
+### Posture de protection du dépôt (Phase 41 — périmètre sans admin)
+- [x] **PROT-01**: Rulesets de branche et de tags posés et prouvés par un refus réel.
+  — hors d'atteinte sans accès admin : mesure `admin: false, maintain: false, push: true` sur le
+  dépôt, 2026-09-17, deux lectures indépendantes (compte de Samuel `samuel-neveugall` :
+  `admin: false, maintain: false, push: true`) ; le compte `picmakpro`, seul admin, est celui de
+  Willy, co-mainteneur du dépôt. Reprise (2026-09-23) : fait corrigé — `picmakpro` est le compte de
+  Willy, admin du dépôt (`41-CONTEXT.md` § REPRISE) ; accès admin constaté, volet côté serveur
+  replanifié (plans 41-01 à 41-13) ; contournement accordé à Samuel et Willy nommément, mode
+  `always` (D-02bis — arbitrage Willy, AskUserQuestion session principale, 2026-09-23). Séquence :
+  Willy pose les rulesets → preuve → clôture du jalon `fiabilite-v1.0` (PROT-01 en fait partie, ne
+  peut donc pas se clore avant — correction du 2026-09-23 d'une formulation antérieure qui
+  inversait cette séquence, cf. `BACKLOG.md` § « Protection de `main` côté GitHub »). Renvoi :
+  `BACKLOG.md` § « Protection de `main` côté GitHub — DIFFÉRÉ » et `41-CONTEXT.md` § Prémisse
+  renversée (D-01 à D-08 suspendus, non annulés).
+  - **Exigence close le 2026-09-24** (mandat direct, hors plan 41-13 jamais exécuté) — preuves :
+    rulesets posés par Willy (`picmakpro`) le 2026-09-23 19h56 et re-mesurés le 2026-09-24
+    (`gh api repos/picmakpro/vibeflow-os/rulesets`, `41-PREUVES.md` § « Clôture PROT-01 ») :
+    `RULESETS-APRES` — deux rulesets `enforcement: active` (`23892920` sur `refs/heads/main`,
+    `23892922` sur `refs/tags/v*`) ; `RULESET-MAIN` — règles `pull_request` (0 approbation requise,
+    `require_code_owner_review: true`, méthodes merge/squash/rebase), `required_status_checks` (4
+    contextes épinglés `integration_id: 15368`, politique stricte), `deletion`, `non_fast_forward` ;
+    `RULESET-TAGS` — `deletion`, `non_fast_forward`, `update`, création libre ; `BYPASS-ACTEURS` —
+    `current_user_can_bypass: always` mesuré en direct pour Samuel (`samuel-neveugall`, id
+    `151974738`), relayé de la mesure de la session principale du 2026-09-24 pour Willy
+    (`picmakpro`, id `203482067`, non re-vérifié depuis ce compte faute de moyen de s'y
+    authentifier) — les deux `actor_id` correspondent à `ACTEURS-CONTOURNEMENT` (41-01, reprise) et
+    aux `bypass_actors` des deux sources versionnées `.github/rulesets/*.json`. `ECART-DEFAUT-SERVEUR` —
+    le champ `require_extra_approval_for_unattributed_changes: true` figure côté serveur sur les
+    deux rulesets, absent des sources versionnées ; défaut GitHub non demandé, sans effet observé
+    sur le comportement décrit par cette exigence, consigné et non corrigé (`BACKLOG.md` §
+    « Protection de `main` côté GitHub »). Aucun refus réel de merge n'a été rejoué dans ce mandat
+    (pas de PR de test délibérément non conforme poussée) — la preuve du refus tient à la
+    configuration serveur mesurée (revue code owner + 4 checks requis, 0 bypass hors liste), pas à
+    un rejeu observé ; recensé comme tel, jamais présenté comme un rejeu réel.
+  **Note (PR #106, arbitrage Willy, WhatsApp, 2026-09-24)** : une mesure de configuration
+  (lecture des rulesets) n'est pas un refus ; la PR #100, ouverte par `samuel-neveugall` et touchant
+  `.github/workflows/ci.yml`, a été vue `BLOCKED` par la revue code owner exigée malgré le
+  contournement disponible — c'est le refus réel observé. Son merge se fait par contournement
+  tracé (`gh pr merge --admin`, arbitrage Samuel, AskUserQuestion session principale, 2026-09-25).
+  - **Traçabilité (2026-10-02)** : Cochée le 2026-09-24 sur la pose des rulesets ; la mesure du refus réel d'un push direct (41-09, complément en 41-13) est confiée à Willy, complément attendu (arbitrage Samuel, AskUserQuestion session principale, 2026-10-02).
+- [x] **PROT-02**: Compatibilité avec la discipline de release du `CLAUDE.md`. **COCHÉ** —
+  clôture citant les clés `REJEU-GATES` et `G3-FIXTURE` (registre `41-PREUVES.md` § 41-19) et les
+  trois preuves du plan 41-17 : ordre des étapes avant `check-release-tag`, absence d'entrée
+  `tags:` dans le déclencheur, voie `merge-commit-sha` pour les merges par rebase — plus le hook
+  `pre-push` conservé.
+- [x] **PROT-03**: Politique de contournement et de hotfix écrite. **COCHÉ** — clôture citant
+  ADR-072 (plan 41-18) et son résumé dans `CLAUDE.md`, avec la précision que l'amendement d'ADR-059
+  est hors périmètre faute de règle serveur qui l'appliquerait.
+- [x] **PROT-04**: Observation O-3 du `25-SECURITY.md`, **signalée et tracée** par des gardes
+  in-repo — non plus par `CODEOWNERS` et revue code owner, inatteignables sans admin. **COCHÉ** —
+  clôture citant `check-baseline-arbitrage.sh` (plan 41-14), ses neuf mutants tués, les clés
+  `G1-REEL` et `RECENSEMENT-FINAL` (registre `41-PREUVES.md` § 41-19). Ce script est le seul foyer
+  de PROT-04 depuis la décision du manager du 2026-09-17 ; `check-gate-touche.sh` relève de
+  PROT-05. Le changement de moyen (`CODEOWNERS` → gardes in-repo) est un arbitrage du 2026-09-17,
+  pas une réduction silencieuse. Le statut d'O-3 reste « signalée et tracée » — objet distinct de
+  la clôture de l'exigence, écrit dans une phrase séparée.
+- [x] **PROT-05** *(exigence née du recadrage sans admin — décision du manager du 2026-09-17 sur
+  remontée du planificateur, arbitrage Samuel, AskUserQuestion session principale, 2026-09-17)*:
+  Les gardes in-repo de la surface de gate et du flux d'arrivée sur `main` rendent une atteinte
+  visible et tracée ; aucune n'est présentée comme une protection absolue. **COCHÉ** — clôture
+  citant `check-gate-touche.sh` et `check-push-sans-pr.sh` (plans 41-16 et 41-17), leurs mutants
+  tués (six et cinq), les clés `G2-REEL` et `G3-FIXTURE` (registre `41-PREUVES.md` § 41-19). Née de
+  la suspension de D-01 à D-08 (2026-09-17) : ces deux scripts se retrouvaient sans foyer
+  d'exigence. La clause « aucune n'est présentée comme une protection absolue » est opposable —
+  vérifiée par machine par `tools/check-aucune-fermeture.sh` (interdiction de co-occurrence, sonde
+  de limite de fond). L'énoncé a été **reformulé** le 2026-09-17 (décision du manager, bloquant 2
+  du vérificateur frais) : la première rédaction portait un jeton d'achèvement et déclenchait son
+  propre recensement ; la reformulation n'en contient aucun, sans quatrième entrée d'allowlist.
+
+### Ré-armement worktree (phase conditionnelle — jamais bloquante ; close 2026-08-26, option A)
+- [~] **WKTR-01** *(requalifié, pas livré)*: la précondition externe (gsd-core > 1.10.0 releasé ET installé) est bien tombée, mais l'attestation prévue (`# vf-provides: worktree-baseref` porté par `ensure-deps.sh`) n'est pas satisfiable honnêtement — `ensure-deps.sh` ne doit pas écrire `worktree.baseRef`, donc il ne peut pas l'attester sans produire une couverture déclarée sans couverture effective (Borne 4)
+- [x] **WKTR-02**: leg A prouvé (retour des commits, `2026-08-23-...md` + rejeu 2026-08-26 sur branche divergente) ; leg B mesuré (`2026-08-26-wktr-02-leg-b-base-de-fork.md`) — sûr (dégradation séquentielle si HEAD diverge) mais inerte en conditions de mission (ADR-059). **Décision humaine : ne pas ré-armer** — les deux gates (`check-agents.sh`, règle 4 de `check-capability-activation.sh`) restent en place
+- [x] **WKTR-03** *(portée par la Phase 30, hors mandat de cette clôture)*: La veille de release gsd-core est active dès le jour 1
+
+### Skill-installer global (réduit à un cadrage)
+- [x] **SKIL-01**: Un cadrage go/no-go répond à « que fait-il de plus que le natif `/plugin` ? » — abandon documenté si la réponse est creuse ; aucun code avant le go — **cadrage rendu (NO-GO), 2026-09-15 : `34-SPIKE-SKIL.md`**. Règle appliquée : l'exigence demande un cadrage écrit, pas un GO — un NO-GO documenté la satisfait tout autant ; ne coche pas si le verdict avait été `MESURE INVALIDE`.
+
+### Gaps agency-agents (réduit)
+- [x] **AGTS-01**: Les gaps sont arbitrés en distillant la taxonomie du catalogue — jamais d'import des personas — **verdict par gap rendu, 2026-09-15 : `34-AUDIT-AGTS.md`** (six refusés faute de preuve D-02, un reporté sur AGTS-02, zéro combler, zéro agent créé)
+- [ ] **AGTS-02**: `web-test-team` est construite SI mobile-test sort du statut expérimental pendant le milestone (seule piste alignée fiabilité) ; sinon l'exigence est reportée avec trace — **run réel joué 2026-09-15, chapeau ROUGE : `34-RUN-MOBILE.md`** (`PIPELINE: VERT` / `EQUIPE: ROUGE`) — reportée avec trace conformément à la clause de repli de l'exigence elle-même, déclencheur de reprise daté au BACKLOG
+
+### Portabilité multi-runtime — livraison (Phase 38, prolonge le spike Phase 37)
+> Espace de noms dérivé au cadrage (38-CONTEXT.md) — `PORT-xx` est PRIS (Phase 30) et exclu.
+> 6 lots, ordre de dépendance imposé : FIDE → RUNT → ROLL → TGT → ADPT → MIGR.
+
+- [x] **FIDE-01**: Un gate exécutable (`check-artifact-fidelity.sh`) compare, PAR EXÉCUTION RÉELLE de la conversion `gsd-core` (jamais une table recopiée à la main), un artefact VibeFlow source à sa forme convertie pour une cible mesurée (Codex tier-1) et rend, par champ (`model`/`memory`/`tools`/`disallowedTools`/`vf-internal`/`description`), l'un de trois verdicts : préservé / dégradé / perdu — plus le compte des marqueurs morts (`.claude/`, `Task(`) non réécrits
+- [x] **FIDE-02**: L'install (`vibeflow-update.sh install`/`update`) affiche ce périmètre à la fin de la pose — jamais dans un rapport séparé qu'on ne relit pas ; sur Codex le rapport est VIDE (rien perdu, mesuré) ou ASSUMÉ (perte nommée), jamais silencieux
+- [x] **FIDE-03**: Le gate déclare, par cible, le TROISIÈME fait de recette — sur Codex, `sandbox_mode`/`approval_policy`/`[permissions]` par rôle sont **acceptés puis inertes** : le confinement de `vf-reviewer`/`vf-auditer`/`vf-design-judge` n'est garanti QUE par la session read-only séparée. Déclaré au `status` ET à l'install, comme `multi_agent_v2` et `trust_level`. Le gate vérifie en outre que la commande de juge posée par 38-05 porte les QUATRE éléments (`-s read-only`, `approval_policy="never"`, `skills.include_instructions=false`, `project_doc_max_bytes=0`) et rend ROUGE s'il en manque un — c'est un ET, jamais un OU
+
+- [x] **RUNT-01**: Les sites CLI-couplés des 4 fichiers `ensure-deps.sh` / `ensure-design-deps.sh` / `check-plugin-update.sh` / `vf-update-run.sh` passent par une détection de runtime + une table de dispatch portant les 4 verbes (`list --json`, `install`, `enable`, `marketplace add`) au lieu d'un appel `claude` figé
+- [x] **RUNT-02**: Sur un runtime non détecté ou non supporté (OpenCode, kimi-code — non mesurés au 2026-08-28), le comportement est une dégradation DÉCLARÉE (étapes manuelles affichées, code de sortie propre) — jamais un échec silencieux ni un crash
+
+- [x] **ROLL-01**: `rollback_module` restaure `agents/${mod}.md` et `agents/${mod}-references/` en plus de `skills`/`scripts` (symétrie avec ce que `backup_module` sauvegarde déjà)
+- [x] **ROLL-02**: `rollback_module` restaure le fragment de hooks (`hooks/hooks.json`) sauvegardé au backup, via `remove_module_hooks`/`merge_module_hooks` (primitives existantes, jamais réimplémentées) — le trou de `merge-hooks.sh` (cross-matcher, CONCERNS HIGH) reste une dette signalée, pas corrigée par ce lot
+- [x] **ROLL-03**: `rollback_module` appelle `mark_installed "$mod" "$version"` avec la VERSION restaurée (capturée au moment du backup) — le registre ne ment plus après un rollback
+- [x] **ROLL-04**: Le glob de sélection du backup exclut les répertoires `-removed` de convergence et échoue BRUYAMMENT (jamais un `✓ rollback OK` sur zéro action) quand aucun backup valide n'existe
+- [x] **ROLL-05**: `--dry-run` fonctionne sur `rollback` — prévisualisation de ce qui serait restauré, sans écriture (révise D-31-09 sur ce point précis, ne migre PAS `rollback_module` vers le socle manifeste)
+
+- [x] **TGT-01**: `TARGET_ROOT` est résolu depuis un point d'injection (`--target`/variable d'environnement) en plus des deux littéraux `user`/`project`, avec repli rétro-compatible si absent
+- [x] **TGT-02**: Les 16 littéraux résiduels (`gitignore_add_paths` ×14, `scripts_prefix_for_scope` ×2) suivent `TARGET_ROOT` au lieu d'un chemin `.claude` figé en dur
+- [x] **TGT-03**: Le payload copié (skills/agents/commands/rules/scripts — 198 fichiers / 1130 occurrences `.claude/` mesurés) subit une réécriture des occurrences à la copie, sur le précédent `copyWithPathReplacement`
+- [x] **TGT-04**: La sonde cross-module `conductor` → `dev-orchestrator` (cascade de présence de fichier, `vf-update/SKILL.md` `<S-moteur>`) résout toujours après l'évolution du layout — vérifiée par une tâche dédiée, jamais supposée
+
+- [x] **ADPT-01** *(résolu — nœud `probe-codex` levé en session réelle le 2026-08-28)*: Un adaptateur VibeFlow minimal écrit un rôle Codex au format RÉELLEMENT dispatchable mesuré (`.toml` sous `$CODEX_HOME/agents/vibeflow/`, `name`/`description`/`developer_instructions`, tirets conservés), avec digest explicite à 4 catégories (préservé / décoratif / perdu / limite de confinement) — `sandbox_mode`/`approval_policy` sont acceptés et validés par le schéma mais mesurés INERTES au spawn (#7b, session réelle) : jamais présentés comme un substitut réel à `disallowedTools` — **note (audit 2026-09-24)** : le digest RÉELLEMENT posé porte **6 statuts mesurés**, pas les 4 catégories nommées par l'énoncé ; l'intention (préservé/décoratif/perdu/limite de confinement) est tenue AUTREMENT, avec un grain plus fin. Confirmé : `sandbox_mode`/`approval_policy` ne sont JAMAIS écrits dans le TOML posé.
+- [x] **ADPT-02**: aucun mapping de nommage des 31 agents n'est construit — l'inconnu #3 est CONFIRMÉ en session réelle (les tirets passent au dispatch, `agent_type` les accepte ; la contrainte `[a-z0-9_]+` frappe uniquement le `task_name` d'invocation, jamais le nom du rôle)
+- [x] **ADPT-03**: aucun forçage `fork_turns` n'est construit — l'inconnu #5 est INFIRMÉ en session réelle (mesure en base `state_5.sqlite` : le modèle enfant est enregistré identique en `fork_turns:"none"` et `"all"`) ; « un modèle par worker » tient nativement
+- [x] **ADPT-04** *(énoncé CORRIGÉ le 2026-08-29 — la formulation d'origine était mesurée FAUSSE)*: Le gate de l'adaptateur prouve qu'un rôle posé est **réellement chargé** par Codex. ⚠️ L'énoncé initial (« `codex doctor --json` COMPTE les rôles chargés ») ne tient pas : mesuré, `doctor` **n'énumère JAMAIS** les rôles par nom et reste **exit 0** même avec un rôle cassé présent. Le seul signal exposé est un `startup warning` référençant le **chemin d'un rôle malformé**. Le gate vérifie donc l'**ABSENCE** de ce warning pour le fichier posé — discriminant prouvé par mutation (T4b). L'intention est tenue (« jamais *pas de crash donc c'est bon* »), le mécanisme est celui que le binaire expose réellement
+- [x] **ADPT-05**: La commande de juge en session séparée porte les DEUX drapeaux d'isolation — `-c skills.include_instructions=false` **ET** `-c project_doc_max_bytes=0` — et le gate de l'adaptateur EXIGE les deux, jamais l'un : le levier skills laisse ouvert le canal `AGENTS.md` du dépôt jugé (mesuré : marqueur toujours présent sans lui). Un seul drapeau donne une porte qu'on croit fermée.
+- [x] **ADPT-06**: La fermeture du canal d'injection est prouvée en **RÉPÉTITIONS** (≥ 3 runs sur le banc témoin, marqueur attendu **0/N**), jamais en un run — l'injection mesurée est **non déterministe (2/3)** : un run propre ne prouve rien. Si un seul run sur N ressort le marqueur, la porte n'est PAS fermée. Couvre désormais **les deux canaux** : `skills`/`AGENTS.md` (`0/5`, `3b7de24`) **et** `hooks`/`plugins` (`0/5`, `78648ca`, `38-ADPT06-HOOKS-REPETITIONS.md`) — deux gates vérifiés séparément sur ce second canal (confiance par défaut du projet/des hooks ; les drapeaux `features.hooks=false`/`features.plugins=false`). **Limite déclarée** : ne couvre qu'un dépôt jugé **jamais trusté** et une commande de juge sans `--dangerously-bypass-hook-trust` ; un seul type de hook mesuré (`SessionStart`) ; **pas de plugin réel construit** pour vérifier ce canal directement ; **non reproductible en suite automatisée** (nécessite un appel réseau réel).
+
+- [x] **MIGR-01**: `.planning/config.json` porte le runtime actif ET les runtimes installés, rétro-compatible sur 3 cas (absent / scalaire / objet) — la clé `runtime` racine RESTE une chaîne (contrat `gsd-core` : `runtime-name-policy.cjs` ignore silencieusement tout candidat non-chaîne), la richesse « installés » vit dans une clé sœur dédiée à VibeFlow
+- [x] **MIGR-02**: `vf-calibrate` expose la dualité propagation additive / migration soustractive explicitement DANS LA SKILL et DANS SA SORTIE — jamais implicite (D-38-A : extension, pas de verbe utilisateur neuf)
+- [x] **MIGR-03**: La bascule (vs coexistence) est gatée dry-run → confirmation → écriture, jamais par défaut (ADR-031, D-38-B)
+- [x] **MIGR-04**: Réversibilité prouvée fichier à fichier — install → bascule → retour, arbre comparé par `comm`, jamais par un compte de fichiers
+- [x] **MIGR-05**: Un runtime coexistant qui opère sans hooks est déclaré par le gate de fidélité (FIDE) à l'install ET au `status` — pas enfoui dans un rapport qu'on ne relit pas
+
+### Workstreams — partition du planning et collaboration concurrente (Phase 39)
+> Dérivé au cadrage le 2026-09-09, discipline de mesure `awk` + `comm` (jamais `grep | sort -u` ni
+> `diff` — ADR-069 §Méthode). Préfixe `PART`, pas `WSTR` (D-07) : voisinage lisible avec
+> `WKTR`/`WTCH` dans une phase qui fait cohabiter les deux mots ; espace de noms dérivé au
+> 2026-09-09 : 40 préfixes gravés, 41 familles réellement occupées en comptant `SIG-01..06` — cette
+> famille existe bien dans le dépôt, elle est seulement non recensée dans les deux ledgers de
+> traçabilité (celui-ci et ADR.md).
+
+- [x] **PART-01**: Le **niveau 4** de résolution du pointeur de workstream
+  (`.planning/active-workstream` consulté quand la session courante n'a jamais posé le sien) est
+  **mesuré par exécution sur dépôt jetable**, jamais lu sur un descripteur amont —
+  `active-workstream-store.cjs:286-290`, reproduit recherche
+  `2026-09-09-phase-39-workstreams-mesures-de-cadrage.md` §2 : héritage confirmé (`SESS-B` sans
+  marker → `active: null`, avec marker → `active: default`), isolation d'un pointeur déjà posé
+  jamais franchie (même périmé), auto-nettoyage confirmé. *(Critère de succès 1)*
+- [x] **PART-02**: La **non-composabilité du pointeur avec ADR-064** est **tranchée par la
+  mesure**, jamais laissée implicite (D-10, recherche §3) : **refermée** entre deux sessions Claude
+  Code distinctes (deux worktrees, deux process, isolation parfaite — cas A/B) ; **OUVERTE** pour
+  le modèle d'équipe VibeFlow — tous les sous-agents d'une session héritent du même
+  `CLAUDE_CODE_SESSION_ID` (`CLAUDE_CODE_CHILD_SESSION=1`), un manager qui dispatche des workers
+  sur des worktrees différents leur fait partager un seul pointeur, dernier `set` gagnant.
+  Déclarée comme **limite datée du 2026-09-09** dans l'amendement d'ADR-069, jamais comme un fait
+  résolu. *(Critère de succès 2)*
+- [x] **PART-03**: Au moins un dépôt — un **clone jetable de `vibeflow-os`**, histoire réelle, hors
+  de l'arbre de travail (D-01) — est réellement partitionné et **TOUS** les agents `vf-*`
+  dispatchés dans le run de preuve passent `--ws` **explicitement, sans exception** (D-08,
+  insatisfaisable à vide). Les gates (`check-workstream-pointer.sh`, `check-state-integrity.sh`,
+  `check-divergence.sh`) restent **verts** dans l'arbre non partitionné (non-régression, mesurée
+  sur le dépôt vivant) **et** le deviennent dans le clone partitionné. Preuve par exécution, jamais
+  par inspection de frontmatter. *(Critère de succès 3)*
+- [x] **PART-04**: Le **filet de détection de divergence** existe et est **bruyant** — signature
+  **S2 + S4 + S5** (numéro de phase dupliqué / cardinalité dossiers↔ROADMAP↔STATE incohérente /
+  fuite de niveau au ROADMAP racine), branché **post-merge** (jamais `SessionStart`, D-12),
+  **opt-in** (`git config core.hooksPath scripts/hooks`, jamais armé par défaut — précédent #38)
+  **ET câblé sur le job CI `gates`** (arbitrage Samuel, 2026-09-10 — le hook local seul serait muet
+  par construction sur les PR fusionnées côté GitHub, le chemin de merge dominant de ce dépôt ;
+  ADR-059, « sûr mais inerte », précédent Phase 35 non répété). **Mutation rouge prouvée** (D-13)
+  sur les trois variantes de split-brain de la recherche §8 (orphan, rootonly, roadmap) : le gate
+  détecte les deux variantes silencieuses (`git merge-tree`/`git merge` exit 0, Git ne signalant
+  rien) et reste muet sur le cas nominal non divergé ; discriminance du script lui-même prouvée par
+  mutation, **à la fois localement et en CI**. *(Critère de succès 4)*
+- [x] **PART-05**: Le comportement de `/gsd-pr-branch` sur un dépôt partitionné est traité **sur la
+  mesure du 2026-09-09**, pas sur le libellé du 2026-08-04 (D-09, recherche §7) — le risque (b)
+  d'ADR-069 a **MIGRÉ** : le silence est levé au niveau **chemin** (bloc `$OTHER`,
+  `pr-branch.md:410`) mais **subsiste au niveau COMMIT** (`.planning/workstreams/<nom>/ROADMAP.md`
+  ne matche pas `STRUCTURAL_RE`, ancré `^\.planning/ROADMAP\.md$`, `pr-branch.md:255`) — un commit
+  qui ne touche QUE la feuille de route d'un workstream est **EXCLU dans les deux modes**
+  (`pr_strict` vrai ou faux), invisible dans tout rapport. Les trois conséquences (i FAUSSE À
+  MOITIÉ / ii VRAIE / iii VRAIE) sont gravées avec leur verdict. Choix explicite tranché et écrit,
+  **jamais implicite** : **coût assumé, daté** (amendement d'ADR-069) — pas de correctif local de
+  `pr-branch.md` (Iron Law 2 révisée interdit toujours le fork d'une capacité du moteur),
+  mitigation = geste de vérification explicite existant (`workstreams.md` §4(b)) étendu pour nommer
+  le niveau commit. *(Critère de succès 5)*
+- [x] **PART-06**: La **couverture amont** est **re-mesurée à la date du cadrage** (K2 = 9/89 =
+  10,1 %, 39 aveugles — contre 7/91 = 7,7 %, 42 aveugles au 2026-08-04 ; corpus, critère et
+  commande re-dérivés en ré-exécutant le script d'ADR-069 §Méthode, jamais recopiés) et la
+  remontée `GSDA-19` est **rédigée** (D-04, angle bug de comportement) et **prête à poster**, avec
+  trace explicite qu'elle n'est **PAS postée** (geste humain réservé, ADR-031) — jamais un abandon
+  silencieux. *(Critère de succès 6)*
+- [x] **PART-07**: La preuve de partition ne s'exécute **JAMAIS** sur l'arbre de travail de
+  `vibeflow-os` pendant la Phase 39 — uniquement sur un **clone jetable**, hors de l'arbre, portant
+  l'histoire réelle du dépôt, détruit en fin de mission (D-01). Tout SUMMARY issu de cette preuve
+  porte explicitement la nuance : preuve de **mécanisme**, jamais d'usage concurrent réel sur le
+  dépôt vivant (D-03). La condition dure d'ADR-069 (« aucune partition tant qu'une phase est en
+  vol ») n'est ni révisée ni contournée.
+- [x] **PART-08**: La **partition réelle de `vibeflow-os`** est inscrite comme un **geste séparé,
+  gaté humain, postérieur à la clôture de la Phase 39**, jamais exécutée par cette phase — avec un
+  **déclencheur de reprise daté** porté au ROADMAP et au STATE (D-02), au même patron que les
+  déclencheurs déjà en vigueur dans ce dépôt (`WKTR-03`, le déclencheur objectif d'ADR-069 :
+  objectif, sans échéance calendaire).
+- [x] **PART-09**: VF passe **`--ws` explicitement** sur ses propres appels `gsd_run` (agents
+  `vf-*`, sections déjà déclarées de `vf-coder.md:43-51` et `vf-dev-manager.md:31-34`, **plus le
+  gabarit de dispatch de `vf-dev-manager.md` amendé par la Tâche 4 de ce même plan pour exiger un
+  `GSD_SESSION_KEY` distinct par mandat concurrent — correction 2026-09-10, C4**), **observé par
+  exécution** dans le run de preuve (PART-03), avec **au moins deux workers concurrents sans
+  `GSD_WORKSTREAM` exporté dans l'environnement partagé** (39-03-PLAN.md Tâche 1, corrigé le même
+  jour — sinon la preuve confond « le flag fonctionne » et « l'export fonctionne ») — aucun
+  workflow amont n'est réécrit (D-05). Une **veille datée sur un ÉVÉNEMENT** (prochaine publication
+  `gsd-core`, qui distribuera `#4455`/`#4456`/`#4225`, fermés le 7-8 septembre 2026 mais non
+  distribués en 1.13.0) remplace toute veille à seuil chiffré (D-06) — inscrite en note de
+  STATE.md, jamais comme un seuil figé.
+
+### vibeflow-head — head of minds du dev-orchestrator (Phase 40)
+> Dérivé au cadrage le 2026-09-15 (`40-CONTEXT.md`, D-01..D-18, seize arbitrages Samuel —
+> AskUserQuestion session principale). Préfixe `HEAD` vérifié libre par grep exhaustif sur ce
+> ledger (0 occurrence avant cette entrée, re-confirmé par `40-RESEARCH.md`).
+
+- [x] **HEAD-01**: L'échelle d'allocation (quick / debug / execute / manager, sens unique,
+  `SEUIL_EQUIPE` inchangé) vit dans `head-governance.md`, renvoyée — jamais dupliquée — par
+  `AGENT.md`, `intent-routing.md` et `skills/vf-auto/SKILL.md` (D-01, D-02, D-04, D-09).
+  **Preuve** : `AGENT.md` (5 renvois à `head-governance.md`, lignes 53/72/148/150/157/209),
+  `skills/vf-auto/SKILL.md` (1 renvoi, ligne 28) et `intent-routing.md` (1 renvoi, ligne 15,
+  ajouté dans l'encadré de tête — table de routage inchangée) renvoient tous les trois. Fermée
+  par correction ciblée hors lot du DAG de mission (2026-09-15) : la table de routage elle-même
+  n'a pas bougé (T3 de `test-dev-orchestrator.sh` reste à son plancher).
+- [x] **HEAD-02**: `check-mission-exit.sh` existe avec ses codes de sortie (3 sain / 0 manque(s)
+  nommé(s) / 4 indéterminé / 64 outillage illisible), ses contrôles E1-E6 (D-07), sa suite de
+  tests et sa **mutation rouge prouvée** (QUAL-01) ; le head ne rejoue qu'un gate dont la preuve
+  manque au rapport, jamais un étage entier, jamais la revue (D-03, D-05, D-06, D-08, D-10 à D-12,
+  D-14). **Preuve** : `plugin/dev-orchestrator/scripts/check-mission-exit.sh` (459 lignes, codes
+  `exit 3`/`exit 0`/`exit 4`/`exit 64` présents, marqueurs `# E1` à `# E6` aux lignes
+  155/196/213/260/321/338) ; `scripts/tests/test-check-mission-exit.sh` rejouée le 2026-09-15 :
+  **23/23 cas, 0 KO**, dont les cas 19a/19b (garde D-11, mutation détectée sur copie mutée,
+  original non détecté) et 21/22 (discrimination des deux causes d'E1) ; module
+  `dev-orchestrator` bumpé **v2.22.0**.
+- [x] **HEAD-03**: Le rapport de mission porte le bloc de preuves E6 `{commande, exit_code, sha}`
+  par verdict et un décompte de coût à trois lignes (minds dispatchés, tours consommés, gates
+  rejoués), relayés — jamais recalculés — dans `mission-contracts.md` §Rapport de mission et
+  `agents/vf-dev-manager.md` (D-05, D-13, D-15). Le manager ne fait que RELAYER : les preuves sont
+  ÉMISES par les trois workers qui rendent un verdict (`agents/vf-coder.md` verdict `recette`,
+  `agents/vf-reviewer.md` verdict `revue`, `agents/vf-auditer.md` verdict `audit`), câblés par le
+  lot `40-05` (amendement D-19, 2026-09-15, option b). **Preuve** :
+  `mission-contracts.md:300` porte `## Contrat de preuves E6 (verdict → head)` ;
+  `vf-coder.md`/`vf-reviewer.md`/`vf-auditer.md` émettent le champ `preuves` (8 occurrences
+  combinées de `exit_code`/`preuves`, vérifié `grep -c`) ; `vf-dev-manager.md:244-246` relaie
+  (« jamais recalculés ni agrégés en statistique de ton cru ») en restant à **250/250 lignes**
+  (ADR-029, compensation stricte).
+- [x] **HEAD-04**: Aucun alias `vibeflow-dev` ne survit dans `plugin/` hors CHANGELOG — vérifié par
+  un test du module qui **peut rendre rouge** (mutation prouvée) ; le skill `vf-dev` conserve son
+  nom et incarne `vibeflow-head` (D-17), zéro agent neuf, kernel intact (D-04, D-16, D-18).
+  **Preuve** : `grep -rl vibeflow-dev plugin/` (hors CHANGELOG) → 0 fichier (2026-09-15) ; garde
+  **T36** dans `test-dev-orchestrator.sh` (motif assemblé à l'exécution, jamais écrit en clair —
+  sinon le gate se balaierait lui-même) avec fixture de mutation discriminante (T36(c) : détecte
+  l'alias dans un fichier ordinaire, l'exempte dans un `CHANGELOG.md`, les deux dans la même
+  fixture) ; diff nul vérifié sur `team-kernel.md`, `driver-lock.sh`, `dag.sh`,
+  `guard-driver-lock.sh`.
+
+### Gates de planning workstream-aware (Phase 41.1 — INSERTED 2026-09-23)
+- [x] **WSAW-01**: Un mécanisme **partagé** d'énumération des compartiments, dérivé du patron de `check-divergence.sh`, rend un chemin explicite par compartiment **présent sur le disque** ; il refuse de suivre un lien symbolique, ne consulte jamais `GSD_WORKSTREAM`/`VF_WORKSTREAM`/`.planning/active-workstream`, et ne rend pas vert sur zéro compartiment découvert dans un dépôt partitionné (trou d'`exit 0` de `check-divergence.sh` fermé, double boucle inline dédupliquée). — **livré 2026-09-23/24, Phase 41.1 (PR #100) ; preuve : ligne de traçabilité**
+- [x] **WSAW-02**: Les consommateurs recensés en catégorie (b) « câblé en dur » — `ci.yml:353` et le verdict R5 `ci.yml:844` — et en catégorie (c) « suppose la racine » — `check-planning-state.sh`, `detect-gsd-engine.sh`, `discover-unintegrated-docs.sh` — passent par le mécanisme ou déclarent pourquoi ils n'en relèvent pas ; le recensement est versionné et rejoué par la CI. — **livré 2026-09-23/24, Phase 41.1 (PR #100) ; preuve : ligne de traçabilité**
+- [x] **WSAW-03**: La CI rend **rouge** sur une fixture jetable à **trois** compartiments dont un cassé, et **vert** sur la même fixture sans le compartiment cassé — bascule exécutée dans l'étape CI elle-même, pas seulement dans la suite du module. — **livré 2026-09-23/24, Phase 41.1 (PR #100) ; preuve : ligne de traçabilité**
+- [x] **WSAW-04**: Ajouter un compartiment suffit à le faire inspecter **sans modifier aucun câblage** — prouvé par mutation (ajout d'un troisième compartiment cassé) ; un mécanisme qui cesserait d'énumérer rend **rouge**, jamais vert à vide. — **livré 2026-09-23/24, Phase 41.1 (PR #100) ; preuve : ligne de traçabilité**
+- [x] **WSAW-05**: Un gate de planning distingue **trois** états — conforme / **non initialisé** (compartiment créé, jamais travaillé : verdict propre et visible, jamais un échec) / corrompu. `gouvernance/STATE.md` (sortie nominale de `workstream create`, rc=2 mesuré le 2026-09-23) relève de « non initialisé » : généraliser le balayage ne transforme pas « muet » en « rouge ». Classement justifié gate par gate contre ADR-074, jamais par une exception nominative sur un compartiment. **Porte la définition unique de « compartiment conforme »**, consommée par WSCH-02 — une seconde définition est une condition d'arrêt. — **livré 2026-09-23/24, Phase 41.1 (PR #100) ; preuve : ligne de traçabilité**
+- [x] **WSAW-06**: `workstreams.md` et ADR-069 **posent** la frontière gate / workflow — formulée par le **rôle** (`GSD_WORKSTREAM` et le pointeur = canal nominal de ce qui travaille ; un gate ne dérive jamais sa cible d'une valeur qu'un `export` peut changer, parce qu'il juge celui qui pourrait l'exporter), écrite comme **précision** d'ADR-069 (forme d'ADR-074 précisant ADR-031), datée, origine nommée (angle mort de la partition D-02, 2026-09-23), et constat explicite que **l'ancrage ADR-063 initial était erroné**. Décision de la session principale (`vibeflow-head`), 2026-09-23 — pas un arbitrage de Samuel. — **livré 2026-09-23/24, Phase 41.1 (PR #100) ; preuve : ligne de traçabilité**
+- [x] **WSAW-07**: `workstreams.md` énonce le **choix au démarrage**, sa valeur (deux flux disjoints en parallèle), le **non-choix par défaut** pour un lab solo, et la **procédure de bascule** avec sa précondition vérifiable (aujourd'hui absentes : §1 ne dit que « `create <nom> --migrate-name <nom>` ») ; l'affirmation de §3 « l'état nominal de tous nos labs à ce jour » — **fausse depuis la PR #94** — est corrigée. **Seul écrivain** de `workstreams.md` et `docs/ADR.md` pour les deux phases. — **livré 2026-09-23/24, Phase 41.1 (PR #100) ; preuve : ligne de traçabilité**
+
+### Choix de la partition au démarrage (Phase 41.2 — INSERTED 2026-09-23)
+- [x] **WSCH-01**: L'initialisation d'un lab pose **une** question en langage d'usage (« plusieurs personnes ou agents vont-ils travailler en parallèle sur des sujets séparés ? ») ; **zéro occurrence du mot « workstream »** dans ce qui est montré à l'utilisateur ; question sautée, session non interactive ou réponse négative ⇒ **planning unique**. — **livré 2026-10-02, Phase 41.2 (PR #130) — RÉSERVE : contrat écrit prouvé (`test-vf-split-planning.sh`), comportement de l'agent en session interactive non exercé (`41.2-VERIFICATION.md`, human_needed) ; recette réelle au BACKLOG (arbitrage Samuel, AskUserQuestion session principale, 2026-10-08)**
+- [x] **WSCH-02**: Répondre oui crée les compartiments **par le moteur** (`workstream create`, aucune réimplémentation VibeFlow), puis VibeFlow les rend conformes : un compartiment créé par VibeFlow **naît avec un frontmatter complet**, sans réparation manuelle. « Conforme » = la définition unique de WSAW-05, **consommée et jamais redéfinie**. — **livré 2026-10-02, Phase 41.2 (PR #130) ; preuve : `41.2-VERIFICATION.md`**
+- [x] **WSCH-03**: Un skill de bascule porte le geste pour un lab déjà démarré et **refuse** quand une phase est en vol — précondition d'ADR-069 lue sur un **champ du disque** nommé dans le plan, jamais rappelée en prose ; refus **prouvé par mutation**. — **livré 2026-10-02, Phase 41.2 (PR #130) ; preuve : `41.2-VERIFICATION.md`**
+- [x] **WSCH-04**: **Preuve d'usage (critère d'échec de la phase)** — un lab neuf initialisé en mode partitionné, sur fixture jetable en CI, voit les gates de planning passer au **vert sur chaque compartiment** sans aucune réparation manuelle. — **livré 2026-10-02, Phase 41.2 (PR #130) ; preuve : `41.2-VERIFICATION.md`**
+- [x] **WSCH-05**: Le contenu doctrinal du choix (valeur, non-choix par défaut, procédure de bascule et précondition) est **remis au manager**, qui le fait porter par WSAW-07. Cette phase **n'écrit ni `workstreams.md` ni `docs/ADR.md`** — deux écrivains sur un fichier de doctrine est le conflit que la parallélisation doit éviter. — **livré 2026-10-02, Phase 41.2 (PR #130) ; preuve : `41.2-VERIFICATION.md`**
+
+### Sobriété de méthode (Phase 41.3 — INSERTED 2026-09-29)
+- [x] **SOBR-01**: Ce dépôt n'a plus de worktree, de branche locale ou distante déjà mergés, ni de stash sans propriétaire ; un outil les liste (extension de `check-method-budget.sh`), la suppression distante reste validée par un humain.
+- [x] **SOBR-02**: Chaque `STATE.md` de ce dépôt est ≤ 8 Ko ; l'historique part sous `.planning/archives/state/`, rien n'est perdu, `check-state-integrity` reste vert.
+- [x] **SOBR-03**: `check-blueprints` ne balaie plus `.claude/worktrees/` ; les hooks `$CLAUDE_PROJECT_DIR/.claude/*` fonctionnent dans un worktree (entrée BACKLOG du 2026-09-28).
+- [x] **SOBR-04**: La procédure de release de `CLAUDE.md` exige une relecture adverse du diff fonctionnel avant le tag, avec au moins une sonde exécutée.
+- [x] **SOBR-05**: Un ajout, un retrait — un nouveau gate, ADR, règle ou mémoire désigne ce qu'il remplace ou justifie qu'il n'en remplace aucun ; l'absence est visible par machine.
+- [x] **SOBR-06**: Budgets étendus — plafonds mesurés sur le BACKLOG ouvert, l'index de mémoire et le ROADMAP, en plus de STATE et des worktrees ; au-delà, l'outil archive seul (déplacement tracé et réversible), écrit comme précision d'ADR-031.
+- [x] **SOBR-07**: Nettoyage en fin de geste — la clôture d'une mission de manager **et** la fin d'un travail direct rangent worktrees, branches, stash et mémoires non versionnées ; gaté, pas facultatif.
+- [x] **SOBR-08**: Prose plafonnée — une note de STATE ou une entrée de BACKLOG a une taille maximale ; un sujet clos quitte le fichier courant pour une archive.
+
+### Emprunts Pocock (Phase 41.4 — INSERTED 2026-10-06)
+- [x] **POCK-01**: Frontière de questions — un cadrage (head, panel du manager) ne pose que les questions dont les prérequis sont réglés, une recommandation par question, jamais un fait qu'un sous-agent peut établir ; rendu AskUserQuestion groupé par zone.
+- [x] **POCK-02**: Glossaire de domaine du lab — `docs/_transverse/` porte un glossaire que le cadrage alimente (termes flous challengés, mots surchargés résolus) et que les briques lisent ; régime fixé dans `docs-flow.md`.
+- [x] **POCK-03**: Frontière de phase — à la sortie d'un geste ou d'une mission, le head applique l'arbre continuer → clear → handoff → sous-agent → compact (en dernier, avec instruction), et note ce qui dans l'environnement aurait rendu la mission suivante moins chère.
+- [x] **POCK-04**: Revue à deux axes — `vf-reviewer` rend Standards (conventions, smells, sécurité) et Spec (fidélité au plan de l'étape : manquant, non demandé, implémenté faux) en dispatches séparés, jamais re-rankés en un verdict unique.
+- [x] **POCK-05**: Grille de rétro — la promotion d'un LEARNING trie mécanique → check déterministe, jugement → standard ; un dépôt sans garde-fou et une instruction sans effet sont des findings.
+- [x] **POCK-06**: Merge-danger call — une PR ouverte par la chaîne de ship déclare porte à sens unique ou double sens et rayon d'explosion.
+- [x] **POCK-07**: Skills classés — chaque skill VibeFlow est user-invoked (`disable-model-invocation: true` + équivalent Codex) ou model-invoked ; un gate rougit sur un skill non classé ; un user-invoked n'invoque jamais un autre user-invoked.
+- [x] **POCK-08**: Défaillance observée — tout ajout de skill, gate ou règle cite la session ou le geste qui a mal tourné, sinon signalé ; `check-ajout-retrait` l'exige en plus de SOBR-05. *(Reformulé le 2026-10-06, P414-D-19, arbitrage Samuel, AskUserQuestion session principale, 2026-10-06.)*
+
+### Transverse
+- [x] **QUAL-01**: Tout nouveau gate du milestone naît avec ses trois issues (PASS / FAIL / imparsable BRUYANT) et sa mutation rouge prouvée — mesuré satisfait sur la Phase 41 le 2026-09-18 (vingt mutants tués sur les trois gardes plus neuf sur les deux outils de phase, total vingt-neuf, rc=0 sur les cinq suites), **puis RÉGRESSÉ** (partition du planning, PR #94, 2026-09-23, résolution de racine cassée), **réparé le 2026-09-24** (résolution par `git rev-parse --show-toplevel`), mesure alors incomplète à **28/29** (`check-trace-arbitrage.sh` refusait PAR CONCEPTION les citations multiples distinctes et conformes). **RE-SATISFAIT le 2026-09-24** : trois défauts de conception corrigés dans `check-trace-arbitrage.sh` (citations multiples distinctes conformes acceptées, merges réels de PR et commits de release exclus du jugement, mot déclencheur insensible à la casse — arbitrage Samuel, AskUserQuestion session principale, 2026-09-24), neuf cas de test et neuf mutants ajoutés (dont MUT-2 repurposé), `BASE-TRACE-ARBITRAGE` avancée de `f1d6589` à `0b4d9a7` (7 commits antérieurs acceptés en l'état, identifiant de migration sans rapport confondu avec le registre de décisions de la phase — hors des trois défauts corrigés). **Mesuré ce jour, rc=0 sur les cinq suites : `test-check-trace-arbitrage.sh` 9 mutants tués (MUT-1 à MUT-9), `test-check-aucune-fermeture.sh` 3 mutants tués (inchangé), plus les vingt mutants inchangés des trois gardes CI (`check-baseline-arbitrage.sh` 9, `check-gate-touche.sh` 6, `check-push-sans-pr.sh` 5) — total 32 mutants tués sur cinq suites, toutes vertes.**
+
+### Out of Scope (audité le 2026-08-15 — chaque exclusion a son alternative dans le périmètre)
+- **Auto-steal du lock au TTL** — lock périmé ≠ mission morte (constaté 2026-08-02) → LOCK-01 + LOCK-04. *Réévaluable post-LOCK-01 : auto-takeover sur battement mort (pas sur TTL).*
+- **Notification à chaque tour / auto-kill sur stall** — spam couvert par `stop-notify`, auto-kill viole ADR-031 → WTCH-02/03
+- **Dry-run en chemin de code séparé** — dérive plan/pose garantie → contrainte encodée dans MANI-02
+- **Suppression silencieuse de fichiers modifiés** — perte de travail → MANI-03 backup + signalement
+- **Hash conffile-style par fichier** — raffinement sans besoin prouvé, le backup couvre → différé
+- **Armement via settings local** — régression #38 rejouée → gate règle 4 (WTCH-04, LOCK-02)
+- **Ré-armement worktree sur issue-close** — close ≠ releasé ≠ installé → WKTR-01. **Renforcé le 2026-08-26** : même précondition externe tombée (releasé ET installé), le ré-armement reste refusé — sûr mais inerte en conditions de mission (ADR-059), seul levier effectif (`baseRef: "head"`) disqualifié car il éteint le contrôle plutôt que de le satisfaire
+- **Marketplace de skills maison / mirroring tiers** — duplique `/plugin` natif → input du cadrage SKIL-01
+- **Import des 230 personas agency-agents** — ADR-029 incompatible, zéro gouvernance → AGTS-01
+- **Migration des hooks.json avant merge-hooks.sh** — parc cassé sans erreur (§1.3) → ordre PORT-02
+- **Blocage CI dur immédiat du budget** — accoutumance au rouge → BUDG-02 ratchet
+- **BUDG-03 étage d'alignement court (G2)** — différé : mécanique de workflow neuve, utilité non démontrée, aucun incident lié
+
+## Milestone ecc-inspiration-v1.0 — « ce qu'on emprunte à ECC » (inscrit 2026-09-25)
+
+> Phases 51-56, compartiment `fiabilite`, exécution après la clôture de `fiabilite-v1.0` (arbitrage Samuel, AskUserQuestion session principale, 2026-09-25).
+> Étude source : `.planning/research/2026-09-25-ecc-inspiration-etude.md`. **Aucune exigence posée à l'inscription** : chaque phase reçoit sa
+> famille à son cadrage (`gsd-discuss-phase`), comme les Phases 43-50 du jalon de Willy. Préfixes
+> **réservés et vérifiés libres** le 2026-09-25 (`grep -rhoE '\b[A-Z]{4}-[0-9]{2}\b' .planning plugin docs`,
+> 0 occurrence pour chacun) : `SNAP` (51, snapshot PreCompact), `TELE` (52, télémétrie d'usage et
+> coût), `OBSV` (53, apprentissage par observation), `HARN` (54, audit du harness), `MRUN` (55,
+> installeur et mémoire multi-runtime), `LANG` (56, packs de règles par langage). `QUAL-01`
+> transverse s'applique de plein droit à tout gate ou hook livré.
+
+---
+*Requirements defined: 2026-06-04*
+*Last updated: 2026-10-08 — **clôture de `fiabilite-v1.0`** : WSAW-01..07 cochées (déjà Complete en traçabilité, seules les cases avaient dérivé), WSCH-01..05 cochées (WSCH-01 avec réserve de recette en session), AGTS-02 reste reportée avec trace ; snapshot `.planning/milestones/fiabilite-v1.0-REQUIREMENTS.md` ; précédent : 2026-09-25 — jalon `ecc-inspiration-v1.0` inscrit (Phases 51-56, six familles réservées et vérifiées libres, exigences posées au cadrage, aucune ligne de traçabilité tant qu'aucun ID n'existe) ; précédent : 2026-09-23 — **HEAD-01 fermée** (correction d'un ledger périmé) :
+`intent-routing.md` renvoie déjà à `head-governance.md` (lignes 15 et 17, commit `5829bd0`,
+2026-09-15) et la case ci-dessus est déjà cochée avec sa preuve — seule cette note de bas de
+fichier était restée en contradiction avec le disque, corrigée sans rouvrir de travail ; précédent :
+2026-09-15 — Phase 40 EXÉCUTÉE (clôture documentaire) : HEAD-02, HEAD-03, HEAD-04
+cochées avec preuve sur pièce (`check-mission-exit.sh` 23/23 cas + 6 mutations, contrat de preuves
+E6 + ses trois émetteurs, garde anti-alias T36 avec mutation discriminante) ; précédent : 2026-09-15 — Phase 40
+(vibeflow-head — head of minds du dev-orchestrator) : 4 exigences neuves en une famille
+(HEAD-01..04), dérivées du cadrage `40-CONTEXT.md` (D-01..D-18, seize arbitrages Samuel), préfixe
+`HEAD` vérifié libre par grep exhaustif ; QUAL-01 transverse s'applique de plein droit (HEAD-02
+fait naître un gate) ; précédent : 2026-09-14 — Phase 39 SHIPPÉE v2.60.0 (PR #62) : PART-01..09 cochées, statuts de traçabilité passés à Done ; précédent : 2026-09-09 — Phase 39 (Workstreams — partition du planning et collaboration concurrente) : 9 exigences neuves en une famille (PART-01..09), dérivées du cadrage `39-CONTEXT.md` et de la recherche `2026-09-09-phase-39-workstreams-mesures-de-cadrage.md`, préfixe `PART` vérifié libre par `comm` (D-07, 41 familles réellement occupées incluant `SIG-01..06` hors ledger) ; `GSDA-19` superseded par `PART-06` (corps préservé, angle bug de comportement porté par `PART-06`, D-04), `GSDA-13..19` closes non rouvertes ; précédent : 2026-08-28 — Phase 38 (Portabilité multi-runtime, livraison) : 22 exigences neuves en 6 familles (FIDE-01/02, RUNT-01/02, ROLL-01..05, TGT-01..04, ADPT-01..04, MIGR-01..05), dérivées du cadrage `38-CONTEXT.md`, 0 collision avec `PORT-xx` (Phase 30, vérifié par commande) ; ADPT-02/03 levées en session réelle par le nœud `probe-codex` le même jour (tirets confirmés inoffensifs, fork_turns sans effet sur le modèle) — plans mis à jour en conséquence ; précédent : 2026-08-15 — roadmap fiabilite-v1.0 posée : traçabilité mappée aux phases 30-35 + 18/25 héritées (30 IDs, 0 orphelin) ; précédent : ajout milestone fiabilite-v1.0 (26 exigences en 9 familles, audit d utilite prealable, Out of Scope motive) ; precedent : ajout Phase 29 (ICMD-01..12, distillation des gains ICM G1/G2/G3/G5) ; précédent : 2026-07-26 — remise à l'heure post-audit (Phase 12 annotée post-bascule v2.33.0, Phase 13 redéfinie sans verbe, Phase 14 = v2.30.0, milestones 2-3 shipped) ; précédent : 2026-07-25 — ajout Phase 14 au Milestone 6 (ALTI-01→05 : frontière d'altitude planning-core / moteur GSD, ADR-055)*

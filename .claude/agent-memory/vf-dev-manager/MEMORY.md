@@ -31,7 +31,7 @@
 - [Gate repo-wide en acceptance criteria](feedback_gate-repo-wide-en-acceptance-criteria.md) — rouge à cause d'un fichier hors `<files>` : déviation déclarée minimale en commit séparé, jamais un HALT
 - [Halt tardif : cherry-pick, pas stash](feedback_halt-tardif-cherry-pick-pas-stash.md) — le worker a déjà commité quand l'ordre arrive ; arbre principal sale = worktree, jamais checkout
 - [Une liste de cas ne ferme pas une classe](feedback_liste-de-cas-ne-ferme-pas-une-classe.md) — 4 défauts d'affilée sur la même normalisation : exiger point fixe + preuve générative, pas un Nième point-fix
-- [`gsd_run` absent, flags déjà désarmés](project_gsd-run-absent-flags-deja-desarmes.md) — le reset d'enchaînement échoue toujours ici ; vérifier les deux flags par lecture de `.planning/config.json`, ne pas escalader
+- [Reset des flags : config-set --ws crée un config de compartiment](project_gsd-run-absent-flags-deja-desarmes.md) — lire par config-get avant d écrire ; le fichier créé masque la racine, le supprimer
 - [Attestation sur SHA figé](feedback_attestation-sur-sha-fige.md) — `git show HEAD:` se sabote au commit ; « 57/57 » rapporté, 56/1 réel : rejouer APRÈS le commit
 - [Preuve du chemin heureux ≠ chemin d'échec](feedback_preuve-du-chemin-heureux-ne-couvre-pas-l-echec.md) — md5 sur 262 fichiers + 3 suites vertes, et 4 bloquants quand même : exiger une injection de panne
 - [Non-régression sur la découverte COMPLÈTE](feedback_non-regression-sur-la-decouverte-complete.md) — 3 suites vérifiées sur 62 : une régression d'un autre module a traversé 6 revues sans être vue
@@ -89,4 +89,36 @@
 - [Attendre au premier plan](project_attente-au-premier-plan.md) — un tour fini en attente = remise forcée ; un worker aux suites en arrière-plan s'endort : sonder en Python, suites au premier plan
 - [Exécuteurs forcés en worktree](project_executeurs-forces-en-worktree.md) — garde du harnais : chaque plan sur une branche d'agent ; vérifier la base, rapatrier en ff, rejouer la non-régression
 - [.worktreeinclude lu dans l arbre principal](project_worktreeinclude-lu-dans-l-arbre-principal.md) — worktree isolé part d origin/main, hérite des ignorés selon l arbre NON commité du principal
+- [Hook rtk + garde : git refusé](project_hook-rtk-git-refuse-par-garde.md) — tout `git` réécrit en `rtk git` puis refusé en worktree isolé : wrapper `g.sh` au scratchpad, chemin absolu
+- [Contrat de verdict sans seuil](feedback_contrat-de-verdict-sans-seuil.md) — sans seuil de « passed », un juge rougit au premier mineur : 2 tours de sonde brûlés en 41.4
 - [Commiter avant de rendre](feedback_commiter-avant-de-rendre.md) — 2 workers figés après rédaction, avant commit : exiger le commit avant le rapport, aucun rejeu long en fin de mandat
+- [`git log` via rtk masque les merges](project_rtk-git-log-masque-les-merges.md) — pointe d'origin/main lue fausse (2aa307df au lieu du merge 0c14757b) : SHA de base par `git rev-parse`
+- [Attendre un worker : sleep bloqué](project_attendre-un-worker-sleep-bloque.md) — `until … sleep` rend instantanément ; `python3 time.sleep` en tranches ≤ 170 s (au-delà : bascule en fond)
+- [Rapport de mission = fichier versionné](feedback_rapport-de-mission-passe-les-gates.md) — un chemin absolu dans le bloc E6 a rougi gates+tests après une livraison verte : `check-machine-paths` avant push
+- [Porte de décisions et ids préfixés](project_porte-decisions-gsd-ids-prefixes.md) — check.decision-coverage-plan rend could-not-parse sur P57-D-NN : rejouer sur un miroir D57-NN, rouge avant / vert après
+- [Archivage auto dans l'arbre partagé](project_archivage-auto-dans-l-arbre-partage.md) — un diff .planning/archives ou ROADMAP non produit par la mission se restaure, jamais ne se commite (revert 2026-10-10, #143)
+- [Escalade vers main inactif](project_escalade-vers-main-inactif-attente-sans-fin.md) — SendMessage(main) attend le prochain tour : 5 h sans réponse en Phase 57 ; borner ~1 h puis rendre human_needed
+- [Budget ROADMAP en octets : <details> inerte](project_roadmap-budget-octets-details-inerte.md) — replier ne réduit rien ; fiabilite déjà replié, levier = archivage bloqué par S4(a)
+- [CI tests shallow, PyYAML user site](project_ci-tests-shallow-pyyaml-user-site.md) — job tests sans fetch-depth = SKIP des preuves historiques ; HOME temp = PyYAML perdu, garder PYTHONUSERBASE
+- [Orphelins de test bloquent les juges](feedback_orphelins-de-test-bloquent-les-juges.md) — mutant bloqué sur FIFO survit à perl alarm et gèle un juge derrière `| tail` : interdire les tubes, borne par groupe
+- [Doc d agent : rejouer le budget d instructions](feedback_doc-d-agent-rejouer-le-budget-d-instructions.md) — « jamais » descriptif compte : #160 a rougi le gate après le bump ; gates AVANT le bump
+- [CI annulée à ~36 min : image runner](project_ci-cancelled-36min-runner-uutils.md) — cause réparée = uutils du runner Ubuntu 26 (#168), pas la charge ; #171 ouverte sur une corrélation sans témoin
+- [Assouplir sur indéterminé = fail-open](feedback_assouplir-sur-indetermine-rouvre-un-fail-open.md) — « continue sur rc 3 » laisse passer ce que le gate n'a pas lu : trier les causes, jamais le code
+- [Pile de phases, main qui bouge](project_phases-empilees-main-qui-bouge.md) — chaque merge d'autrui = rebase en chaîne + CI 55 min ; REQUIREMENTS en union, rebaser une fois avant la CI utile
+- [Nettoyeur de test qui tue tout](project_hygiene-test-tue-tout-awk-env.md) — crash 2026-11-02 : env préfixé sur ps pas awk + index vide=1 macOS ; marque validée, plafond, preuve à sec, leurre
+- [Rouge CSS Linux seulement : pointer, pas polices](project_chrome-headless-linux-pointer-none.md) — Chrome headless Linux = pointer: none ; replay --job tests ne rejoue plus rien (matrice)
+- [Guard du verrou juge l'arbre principal](project_guard-verrou-juge-l-arbre-principal-depuis-un-worktree.md) — commit d'un worktree refusé sous le verrou d'une autre mission : arbitrage du marqueur dans le mandat initial, ou commit par le manager
+- [Rejeu tests sous HOME temporaire](project_rejeu-tests-home-temporaire-3-suites-moteur.md) — 3 suites rougissent sur « moteur introuvable » : artefact, rejouer avec le moteur réel ; `ps` proxifié rend vide
+- [Dérogation relayée : les workers refusent](feedback_derogation-relayee-par-agent-refusee-par-les-workers.md) — accord humain cité par un agent = invérifiable ; commit-pret.sh exécuté par la session qui détient l'accord
+- [E2E-C5 : plafond dur à 250 lignes](project_e2e-c5-plafond-250-lignes.md) — test-roles-e2e rougit à 251 alors que check-agents et le budget restent verts ; prévoir le retrait compensatoire
+- [Guard lock juge l'arbre principal](project_guard-lock-evalue-arbre-principal-en-worktree.md) — en worktree .claude/worktrees, refus de commit fantôme sur les non-suivis du principal
+- [Runner Ubuntu 26 = uutils](project_runner-ubuntu-26-uutils.md) — depuis 2026-10-19, `-h` = --help en CI : les copies gelées `ln -sh` cassent en silence ; juger sous BSD, GNU ET uutils
+- [Lire l en-tête de la suite avant d y loger un test](feedback_lire-l-en-tete-de-la-suite-avant-d-y-loger-un-test.md) — le brief visait la suite plate GELÉE (P57-D-03) : preuve partitionnée = suite -ws + mutant
+- [Reprendre le correcteur par SendMessage](feedback_reprendre-le-correcteur-par-sendmessage.md) — un worker fini se reprend avec son contexte ; chaque passe de correction repasse devant un checker frais scopé au diff
+- [Bascule de verrou : registre non transféré](project_bascule-verrou-phase-registre-non-transfere.md) — compartiment → --phase : réenregistrer les agents vivants, fermer dans l'ancien ; check-mission-exit lit encore le compartiment
+- [Témoin navigateur : GET sans Origin](feedback_temoin-navigateur-get-sans-origin.md) — client Node qui pose Origin = témoin aveugle ; un fetch GET same-origin n'en envoie pas (151 PASS, 403 dans Chrome)
+- [Parallélisme sans plafond, même arbre](project_parallelisme-sans-plafond-meme-arbre.md) — règle Samuel 2026-11-03 ; 5 vf-coder par pathspec sans collision ; la charge fausse les suites Chrome
+- [check-machine-paths aveugle au compte local](project_check-machine-paths-aveugle-au-compte-local.md) — vert en local, rouge en CI sur /Users/<compte> : grep du diff avant la PR, ~ dans les traces verbatim
+- [cwd des workers = celui du manager](project_cwd-des-workers-herite-du-manager.md) — un worker part du cwd du manager, pas du worktree du mandat : imposer `cd <abs> &&`, vérifier `branch --contains`
+- [Coût d'une correction ciblée prouvée](project_cout-correction-ciblee-vf-coder.md) — 4 arbitrages + témoins + mutants = 203k tokens ; un budget de 300k ne loge pas aussi la revue
+- [TaskStop : propriétaire seul](project_taskstop-proprietaire-seul.md) — un parent ne stoppe pas son enfant ; « waiting on its own background work » ≠ retour, jamais close done dessus
