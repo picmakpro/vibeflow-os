@@ -22,6 +22,8 @@
 # Reference : ADR-032 pilier 1 (Indexation) + LRN-106 (audit before fix)
 
 set -euo pipefail
+# Mode UTF-8 inconditionnel sous -I (qui ignore PYTHON*), Windows cp1252 compris (#153) : forme courte commune, vérifiée par check-python-isolation.sh.
+PYX="-Xutf8"
 
 MEMORY_DIR="${MEMORY_DIR:-.claude/memory}"
 
@@ -84,6 +86,20 @@ release_reindex_lock() {
   return 0
 }
 
+# Reporte sur un fichier temporaire le mode du registre qu'il va remplacer (#166) :
+# mktemp cree en 600, et un `mv` nu laisserait le registre en 600. On garde le `mv`
+# (rename atomique : un lecteur ne voit jamais un fichier a moitie ecrit) et on copie
+# le mode AVANT. Lecture GNU d'abord : `stat -f %Lp` sous GNU rend un statut de systeme
+# de fichiers sans echouer, `stat -c` sous BSD echoue proprement. Valeur validee (octal
+# 3-4 chiffres), sinon repli silencieux (le mode du temporaire reste : fail-open).
+keep_mode() {
+  local m
+  m=$(stat -c %a "$1" 2>/dev/null) || m=""
+  case "$m" in [0-7][0-7][0-7]|[0-7][0-7][0-7][0-7]) ;; *) m=$(stat -f %Lp "$1" 2>/dev/null) || m="" ;; esac
+  case "$m" in [0-7][0-7][0-7]|[0-7][0-7][0-7][0-7]) chmod "$m" "$2" 2>/dev/null || true ;; esac
+  return 0
+}
+
 register_file() {
   if command -v register_file_custom >/dev/null 2>&1; then
     local c; c="$(register_file_custom "$1")"; [ -n "$c" ] && { echo "$c"; return; }
@@ -134,14 +150,14 @@ extract_body_ids() {
 extract_body_sections() {
   local file="$1"
   local pat="$2"
-  "$PYBIN" - "$file" "$pat" <<'PYEOF' 2>/dev/null
+  "$PYBIN" -I $PYX - "$file" "$pat" <<'PYEOF' 2>/dev/null
 import re
 import sys
 
 file_path = sys.argv[1]
 pat_str = sys.argv[2]
 
-with open(file_path) as f:
+with open(file_path, encoding="utf-8") as f:
     lines = f.readlines()
 
 pat = re.compile(r'^## (' + pat_str + r')[^\n]*')
@@ -375,7 +391,7 @@ reindex_one() {
   local orphans_tmp
   orphans_tmp=$(mktemp)
   if [ -n "$orphans" ]; then
-    "$PYBIN" - "$file" "$orphans_tmp" <<PYEOF
+    "$PYBIN" -I $PYX - "$file" "$orphans_tmp" <<PYEOF
 import re
 import sys
 
@@ -383,7 +399,7 @@ file_path = sys.argv[1]
 out_path = sys.argv[2]
 orphan_ids = """$orphans""".strip().split('\n')
 
-with open(file_path) as f:
+with open(file_path, encoding="utf-8") as f:
     lines = f.readlines()
 
 out_lines = []
@@ -410,7 +426,7 @@ for orphan_id in orphan_ids:
                 out_lines.append(f"{old_id}|—|{old_date}|{old_title}|[body non redige - voir BLK-005]")
             break
 
-with open(out_path, 'w') as f:
+with open(out_path, 'w', encoding='utf-8') as f:
     for ol in out_lines:
         f.write(ol + '\n')
 PYEOF
@@ -474,6 +490,7 @@ PYEOF
         }
       }
     ' "$file" > "$boot_tmp"
+    keep_mode "$file" "$boot_tmp"
     mv "$boot_tmp" "$file"
     rm -f "$idx_tmp" "$orphans_tmp" "$tmp"
     # Le verrou CSL-09 est libere AVANT la recursion (elle le reprend elle-meme).
@@ -509,6 +526,7 @@ PYEOF
     state == "after" { print }
   ' "$file" > "$tmp"
 
+  keep_mode "$file" "$tmp"
   mv "$tmp" "$file"
   new_total=$(wc -l < "$file" | tr -d ' ')
   local orphan_count

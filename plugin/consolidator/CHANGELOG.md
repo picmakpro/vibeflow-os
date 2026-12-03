@@ -1,5 +1,58 @@
 # CHANGELOG — consolidator
 
+## [v1.12.0] — 2026-10-29 (champ Role des registres) — publiée dans v2.74.0
+
+**Minor** (capacité neuve : les entrées de registre peuvent nommer le poste de leur auteur ; Phase 61, P61-D-07, mandat Samuel, /vf-auto session principale, 2026-10-29 ; aucune release racine, elle reste un geste du manager après merge) :
+
+- **Ligne `**Role**` dans les trois copies de `references/templates-memoire/`** (`decisions-template.md`, `learnings-template.md`, `blockers-template.md`) : une ligne ajoutée à la fin du bloc de champs du squelette d'entrée, aucune retirée, identique à l'octet dans les trois. Valeur = sortie de `vf-role.sh get` (`solo`, `product` ou `dev`) ; ligne omise si le lecteur rend 1, 5 ou 64, jamais `solo` par défaut. Source modifiée d'abord dans le module `reference` (règle SYNC), copies ensuite.
+- **Aucun parseur modifié** : le champ est optionnel en lecture. Suite neuve `scripts/tests/test-registres-role.sh` (30 assertions, quatre mutants-témoins tués) : `check-registres.sh`, `reindex.sh`, `archive.sh`, `detect-duplicates.sh`, `detect-promotions.sh` et `seed-registres.sh` (six consommateurs) rendent la même chose avec et sans la ligne, et le comparateur est prouvé capable de rougir.
+- Limite constatée, non corrigée : `detect-promotions.sh` lit les 500 premiers caractères d'une entrée pour repérer un mot opérationnel ; la ligne `**Role**` (une vingtaine de caractères) décale cette fenêtre. Heuristique grossière soumise au tri humain final, effet marginal.
+- Même limite pour `reindex.sh` : il lit les 40 lignes qui suivent un en-tête d'entrée (`end = min(n, i + 40)`) pour y trouver la date et la première phrase du résumé ; la ligne `**Role**` en occupe une de plus dans ce bloc et décale cette fenêtre d'autant, comme pour `detect-promotions.sh`. Une entrée dont le résumé tombait à la 40ᵉ ligne exacte peut perdre sa première phrase dans l'index (champ vide, rien de faux). Constaté par relecture fraîche (Phase 61), non corrigé.
+
+## [v1.11.4] — 2026-10-29 (reindex.sh conserve le mode du registre) — publiée dans v2.72.0
+
+**Patch** (#166 volet 4 ; lot « clôture des issues GitHub ») :
+
+- **`reindex.sh --apply` garde le mode du registre réécrit** (#166) : le fichier temporaire de `mktemp` est créé en 600 et le `mv` final laissait le registre en 600, illisible pour un autre compte ou un CI. Une fonction `keep_mode` copie le mode du registre sur le temporaire avant chaque `mv` (réécriture normale et bootstrap de l'index) ; le `mv` est conservé, donc le rename reste atomique sous le verrou CSL-09. Lecture GNU d'abord (`stat -c %a`), repli BSD (`stat -f %Lp`), valeur validée, repli silencieux si `stat` échoue. Cas T-F9 ajouté à `test-consolidator.sh` (644, 664, 640 par le bootstrap).
+
+## [v1.11.3] — 2026-10-23 (detect-duplicates, échecs signalés) — publiée dans v2.71.2
+
+**Patch** (#153 ; release patch préparée sur demande de la session principale, 2026-10-23 ; publiée dans v2.71.2) :
+
+- **`detect-duplicates.sh` : titres par entrée standard, échecs signalés** (#153, 15c8ba5c) : plus de fichier temporaire `/tmp` codé en dur ; un échec Python est bruyant (stderr, champ JSON `errors`, code de sortie 2) au lieu d'un faux « aucun doublon ». README et `references/fusion.md` documentent `errors` et le code 2.
+
+## [v1.11.2] — 2026-10-23 (UTF-8 inconditionnel, registre sans entrée) — publiée dans v2.71.1
+
+**Patch** (correctifs #157 à #161 ; release patch unique couvrant #157 à #161 : arbitrage Samuel, AskUserQuestion session principale, 2026-10-23 ; publiée dans v2.71.1) :
+
+- **Mode UTF-8 inconditionnel sous `-I`** (#157, #153 §1) : `$PYX` vaut `-Xutf8` sans condition dans `decay-pass.sh`, `detect-duplicates.sh`, `detect-promotions.sh`, `guard-bash-registres.sh`, `guard-read-registres.sh`, `post-edit-reindex.sh` et `reindex.sh`  ; `detect-duplicates.sh` lit ses fichiers temporaires en `utf-8` explicite.
+- **`detect-duplicates.sh` rend un JSON complet sur un registre sans entrée** (#157, #153 §4) : `grep` rendait 1 sans correspondance et, sous `pipefail`, le script sortait en rc=1 avec un JSON tronqué après `"collisions": [` ; le `grep` est protégé par `|| true`. Cas ajouté à `test-consolidator.sh`.
+
+## [v1.11.1] — 2026-10-20 (isolation de l'interpréteur Python, hotfix H-1) — publiée dans v2.70.1
+
+**Patch** (correctif de sécurité H-1, audit Phase 58 ; hotfix décidé par arbitrage Samuel, AskUserQuestion session principale, 2026-10-20 ; publiée dans v2.70.1) :
+
+- **`guard-bash-registres.sh`**, **`guard-read-registres.sh`**, **`post-edit-reindex.sh`** (hooks), **`reindex.sh`**, **`decay-pass.sh`**, **`detect-duplicates.sh`**, **`detect-promotions.sh`**, **`probe-memory-guards.sh`** : invocations inline isolées (`-I`). `python3 -c`/`python3 -` mettent le dossier courant en tête de `sys.path` : un `json.py` posé à la racine d'un lab cloné était importé et exécuté. `-I` (mode isolé) corrige ; témoin par site `scripts/tests/test-python-isolation-sites.sh` et gate `scripts/check-python-isolation.sh` (racine du dépôt).
+- **Restitution de `PYTHONUTF8=1`** (correctif de revue R2, hotfix-py tour 3) : `-I` impliquant `-E`, un `PYTHONUTF8=1` posé par l'utilisateur était perdu en silence sur les invocations directes de ses scripts ; chaque invocation isolée porte désormais `$PYX` (`-Xutf8` si et seulement si la variable vaut `1`, définition canonique une fois par fichier). Exigé par `scripts/check-python-isolation.sh`, vérifié sur spawns réels par `scripts/tests/test-python-isolation-sites.sh`.
+
+## [v1.11.0] — 2026-10-06 (grille de tri de la promotion, Phase 41.4)
+
+**Minor** (POCK-05, P414-D-10) :
+
+- **`scripts/detect-promotions.sh`** : chaque candidate porte `nature` (`mecanique` | `jugement`) et
+  `proposition` (`check` | `brouillon-regle`), et un tableau `findings` (`depot_sans_garde_fou`,
+  mesuré sur la racine du registre analysé, hook déclaré = entrée de hook non vide du JSON parsé).
+  `nature` lit le titre et la prose de l'apprentissage seulement, sur des motifs de contrôle sans
+  ambiguïté (lint, regex, grep, frontmatter, job CI, extension de script) ; heuristique grossière,
+  défaut `jugement`, tri humain. Un cluster n'est mécanique que si tous ses membres le sont. Sortie
+  émise par `json.dumps` : un titre à guillemet ou à barre ne casse plus le JSON.
+- **`references/promotion.md`** : Grille de tri et Findings ; une candidate mécanique validée aboutit
+  à une proposition de contrôle exécutable (lint, hook ou job CI) à un emplacement nommé, jamais à un
+  fichier de règle ; l'apprentissage source est marqué `Encode dans: <contrôle>` une fois le contrôle
+  posé ; la validation humaine reste obligatoire, rien n'est posé automatiquement. `SKILL.md` renvoie
+  à la grille et porte `vf-invocation: model`.
+- **Suite** `test-consolidator.sh` : T6b à T6h, mutants M07a, M07b, M08 à M10.
+
 ## [v1.10.0] — 2026-08-16 (Portabilité Windows II — codes de sortie, PORT-03/D-07)
 
 ### Changé

@@ -1,7 +1,7 @@
 ---
 name: vf-coder
 description: "Pilote le cycle de dev d'une étape (cadrage → plan → exécution) en déléguant aux skills et agents outillés de la chaîne interne, sans rien réimplémenter. Ne dispatche plus la revue lui-même : elle vit comme un nœud de plan de bataille piloté en direct par le manager, qui redispatche vf-coder en mandat de correction ciblée si besoin. Worker interne de l'équipe — dispatché par vibeflow-head pour une tâche courte (un commit) ou par un manager du team-kernel (vf-dev-manager, vf-design-manager), pas en usage direct."
-tools: Read, Write, Edit, Bash, Glob, Grep, Skill, SendMessage, Agent(vf-reviewer, general-purpose, gsd-assumptions-analyzer, gsd-phase-researcher, gsd-pattern-mapper, gsd-plan-checker, gsd-codebase-mapper, gsd-verifier, gsd-code-reviewer, gsd-code-fixer, gsd-debugger, gsd-integration-checker, gsd-nyquist-auditor, gsd-ui-researcher, gsd-ui-checker, gsd-ui-auditor, gsd-framework-selector, gsd-ai-researcher, gsd-domain-researcher, gsd-eval-planner)
+tools: Read, Write, Edit, Bash, TaskStop, Glob, Grep, Skill, SendMessage, Agent(vf-reviewer, general-purpose, gsd-assumptions-analyzer, gsd-phase-researcher, gsd-pattern-mapper, gsd-plan-checker, gsd-codebase-mapper, gsd-verifier, gsd-code-reviewer, gsd-code-fixer, gsd-debugger, gsd-integration-checker, gsd-nyquist-auditor, gsd-ui-researcher, gsd-ui-checker, gsd-ui-auditor, gsd-framework-selector, gsd-ai-researcher, gsd-domain-researcher, gsd-eval-planner)
 model: sonnet
 effort: medium
 memory: project
@@ -34,6 +34,19 @@ Absent (constaté à la profondeur 3, `Task` compris — sonde `ToolSearch` `sel
 « No matching deferred tools found. ») → arrête-toi sans coder à la main et rends le retour
 « bloqué : profondeur » (§Retour), mandat intact, pour que ton dispatcheur relance au bon niveau.
 Limite observée, non documentée par Anthropic : elle peut changer avec une version de Claude Code.
+
+## Porte « phase proposée » (avant 1 et 2)
+
+Avant `gsd-plan-phase` puis avant `gsd-execute-phase`, constate le marqueur de l'étape du mandat :
+`"$S"/check-phase-validation.sh --phase <N> [--ws <nom>]` (`$S` résolu comme en `mission-flow.md`
+§Résolution des scripts, `--ws` selon la section Compartiment ci-dessous). Lis le code ET la ligne `BILAN`.
+Code 0 : étape validée, le cycle continue.
+Code 1 : étape proposée, rends `"statut": "blocked"` avec un finding
+`action: ask-user` qui nomme l'étape et le geste de validation d'un dev
+(`vf-validation.sh validate --phase <N>`), aucune brique lancée.
+Code 3 avec `marqueur=introuvable` sur la ligne `BILAN` : l'étape n'est pas au ROADMAP, seul résultat indéterminé qui laisse passer, une ligne au rapport le dit et le cycle continue.
+Tout autre code 3 (`marqueur=inconnu`, `marqueur=multiple`, ROADMAP absent, compartiment non nommé, bloc non fermé), le code 64, le code 5 et tout autre code (126, 127, …) : rends `human_needed` avec le code et la ligne `BILAN`, aucune brique lancée.
+Un mandat sans numéro d'étape ROADMAP (tâche courte, spec du crafter) n'appelle aucun contrôle de marqueur ; `<N>` est le numéro du titre `### Phase <N>:` (ni nom de dossier, ni identifiant de plan).
 
 ## Le cycle (délégation)
 
@@ -80,14 +93,14 @@ creuser. Tu ne pars en debug empirique QUE si la recherche n'a rien donné.
 - **Voie unique** : les briques de cycle s'invoquent par leur **skill**, jamais par dispatch
   direct d'un agent nu — c'est ce qui donne accès aux étages que le moteur insère lui-même et au
   garde-fou de reprise sûre. Doctrine complète : `GSD-PIPELINE.md` §9.
-- **Registre des agents** (issue #82) : tu ne termines jamais ton tour avec un enfant en cours
-  sans l'avoir consigné. Chaque agent que tu lances est inscrit dans le même tour
+- **Registre des agents** (issue #82) : chaque agent que tu lances est inscrit dans le même tour
   (`"$S"/driver-lock.sh register --agent=<agentId> --role=<rôle du sous-agent> --node=<nœud du digest>
-  --depth=2`, `$S` résolu comme en `mission-flow.md` §Résolution) et fermé à son retour
-  (`close --agent=<agentId> --status=done|failed`). Un enfant encore en cours quand tu rends ton
-  rapport se signale dans le bloc typé (`findings`, `action: no-op`, `ref: registre <agentId>`).
-  Ton transcript n'est lu par personne à la reprise : après la mort d'un manager, seul le registre
-  permet de retrouver et d'arrêter ton enfant (`mission-flow.md` §Pattern I).
+  --depth=2 [--ws=<sujet du mandat>]`, `$S` résolu comme en `mission-flow.md` §Résolution) et fermé à son retour
+  (`close --agent=<agentId> --status=done|failed`). Ton transcript n'est lu par personne à la reprise :
+  seul le registre permet de retrouver ton enfant (`mission-flow.md` §Pattern I).
+- **Fin de tour inerte** : rends la main sans enfant ni tâche de fond vivants (bascule auto du
+  timeout Bash comprise) ; commandes bornées, `TaskStop` avant le rapport, sinon `blocked` avec l'identifiant
+  de tâche en finding — `team-kernel.md` §Fin de tour inerte.
 
 ## Retour
 

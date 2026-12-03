@@ -68,9 +68,16 @@ The three bundles have their own page: [business-bundles.md](./business-bundles.
 and whether to pick one at all, is the subject of
 [choosing-your-modules.md](./choosing-your-modules.md).
 
+Apart from these three business bundles, one module exists on disk without appearing in this
+catalog: **`product-team-bundle`**, the product team (BRIEF, PRD, `prd-gate` judge). It is offered
+neither here nor in the presets while its `module.json` says `proposable:false`. That isn't a
+barrier: the install engine ignores the key, so `install --all` lays it down, and so does an
+install that names it. On `install --all` it is visible to the product and solo roles, not to the
+dev role; a role is a view, not a permission.
+
 ## Specialized capabilities and documentation
 
-These five get added case by case. Two of them carry an **experimental status** declared in their
+These six get added case by case. Two of them carry an **experimental status** declared in their
 own `module.json` — it's said here because it changes what you can expect from them.
 
 - **`software-architecture`** — the architecture doctrine. It kicks in when you create or change
@@ -84,6 +91,12 @@ own `module.json` — it's said here because it changes what you can expect from
   the module is waiting for its first genuinely green run to drop that label.
 - **`mobile-test-team`** *(experimental)* — the autonomous loop on top of the previous one: test,
   fix, re-test until green or until the budget runs out. It depends on `mobile-test`.
+- **`cockpit`** — the lab's local control panel, opened by typing `/vf-cockpit`. A read-only web page
+  on your machine shows where the lab stands (milestones, phases, plans, requirements, missions, who
+  is working right now), lets you ask it questions, and maps the code. A second surface, the
+  `/vf-signal` pane inside your Claude Code session, shows the same state in the terminal (mission,
+  team, macro view, lag behind `main`, a button that opens the web page). It makes no outgoing request
+  apart from the agent that answers your questions, and it is available to every role.
 - **`reference`** — the documentation module. It lays down neither agent nor script: it brings the
   VibeFlow methodology and its architecture patterns, to read when you want to understand *why* the
   framework is shaped the way it is.

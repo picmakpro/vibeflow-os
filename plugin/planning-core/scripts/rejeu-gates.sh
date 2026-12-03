@@ -79,6 +79,8 @@
 # l'armement de la copie du hook et du COMPTAGE (un gate d'étape > --etape est simulé en observe : son
 # `doit-refuser` obtient un passage, qui n'est pas un faux accept de l'étape mesurée).
 set -uo pipefail
+# Mode UTF-8 inconditionnel sous -I (qui ignore PYTHON*), Windows cp1252 compris (#153) : forme courte commune, vérifiée par check-python-isolation.sh.
+PYX="-Xutf8"
 
 for arg in "$@"; do
   case "$arg" in
@@ -111,7 +113,7 @@ if [ "$HOOK_DONNE" -eq 0 ]; then
 fi
 
 # shellcheck disable=SC2086
-exec $PY_INVOKE -I -S - "$SCRIPT_DIR_SELF" "$@" <<'PY_REJEU_GATES_EOF'
+exec $PY_INVOKE -I $PYX -S - "$SCRIPT_DIR_SELF" "$@" <<'PY_REJEU_GATES_EOF'
 import hashlib
 import json
 import os
