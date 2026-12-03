@@ -50,6 +50,8 @@
 #   lignes de table : le prédicat des plans d'armement (46.1-05, 46.1-11) passe un --lab par lab réel. La revue de PR reste le contrôle du commit non recoupé.
 # Chaque règle tient sur UNE ligne `if <condition>:` portant le marqueur `# releve-<règle>` : c'est la ligne que les mutants de la suite neutralisent.
 set -uo pipefail
+# Mode UTF-8 inconditionnel sous -I (qui ignore PYTHON*), Windows cp1252 compris (#153) : forme courte commune, vérifiée par check-python-isolation.sh.
+PYX="-Xutf8"
 
 for arg in "$@"; do
   case "$arg" in
@@ -72,7 +74,7 @@ py_resolve_local() {
 PY_INVOKE="$(py_resolve_local)" || { echo "[verifier-releve] interpréteur Python introuvable" >&2; exit 1; }
 
 # shellcheck disable=SC2086
-exec $PY_INVOKE -I -S - "$@" <<'PY_VERIFIER_RELEVE_EOF'
+exec $PY_INVOKE -I $PYX -S - "$@" <<'PY_VERIFIER_RELEVE_EOF'
 import os
 import posixpath
 import re
