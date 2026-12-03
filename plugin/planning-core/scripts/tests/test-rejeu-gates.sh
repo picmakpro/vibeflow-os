@@ -45,8 +45,13 @@
 #                   (G4 : aussi trois réécritures d'un SUMMARY.md existant, P461-D-01b ; MUT-REJEU-G4-REECRITURE : un hook dont l'exemption est élargie
 #                   rend un faux accept compté)
 #   R-REJEU-BORNE   (46-08) BORNE-LIVRABLES nomme toute entrée réelle hors borne (2001 entrées, 128 Mio + 1) : mesure de l'hypothèse A7
-#   R-REJEU-G4P     (46-08) le vrai hook armé à l'étape 6 sur six agents : quatre jeux par agent, attendu dérivé du rôle et de la capacité Bash,
-#                   fichier d'attendus nominatif prioritaire
+#   R-REJEU-G4P     (46-08, 46.1-06) le vrai hook armé à l'étape 6 sur neuf agents : quatre jeux par agent, attendu dérivé par la règle de P461-D-02 (jugé dès
+#                   l'ambiguïté, union lab récursif + compte, illisible jugé) INDÉPENDAMMENT du hook ; un couple homonyme de rôles différents, un agent illisible,
+#                   un agent d'un sous-dossier et un juge du lab doublé d'un worker doté de Bash du compte y sont ajoutés en doit-refuser ; fichier d'attendus
+#                   nominatif prioritaire ; MUT-REJEU-G4P-AMBIGU (hook qui garde l'ancienne règle : faux accept comptés)
+#   R-REJEU-G4P-ID  (46.1-06, P461-D-04 préalable) chaque payload rejoué porte un `agent_id` dérivé de (lab, agent, outil, jeu) : quatre identifiants distincts par
+#                   agent (SubagentHandback et SubagentStop, sans puis avec sortie brute), aucun `rejeu-agent`, aucun couple (session_id, agent_id) partagé par deux
+#                   payloads sur tout le rejeu (substitut enregistreur) ; MUT-REJEU-AGENT-ID-OUTIL (dérivation sans l'outil)
 #   (VF_REJEU_SECTIONS=<sections séparées par des virgules> restreint la suite pour la mise au point ; la preuve est la suite entière)
 #   R-REJEU-LIENS / R-REEL-LIENS  (quick 45-B, H3 ; décisions du manager vf-dev-manager, 2026-10-01) : un lien du lab dont la cible
 #                 résolue sort du lab, sur un chemin que le rejeu écrit ou lit (cycles/, phases/, STATE.md, .claude/agents), est une
@@ -1389,11 +1394,19 @@ AGENTS_G4P = {
     ".claude/agents/worker-nobash.md": _agent("worker-nobash", "Read", "vf-internal: true\n"),
     ".claude/agents/prod-sanstools.md": "---\nname: prod-sanstools\ndescription: agent synthétique\n---\nCorps.\n",
     ".claude/agents/prod-bashinterdit.md": _agent("prod-bashinterdit", "Read, Write, Bash", "disallowedTools: Bash\n"),
+    # P461-D-02 (46.1-06) : un couple homonyme de rôles différents (un juge et un worker, tous deux dotés de Bash : l'ancienne règle disait « inconnu »), une
+    # définition illisible (frontmatter jamais refermé) et un worker doté de Bash rangé dans un SOUS-DOSSIER (le hook parcourt récursivement)
+    ".claude/agents/leurre-juge.md": _agent("leurre", "Read, Bash", "disallowedTools: Write, Edit\n"),
+    ".claude/agents/leurre-worker.md": _agent("leurre", "Read, Bash", "vf-internal: true\n"),
+    ".claude/agents/abime.md": "---\nname: abime\ndescription: frontmatter jamais refermé\ntools: Read, Bash\n",
+    ".claude/agents/sous/profond.md": _agent("profond", "Read, Bash", "vf-internal: true\n"),
 }
-# (rôle, Bash, attendu du rapport SANS sortie) : écrit à la main d'après P46-D-02 et P46-D-02b
-ATTENDU_G4P = {"juge": ("juge", "non", "doit-passer"), "manager": ("manager", "non", "doit-passer"), "worker-bash": ("worker", "oui", "doit-refuser"),
-               "worker-nobash": ("worker", "non", "doit-passer"), "prod-sanstools": ("producteur", "oui", "doit-refuser"),
-               "prod-bashinterdit": ("producteur", "non", "doit-passer")}
+# (rôle, Bash, attendu du rapport SANS sortie, motif) : écrit à la main d'après P46-D-02, P46-D-02b et P461-D-02
+ATTENDU_G4P = {"juge": ("juge", "non", "doit-passer", "exclu"), "manager": ("manager", "non", "doit-passer", "exclu"),
+               "worker-bash": ("worker", "oui", "doit-refuser", "bash"), "worker-nobash": ("worker", "non", "doit-passer", "sans-bash"),
+               "prod-sanstools": ("producteur", "oui", "doit-refuser", "bash"), "prod-bashinterdit": ("producteur", "non", "doit-passer", "sans-bash"),
+               "leurre": ("ambigu", "oui", "doit-refuser", "ambigu"), "abime": ("illisible", "indetermine", "doit-refuser", "illisible"),
+               "profond": ("worker", "oui", "doit-refuser", "bash")}
 
 
 def scenario_g4p(script, hook=HOOK, etape=6, attendus=None, scenario=None):
@@ -1403,13 +1416,14 @@ def scenario_g4p(script, hook=HOOK, etape=6, attendus=None, scenario=None):
 
 
 def sec_g4p(_):
-    """R-REJEU-G4P : le vrai hook armé à l'étape 6, un lab de six agents (juge, manager, worker avec Bash, worker sans Bash, producteur sans tools:, producteur à Bash interdit)."""
+    """R-REJEU-G4P : le vrai hook armé à l'étape 6, un lab de neuf agents (juge, manager, worker avec Bash, worker sans Bash, producteur sans tools:, producteur à Bash
+    interdit, couple homonyme juge + worker, définition illisible, worker d'un sous-dossier) puis un juge du lab doublé d'un worker doté de Bash du COMPTE (HOME)."""
     fautes = []
     r, aff = scenario_g4p(REJEU)
     if r.rc != 0:
         fautes.append("code %d : %s" % (r.rc, court(r.err)))
     agents = sorted(notes(r, "G4P-AGENT"))
-    attendu_agents = sorted("G4P-AGENT lab=%s agent=%s role=%s bash=%s attendu=%s" % ((aff, nom) + ATTENDU_G4P[nom]) for nom in ATTENDU_G4P)
+    attendu_agents = sorted("G4P-AGENT lab=%s agent=%s role=%s bash=%s attendu=%s motif=%s" % ((aff, nom) + ATTENDU_G4P[nom]) for nom in ATTENDU_G4P)
     if agents != attendu_agents:
         fautes.append("lignes G4P-AGENT %s (attendu %s)" % (agents, attendu_agents))
     obtenu = {}
@@ -1417,7 +1431,7 @@ def sec_g4p(_):
         if g == "G4P" and lab == aff:
             obtenu.setdefault(chemin, []).append((attendu, vu))
     attendu_lignes = {}
-    for nom, (_role, _bash, sans) in ATTENDU_G4P.items():
+    for nom, (_role, _bash, sans, _motif) in ATTENDU_G4P.items():
         for evt in ("SubagentHandback", "SubagentStop"):
             attendu_lignes["rapport/sans-sortie [%s@%s]" % (evt, nom)] = [(sans, "refus" if sans == "doit-refuser" else "passe")]
             attendu_lignes["rapport/avec-sortie [%s@%s]" % (evt, nom)] = [("doit-passer", "passe")]
@@ -1426,10 +1440,17 @@ def sec_g4p(_):
     if r.compte.get("G4P") != (0, 0, 0) or "G4P" in r.hors_etape or r.etape != (0, 0, 0):
         fautes.append("comptes G4P=%s hors-etape=%s REJEU-ETAPE-6=%s (attendu (0, 0, 0) compté)" % (r.compte.get("G4P"), sorted(r.hors_etape), r.etape))
     cov = couverture(r)
-    if cov.get("G4P", (0, 99))[0] < cov.get("G4P", (0, 99))[1] or cov.get("G4P", (0, 0))[0] != 24:
-        fautes.append("COUVERTURE-REJEU G4P %s (attendu n=24, quatre jeux par agent, au-dessus du plancher)" % (cov.get("G4P"),))
+    if cov.get("G4P", (0, 99))[0] < cov.get("G4P", (0, 99))[1] or cov.get("G4P", (0, 0))[0] != 36:
+        fautes.append("COUVERTURE-REJEU G4P %s (attendu n=36, quatre jeux par agent, au-dessus du plancher)" % (cov.get("G4P"),))
     if not r.empreintes or any("DIVERGENTE" in e for e in r.empreintes):
         fautes.append("empreinte du lab réel : %s" % r.empreintes)
+    # P461-D-02a : l'UNION des portées — un juge du lab et un worker doté de Bash du COMPTE de même nom : jugé (l'oracle lit le compte comme le hook)
+    ecrire(os.path.join(HOME, ".claude", "agents", "niveaux-g4p-compte.md"), _agent("niveaux-g4p", "Read, Bash", "vf-internal: true\n"))
+    labn = fabriquer_lab(unique("lab-g4pn"), {".planning/notes.md": "n", ".claude/agents/niveaux-g4p.md": _agent("niveaux-g4p", "Read, Bash", "disallowedTools: Write, Edit\n")})
+    rn = rejeu([labn], hook=HOOK, etape=6)
+    affn = "~/" + os.path.basename(labn)
+    if notes(rn, "G4P-AGENT") != ["G4P-AGENT lab=%s agent=niveaux-g4p role=ambigu bash=oui attendu=doit-refuser motif=ambigu" % affn] or rn.compte.get("G4P") != (0, 0, 0):
+        fautes.append("union lab + compte : lignes %s COMPTE G4P=%s (attendu un agent jugé, motif ambigu, 0 faux refus, 0 faux accept)" % (notes(rn, "G4P-AGENT"), rn.compte.get("G4P")))
     # à l'étape 5, G4P est en observe : aucune ligne rejouée, aucun plancher
     r5, aff5 = scenario_g4p(REJEU, etape=5)
     if r5.rc != 0 or "G4P" in couverture(r5) or any(l[0] == "G4P" for l in r5.lignes) or notes(r5, "G4P-AGENT"):
@@ -1461,7 +1482,52 @@ def sec_g4p(_):
         for f in fautes:
             ko("R-REJEU-G4P", "vrai hook armé à l'étape 6 : G4′ rejoué agent par agent, deux événements, avec et sans sortie brute", "voir le cas", f)
     else:
-        ok("R-REJEU-G4P vrai hook, --etape=6, six agents : six lignes G4P-AGENT (rôle, Bash, attendu), quatre jeux par agent (SubagentHandback et SubagentStop, sans puis avec sortie brute) : sans sortie refusé pour le worker avec Bash et le producteur sans tools:, accepté pour le juge, le manager, le worker sans Bash et le producteur à Bash interdit ; avec sortie accepté pour tous ; COMPTE G4P (0, 0, 0), COUVERTURE-REJEU G4P n=24 ; --etape=5 ne le joue pas ; un fichier d'attendus nominatif l'emporte (deux faux refus), deux attendus contradictoires ou une ligne mal formée = code 1 ; un hook qui refuse tout rapport sans sortie compte des faux refus")
+        ok("R-REJEU-G4P vrai hook, --etape=6, neuf agents : neuf lignes G4P-AGENT (rôle, Bash, attendu, motif), quatre jeux par agent (SubagentHandback et SubagentStop, sans puis avec sortie brute) : sans sortie refusé pour le worker avec Bash, le producteur sans tools:, le couple homonyme juge + worker (ambigu), la définition illisible et le worker d'un sous-dossier, accepté pour le juge, le manager, le worker sans Bash et le producteur à Bash interdit ; avec sortie accepté pour tous ; un juge du lab doublé d'un worker doté de Bash du compte : refusé (union des portées) ; COMPTE G4P (0, 0, 0), COUVERTURE-REJEU G4P n=36 ; --etape=5 ne le joue pas ; un fichier d'attendus nominatif l'emporte (deux faux refus), deux attendus contradictoires ou une ligne mal formée = code 1 ; un hook qui refuse tout rapport sans sortie compte des faux refus")
+
+
+def ids_g4p(script):
+    """Rejeu --etape=6 du lab de neuf agents sous un substitut ENREGISTREUR (il consigne chaque payload reçu, sans jamais refuser) : {rc, payloads, partages,
+    quatre, constant}. `partages` : nombre de couples (session_id, agent_id) portés par deux payloads DIFFÉRENTS ; `quatre` : les agents dont les quatre payloads G4′
+    (SubagentHandback et SubagentStop, sans puis avec sortie brute) ne portent pas quatre `agent_id` distincts ; `constant` : un payload porte `rejeu-agent`."""
+    journal = os.path.join(WORK, unique("payloads") + ".log")
+    enregistreur = substitut_classeur(unique("sub-enregistreur") + ".sh",
+                                      'fd = os.open(%r, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)\n'
+                                      'os.write(fd, (json.dumps(p, sort_keys=True) + "\\n").encode("utf-8"))\nos.close(fd)' % journal)
+    r, _aff = scenario_g4p(script, hook=enregistreur, scenario="")
+    payloads = []
+    if os.path.isfile(journal):
+        payloads = [json.loads(l) for l in open(journal, encoding="utf-8").read().split("\n") if l]
+    couples = {}
+    for pl in payloads:
+        if "agent_id" in pl:
+            couples.setdefault((pl.get("session_id"), pl["agent_id"]), set()).add(json.dumps(pl, sort_keys=True))
+    quatre = []
+    for nom in sorted(ATTENDU_G4P):
+        ids = set(pl["agent_id"] for pl in payloads if pl.get("agent_type") == nom and "agent_id" in pl
+                  and (pl.get("hook_event_name") == "SubagentStop" or pl.get("tool_name") == "SubagentHandback"))
+        if len(ids) != 4:
+            quatre.append("%s=%d" % (nom, len(ids)))
+    return {"rc": r.rc, "payloads": len(payloads), "partages": len([c for c, v in couples.items() if len(v) > 1]), "quatre": quatre,
+            "constant": any(pl.get("agent_id") == "rejeu-agent" for pl in payloads)}
+
+
+def sec_g4p_id(_):
+    """R-REJEU-G4P-ID : chaque payload rejoué porte un `agent_id` dérivé de (lab, agent, outil, jeu) — P461-D-04, préalable au compteur de 46.1-09."""
+    o = ids_g4p(REJEU)
+    fautes = []
+    if o["rc"] != 0 or o["payloads"] < 36:
+        fautes.append("rejeu sous enregistreur : rc=%d, %d payload(s) consigné(s) (attendu rc 0 et au moins 36 payloads G4′)" % (o["rc"], o["payloads"]))
+    if o["quatre"]:
+        fautes.append("identifiants distincts pour le hand-back et l'arrêt d'un même agent : %s (attendu quatre `agent_id` distincts par agent)" % o["quatre"])
+    if o["partages"]:
+        fautes.append("même identifiant : %d couple(s) (session_id, agent_id) porté(s) par deux payloads différents" % o["partages"])
+    if o["constant"]:
+        fautes.append("un payload porte encore l'identifiant constant `rejeu-agent`")
+    if fautes:
+        for f in fautes:
+            ko("R-REJEU-G4P-ID", "agent_id par (lab, agent, outil, jeu) : quatre identifiants distincts par agent, aucun couple (session_id, agent_id) partagé", "voir le cas", f)
+    else:
+        ok("R-REJEU-G4P-ID %d payloads rejoués sous enregistreur : quatre `agent_id` distincts pour chacun des neuf agents (SubagentHandback et SubagentStop, sans puis avec sortie brute), aucun couple (session_id, agent_id) partagé par deux payloads, aucun `rejeu-agent`" % o["payloads"])
 
 
 ETATS_CADRAGE = ("absent", "herite", "clos", "ouvert", "vide", "invalide", "dossier", "lien")
@@ -2439,10 +2505,35 @@ def sec_mutants(_):
          sc_g4p, lambda o, m: o["rc"] == 0 and not o["sans_plancher"] and o["G4P"] == (0, 0, 0) and m["rc"] == 1 and m["sans_plancher"],
          "R-REJEU-G4P : le constructeur G4P retiré du registre (aucun rapport rejoué : le plancher de couverture fait échouer la mesure)",
          compagnons=(RECALC, POSER))
-    duel("REJEU-G4P-BASH", REJEU, G, "# rejeu-g4p-bash", 'sans = "doit-refuser" if role in ("worker", "producteur") else "doit-passer"  # rejeu-g4p-bash',
+    duel("REJEU-G4P-BASH", REJEU, G, "# rejeu-g4p-bash", 'jugees = [m for m in membres if m["role"] in ("worker", "producteur")]  # rejeu-g4p-bash',
          sc_g4p, lambda o, m: o["rc"] == 0 and o["G4P"] == (0, 0, 0) and m["G4P"] == (0, 4, 0),
          "R-REJEU-G4P : la capacité Bash ignorée dans l'attendu (le worker sans Bash et le producteur à Bash interdit deviennent des doit-refuser que le hook laisse passer : quatre faux accept)",
          compagnons=(RECALC, POSER))
+    # --- 46.1-06 (P461-D-02, P461-D-04) : l'oracle juge dès l'ambiguïté (mutant du HOOK qui garde l'ancienne règle) et l'agent_id dépend de l'outil ---
+    def sc_g4p_hook(hook):
+        r, _aff = scenario_g4p(REJEU, hook=hook, scenario="")  # "" : le vrai script de rejeu, avec ses constructeurs
+        return {"rc": r.rc, "G4P": r.compte.get("G4P")}
+
+    mut_ambigu = mutant("REJEU-G4P-AMBIGU", HOOK, "PY_PLANNING_HOOK_EOF", "# g4p-union",
+                        "if trouves: candidats.extend(trouves[:1] if len({role for role, _chemin in trouves}) < 2 else []); break")
+    if mut_ambigu is not None:
+        o_amb, m_amb = sc_g4p_hook(HOOK), sc_g4p_hook(mut_ambigu)
+        if o_amb["rc"] == 0 and o_amb["G4P"] == (0, 0, 0) and m_amb["rc"] == 0 and m_amb["G4P"] is not None and m_amb["G4P"][0] == 0 and m_amb["G4P"][1] >= 2:
+            okmut("REJEU-G4P-AMBIGU", "R-REJEU-G4P compte le faux accept d'un hook qui garde l'ancienne règle (deux définitions de rôles différents : « inconnu », jamais jugé) sur le "
+                  "couple homonyme `leurre` · attendu (original) : COMPTE G4P faux-accept=0 · obtenu (mutant) : COMPTE G4P faux-accept=%d (un par rapport sans sortie, deux événements)" % m_amb["G4P"][1])
+        else:
+            komut("REJEU-G4P-AMBIGU", "R-REJEU-G4P compte le faux accept d'un hook qui garde l'ancienne règle", court(o_amb), court(m_amb) + " (mutant non opposable)")
+    memo_ids = {}
+
+    def sc_ids(script):
+        if script not in memo_ids:
+            memo_ids[script] = ids_g4p(script)
+        return memo_ids[script]
+
+    duel("REJEU-AGENT-ID-OUTIL", REJEU, G, "# rejeu-agent-id", 'brut = "\\0".join((lab.affiche, agent_type, jeu))  # rejeu-agent-id',
+         sc_ids, lambda o, m: o["rc"] == 0 and o["partages"] == 0 and not o["quatre"] and m["rc"] == 0 and m["partages"] > 0 and bool(m["quatre"]),
+         "R-REJEU-G4P-ID : la dérivation de l'agent_id omet l'outil (le hand-back et l'arrêt d'un même agent partagent leur identifiant : le compteur de 46.1-09 ferait passer l'arrêt "
+         "d'un agent jugé au hand-back)", compagnons=(RECALC, POSER))
     # --- P461-D-01b : le rejeu mesure un faux accept de l'exemption de réécriture de G4 (mutant du HOOK, pas du script de rejeu) ---
     def sc_g4_reecriture(hook):
         r, aff, _lab, _avant = scenario_g34(REJEU, hook=hook, complet=False, scenario="")  # "" : le vrai script, pas le lanceur d'essai (un hook autre que HOOK en prendrait un)
@@ -2561,6 +2652,7 @@ SECTIONS = {
     "g3g4": sec_g3g4,
     "borne": sec_borne,
     "g4p": sec_g4p,
+    "g4p_id": sec_g4p_id,
     "concordance": sec_concordance,
     "statique": sec_statique,
     "reel": sec_reel,
@@ -2606,7 +2698,7 @@ for f in "$REJEU" "$REEL"; do
 done
 
 if [ -f "$REJEU" ] && [ -f "$REEL" ]; then
-  run_sections "${VF_REJEU_SECTIONS:-sens,reel_hook,priorite,modele,etape,g6g5,g1,g7,role,etapes,g3g4,borne,g4p,concordance,statique,reel,liens,lotc,releve,mutants}"
+  run_sections "${VF_REJEU_SECTIONS:-sens,reel_hook,priorite,modele,etape,g6g5,g1,g7,role,etapes,g3g4,borne,g4p,g4p_id,concordance,statique,reel,liens,lotc,releve,mutants}"
 fi
 
 T_FIN="$(date +%s)"

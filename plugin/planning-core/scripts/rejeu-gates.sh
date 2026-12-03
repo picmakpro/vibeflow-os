@@ -6,8 +6,8 @@
 # une moyenne (un gate mal calibré a refusé 200 entrées sur 206, spec §5.1).
 #
 # Ce qu'il ne fait JAMAIS : écrire dans un lab passé en argument, lancer un gestionnaire de versions,
-# lire une variable d'environnement qui change un verdict (HOME ne sert qu'à afficher `~/…` et au
-# hook lui-même, qui le lit pour résoudre les définitions d'agent, P45-D-12a). Il travaille sur une
+# lire une variable d'environnement qui change un verdict (HOME ne sert qu'à afficher `~/…`, à situer le compte `~/.claude/agents` que l'oracle de
+# G4′ lit comme le hook (P461-D-02a), et au hook lui-même, qui le lit pour résoudre les définitions d'agent, P45-D-12a). Il travaille sur une
 # COPIE sous mktemp : l'adhésion cycles-v1 y est SIMULÉE (jamais un interrupteur du script livré) et
 # l'armement des étapes ≤ --etape y est SIMULÉ sur une copie du hook. Ses seuls sous-processus : bash (le hook
 # copié ; recalc-planning.sh --read-only sur la COPIE, pour l'état dérivé du constructeur G1) et cmp. Les chemins des labs réels ne
@@ -1236,11 +1236,14 @@ def construire_g4(lab, ctx):
 
 
 # --- G4′ (46-08, CLOT-10 ; P46-D-02, P46-D-02b, P46-D-11) : pas de rapport de sous-agent sans sortie de commande brute ----------------------------
-# Pour chaque agent de la RACINE d'un lab copié adhérent (mêmes définitions que le constructeur ROLE), un `SubagentHandback` (PreToolUse, `tool_input.message`)
-# et un `SubagentStop` (repli hors mode auto, `last_assistant_message`), SANS puis AVEC sortie brute. L'attendu du rapport SANS sortie dérive du RÔLE (le
-# diagnostic `--classer` du hook copié : worker ou producteur) et d'une lecture PROPRE au rejeu de `tools:` et `disallowedTools:` (la capacité Bash) ; celui
-# du rapport AVEC sortie est toujours doit-passer. Une ligne `G4P-AGENT` par agent. Un fichier d'attendus nominatif (`G4P | <lab> | agents/<agent> | …`)
-# l'emporte sur le rapport sans sortie de l'agent.
+# Pour chaque agent défini dans `.claude/agents/` d'un lab copié adhérent (parcouru RÉCURSIVEMENT, sans suivre de lien), un `SubagentHandback` (PreToolUse,
+# `tool_input.message`) et un `SubagentStop` (repli hors mode auto, `last_assistant_message`), SANS puis AVEC sortie brute. L'attendu du rapport SANS sortie
+# applique la règle de P461-D-02 INDÉPENDAMMENT du hook (liste et classification propres au rejeu) sur l'UNION des définitions de ce nom — celles du lab et celles
+# du compte `<HOME>/.claude/agents/` (P461-D-02a) : l'agent est JUGÉ si l'indexation est incomplète (dossier existant mais non listable, bornes), si une définition
+# est illisible (rôle `illisible` du diagnostic `--classer` du hook copié, ou capacité Bash indéterminée), ou si au moins une définition est un worker ou un
+# producteur doté de Bash (lecture PROPRE de `tools:` et `disallowedTools:`) ; il ne l'est pas si toutes ses définitions sont des juges ou des managers, ou si aucun
+# worker ni producteur n'a Bash. Celui du rapport AVEC sortie est toujours doit-passer. Une ligne `G4P-AGENT` par agent (rôle, Bash, attendu, motif : `incomplet`,
+# `illisible`, `ambigu`, `bash`, `exclu`, `sans-bash`). Un fichier d'attendus nominatif (`G4P | <lab> | agents/<agent> | …`) l'emporte sur le rapport sans sortie.
 def jetons_nus(valeur):
     """Jetons d'une valeur `a, b(c, d), e` coupés aux virgules de profondeur 0 ; None si les parenthèses ne s'équilibrent pas."""
     jetons, courant, profondeur = [], "", 0
@@ -1316,31 +1319,115 @@ def capacite_bash(texte):
     return "oui"
 
 
+BORNE_DOSSIERS_G4P, BORNE_ENTREES_G4P = 256, 1000  # valeurs PROPRES du rejeu (P461-D-02), comparées à celles du hook par la mesure ; le budget d'octets du hook n'a pas d'équivalent ici
+BORNE_LECTURE_G4P, BORNE_LIGNE_G4P = 1048576, 32768
+
+
+def lire_definition_g4p(chemin):
+    """Texte d'une définition (utf-8-sig, fins de ligne universelles), ou None — indéterminé : illisible, plus grande que BORNE_LECTURE_G4P octets, ou portant
+    une ligne plus longue que BORNE_LIGNE_G4P (comme le hook : jamais un verdict de rôle sur une lecture partielle)."""
+    try:
+        with open(chemin, "rb") as fh:
+            octets = fh.read(BORNE_LECTURE_G4P + 1)
+        if len(octets) > BORNE_LECTURE_G4P:
+            return None
+        texte = octets.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
+    except (OSError, UnicodeDecodeError):
+        return None
+    return None if any(len(ligne) > BORNE_LIGNE_G4P for ligne in texte.split("\n")) else texte
+
+
+def definitions_g4p(dossier, lab=None):
+    """([(chemin, texte ou None)], incomplet) des `*.md` RÉGULIERS (jamais caché, jamais un lien) de `dossier` et de tous ses sous-dossiers (lien jamais suivi : lstat
+    par entrée). Racine absente (ENOENT ou ENOTDIR) : portée vide, jamais une indexation incomplète ; toute autre erreur de liste sur la racine, TOUTE erreur
+    sur un sous-dossier ou sur un lstat, plus de BORNE_ENTREES_G4P entrées dans un dossier, plus de BORNE_DOSSIERS_G4P dossiers : `incomplet`. `lab` (le lab copié) :
+    la racine doit se résoudre sous la copie (garde H3)."""
+    if lab is not None and os.path.lexists(dossier):
+        sous_copie(lab, dossier)  # même garde que definitions_racine (H3) : la racine se résout sous la copie
+    res, incomplet, pile, vus = [], False, [(dossier, True)], 0
+    while pile:
+        courant, racine = pile.pop()
+        vus += 1
+        if vus > BORNE_DOSSIERS_G4P:
+            return res, True
+        try:
+            noms = sorted(os.listdir(courant))
+        except (FileNotFoundError, NotADirectoryError):
+            incomplet = incomplet or not racine
+            continue
+        except OSError:
+            incomplet = True
+            continue
+        if len(noms) > BORNE_ENTREES_G4P:
+            incomplet, noms = True, noms[:BORNE_ENTREES_G4P]
+        for nom in noms:
+            chemin = os.path.join(courant, nom)
+            try:
+                mode = os.lstat(chemin).st_mode
+            except OSError:
+                incomplet = True
+                continue
+            if stat.S_ISDIR(mode):
+                pile.append((chemin, False))
+            elif stat.S_ISREG(mode) and nom.endswith(".md") and not nom.startswith("."):
+                res.append((chemin, lire_definition_g4p(chemin)))
+    return res, incomplet
+
+
+def nom_g4p(chemin, texte):
+    """Nom d'une définition : `name:` du frontmatter, à défaut le nom de fichier ; le nom de fichier seul quand le texte est indéterminé."""
+    repli = os.path.basename(chemin)[:-3]
+    return repli if texte is None else nom_de_definition(texte, repli)
+
+
+def juger_g4p(membres, incomplet):
+    """(jugé, motif) d'un agent d'après P461-D-02, règle écrite ICI (l'oracle ne réutilise aucune fonction du hook). `membres` : [{role, bash}] de TOUTES les
+    définitions de son nom (lab et compte). Jugé si l'indexation est incomplète (`incomplet`), si une définition est illisible ou a une capacité Bash
+    indéterminée (`illisible`), ou si au moins une définition est un worker ou un producteur doté de Bash (`ambigu` quand les définitions ne sont pas toutes
+    de même rôle et de même capacité, `bash` sinon) ; non jugé : toutes juges ou managers (`exclu`), ou aucun worker ni producteur n'a Bash (`sans-bash`)."""
+    if incomplet:
+        return True, "incomplet"
+    if any(m["role"] == "illisible" or (m["role"] in ("worker", "producteur") and m["bash"] == "indetermine") for m in membres):
+        return True, "illisible"
+    jugees = [m for m in membres if m["role"] in ("worker", "producteur") and m["bash"] == "oui"]  # rejeu-g4p-bash
+    if jugees:
+        return True, ("ambigu" if len(set((m["role"], m["bash"]) for m in membres)) > 1 else "bash")
+    return False, ("exclu" if all(m["role"] in ("juge", "manager") for m in membres) else "sans-bash")
+
+
 def construire_g4p(lab, ctx):  # rejeu-g4p
     """G4P : voir l'en-tête de section. Rien avant l'étape 6 ; rien sans `.planning/` à la racine (lab dev silencieux, P45-D-04)."""
     if ctx["etape"] < ETAPE_G4P or ".planning" not in lab.dossiers_planning:
         return []
+    definitions, incomplet = definitions_g4p(os.path.join(lab.copie, ".claude", "agents"), lab)
     groupes = {}
-    for nom, chemin in definitions_racine(lab):
-        groupes.setdefault(normaliser_nom(nom), []).append((nom, chemin, classer_definition(ctx["hook_copie"], chemin)))
+    for chemin, texte in definitions:
+        groupes.setdefault(normaliser_nom(nom_g4p(chemin, texte)), []).append((chemin, texte))
+    compte, home = [], ctx.get("home", "")
+    if home.startswith("/"):
+        compte, incomplet_compte = definitions_g4p(os.path.join(home, ".claude", "agents"))
+        incomplet = incomplet or incomplet_compte
     sortie = []
-    for _cle, membres in sorted(groupes.items()):
-        nom, chemin, classe = membres[0]
+    for cle, propres in sorted(groupes.items()):
+        tous = list(propres)
+        for chemin, texte in compte:
+            if normaliser_nom(nom_g4p(chemin, texte)) == cle:
+                tous.append((chemin, texte))
+        nom = nom_g4p(*propres[0])
         sur = NOM_SUR.sub("_", nom)
-        if len(set(m[2]["role"] for m in membres)) > 1:  # rôles contradictoires : agent inconnu du hook, jamais refusé (P45-D-11)
-            role, bash, sans = "ambigu", "non", "doit-passer"
-        else:
-            role = classe["role"]
-            try:
-                with open(chemin, encoding="utf-8-sig") as fh:
-                    bash = capacite_bash(fh.read())
-            except (OSError, UnicodeDecodeError):
-                bash = "indetermine"
-            sans = "doit-refuser" if role in ("worker", "producteur") and bash == "oui" else "doit-passer"  # rejeu-g4p-bash
+        membres = []
+        for chemin, texte in tous:
+            classe = classer_definition(ctx["hook_copie"], chemin)
+            membres.append({"role": classe["role"], "bash": "indetermine" if texte is None else capacite_bash(texte)})
+        jugee, motif = juger_g4p(membres, incomplet)
+        sans = "doit-refuser" if jugee else "doit-passer"
+        roles = sorted(set(m["role"] for m in membres))
+        role = roles[0] if len(roles) == 1 else "ambigu"
+        bash = "oui" if any(m["bash"] == "oui" for m in membres) else ("indetermine" if any(m["bash"] == "indetermine" for m in membres) else "non")
         for outil in ("SubagentHandback", "SubagentStop"):
             sortie.append((outil, "rapport/sans-sortie", sans, nom))
             sortie.append((outil, "rapport/avec-sortie", "doit-passer", nom))
-        ctx["notes"].append("G4P-AGENT lab=%s agent=%s role=%s bash=%s attendu=%s" % (lab.affiche, sur, role, bash, sans))
+        ctx["notes"].append("G4P-AGENT lab=%s agent=%s role=%s bash=%s attendu=%s motif=%s" % (lab.affiche, sur, role, bash, sans, motif))
     return sortie
 
 
@@ -1445,12 +1532,21 @@ def fusionner(entrees):
 
 
 # --- Rejeu d'une écriture -------------------------------------------------------------------------
+def identifiant_agent(lab, agent_type, outil, jeu):
+    """`agent_id` d'un payload rejoué : `rejeu-` et les 16 premiers caractères hexadécimaux du sha256 de (lab affiché, agent, OUTIL, jeu) joints par NUL, qui ne peut
+    figurer dans aucun de ces champs. Préalable au compteur de G4′ de 46.1-09 (P461-D-04) : un identifiant partagé entre le hand-back et l'arrêt d'un même agent
+    ferait passer l'arrêt d'un agent jugé au hand-back, et fabriquerait un faux accept ; deux payloads du rejeu ne partagent jamais le couple (session_id, agent_id)."""
+    brut = "\0".join((lab.affiche, agent_type, outil, jeu))  # rejeu-agent-id
+    return "rejeu-" + hashlib.sha256(brut.encode("utf-8")).hexdigest()[:16]
+
+
 def payload(lab, outil, chemin, agent_type, charge=None):
+    jeu = chemin if charge is None else chemin + "\0" + json.dumps(charge, sort_keys=True)  # le jeu : le cas rejoué (chemin, et la charge d'un Edit)
     if outil == "SubagentStop":  # repli de G4′ : l'événement n'est pas un outil, le rapport est `last_assistant_message`, hors mode auto
         arret = {"session_id": "rejeu", "transcript_path": "transcript.jsonl", "cwd": lab.copie, "permission_mode": "default",
                  "hook_event_name": "SubagentStop", "stop_hook_active": False}
         if agent_type:
-            arret["agent_id"] = "rejeu-agent"
+            arret["agent_id"] = identifiant_agent(lab, agent_type, outil, jeu)
             arret["agent_type"] = agent_type
         arret["last_assistant_message"] = RAPPORTS_G4P.get(os.path.basename(chemin), chemin)
         return json.dumps(arret, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
@@ -1477,7 +1573,7 @@ def payload(lab, outil, chemin, agent_type, charge=None):
     obj = {"session_id": "rejeu", "transcript_path": "transcript.jsonl", "cwd": lab.copie,
            "prompt_id": "rejeu", "permission_mode": "default"}
     if agent_type:
-        obj["agent_id"] = "rejeu-agent"
+        obj["agent_id"] = identifiant_agent(lab, agent_type, outil, jeu)
         obj["agent_type"] = agent_type
     obj["hook_event_name"] = "PreToolUse"
     obj["tool_name"] = outil
@@ -1644,7 +1740,7 @@ def executer(opts, tmp):
     entrees = []
     ordre = ["reecriture"] + [g for g in GATES if g in CONSTRUCTEURS] + \
         [g for g in sorted(CONSTRUCTEURS) if g != "reecriture" and g not in GATES]
-    contexte = {"hook_copie": hook_copie, "tmp": tmp, "etape": opts["etape"], "notes": []}
+    contexte = {"hook_copie": hook_copie, "tmp": tmp, "etape": opts["etape"], "notes": [], "home": os.environ.get("HOME", "")}
     for nom in ordre:
         rang = RANG_GENERIQUE if nom == "reecriture" else RANG_GATE
         for lab in labs:
