@@ -5,7 +5,7 @@
 # ${TMPDIR:-/tmp}/vf-90-05-rejeu-suites.txt) ; une suite déjà consignée est sautée ; --neuf vide le fichier.
 # Sorties de suites dans un dossier mktemp (jamais dans le dépôt). bash 3.2.
 set -uo pipefail
-ROOT="$(cd "$(dirname "$0")/../../../../.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../../../../../.." && pwd)"
 NEUF=0
 if [ "${1:-}" = "--neuf" ]; then NEUF=1; shift; fi
 RES="${1:-${TMPDIR:-/tmp}/vf-90-05-rejeu-suites.txt}"
