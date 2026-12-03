@@ -27,8 +27,11 @@
 #                 portée compte (deux sens), leurre en sous-dossier, agent de plugin ; SILENCE — aucune définition (index complet, avec ou sans dossier d'agents),
 #                 juge + manager homonymes, homonymes légitimes entre lab et compte (juge/manager, worker sans Bash/juge : les faux refus de doublons légitimes),
 #                 `agent_type` vide, lien symbolique ignoré ; chaque cas d'incomplétude a son jumeau complet qui se tait
-#   R-G4P-10      P461-D-03 (46.1-07, A3 : noyau) : SubagentHandback et SubagentStop jugés dès que le lab du PROJET de session (CLAUDE_PROJECT_DIR, argument 5 du
-#                 cœur) est adhérent, le cwd du payload étant hors de tout lab ; jumeau : projet hors lab -> silence ; la base de la suite expose un projet NEUTRE
+#   R-G4P-10      P461-D-03 et P461-D-03a (46.1-07, A3) : SubagentHandback et SubagentStop jugés dès que le lab du cwd du payload OU celui du projet de session
+#                 (CLAUDE_PROJECT_DIR, argument 5 du cœur) est adhérent — cwd hors lab et projet adhérent (noyau), cwd adhérent seul, deux labs adhérents (lab de
+#                 jugement = celui du cwd, dérogation du lab du cwd consommée, celle du seul lab du projet non), argument vide, absent ou relatif (repli sur le cwd et
+#                 ligne `gate=REPLI-LAB`), payload sans cwd (lab du projet, jamais le cwd du processus), agent défini dans le seul lab du projet ; silence : aucun lab
+#                 adhérent, projet hors lab, repli hors adhésion, mode auto, lab dev ; la base de la suite expose un projet NEUTRE (cas existants : cwd seul)
 #   R-G4P-14      P461-D-02 (W3) : dossier d'agents EXISTANT mais non listable (racine du lab, racine du compte, sous-dossier, sous-dossier lisible sans droit de
 #                 traverser ; droits retirés par chmod, refus d'accès CONSTATÉ avant les cas) -> jugé aux deux événements ; les mêmes dossiers lisibles et le dossier
 #                 ABSENT -> silence. Accès non refusé (suite exécutée par root) : le cas et son mutant sont SAUTÉS, jamais verts — `SAUT R-G4P-14 <motif>` (et
@@ -45,7 +48,9 @@
 #   rend une portée vide -> R-G4P-14 « racine du lab non listable »), MUT-G4P-ILLISIBLE (`# g4p-illisible` neutralisé -> R-G4P-09 « définition illisible »),
 #   MUT-G4P-RECURSIF (pas de descente dans les sous-dossiers -> R-G4P-09 « leurre en sous-dossier »), MUT-G4P-TOUS-EXCLUS (exclusion dès UN candidat juge ou manager
 #   -> R-G4P-09 « leurre »), MUT-G4P-AUCUNE (aucun candidat : jugé -> R-G4P-09 « 0 définition »),
-#   MUT-G4P-PROJET (`# a3-projet-lu` : l'argument 5 ignoré -> R-G4P-10 « noyau »).
+#   MUT-G4P-PROJET (`# a3-projet-lu` : l'argument 5 ignoré -> R-G4P-10 « noyau »), MUT-G4P-LAB-JUGEMENT (`# a3-lab-jugement` : le projet avant le cwd -> R-G4P-10 « deux
+#   labs adhérents »), MUT-G4P-PROJET-ABSOLU (`# a3-projet-absolu` toujours vrai -> R-G4P-10 « relatif »), MUT-G4P-UNION-LABS (`# a3-union-labs` : seul le lab de jugement
+#   fournit des agents -> R-G4P-10 « agent du seul lab du projet »), MUT-G4P-CWD-PROCESSUS (`# a3-cwd-payload` : repli sur le cwd du processus -> R-G4P-10 « payload sans cwd »).
 # Variables : VF_G4P_SECTIONS=<liste> pour ne rejouer qu'une partie (sections : gram, base, stop, canary, mutants_gram, mutants_base, mutants_stop).
 # Portable GNU/BSD (P45-D-16) : ni `stat -f/-c`, ni `sed -i`, ni `timeout`, ni `readlink -f` ; tout le travail fin est fait par Python (PYBIN).
 # Lançable depuis tout cwd. Piège CI (`bash -e {0}`) : jamais `cmd && { … }` nu.
@@ -1107,17 +1112,67 @@ def cas_a3(ctx, armee, observe, fautes, libelle, cwd, projet, agent="producteur-
 
 
 def controle_g4p_10(ctx, script):
-    """R-G4P-10 (P461-D-03 ; A3, noyau) : SubagentHandback et SubagentStop jugent dès que le lab du projet de session (CLAUDE_PROJECT_DIR, argument 5 du
-    cœur) est adhérent, le cwd du payload étant hors de tout lab. Copie armée (deny / block) puis copie observe (le champ `lab=` du journal), commande sans
-    pré-filtre, chaque rejeu d'un SubagentStop avec son propre `agent_id`. Jumeau : projet hors lab -> silence."""
+    """R-G4P-10 (P461-D-03, P461-D-03a, P461-D-02a ; A3) : SubagentHandback et SubagentStop jugent dès que le lab du cwd du payload OU celui du projet de
+    session (CLAUDE_PROJECT_DIR, argument 5 du cœur) est adhérent. Copie armée (deny / block) puis copie observe (le champ `lab=` du journal), commande
+    sans pré-filtre, chaque rejeu d'un SubagentStop avec son propre `agent_id`. JUGÉS : cwd hors lab et projet adhérent (noyau), cwd adhérent seul,
+    deux labs adhérents (lab de jugement = celui du cwd ; une dérogation G4P posée dans ce lab est consommée, posée seulement dans le lab du projet elle
+    ne l'est pas), CLAUDE_PROJECT_DIR vide, absent ou relatif (repli sur le cwd et ligne `gate=REPLI-LAB`), payload sans cwd et projet adhérent (jugé dans
+    le projet, jamais via le cwd du processus), agent défini seulement dans le lab du projet. SILENCE : aucun des deux labs adhérent (le jumeau du noyau),
+    projet hors lab, payload sans cwd et projet hors lab sous un processus lancé d'un lab adhérent, repli hors adhésion, mode auto (SubagentStop),
+    lab dev (octet vide, aucun fichier créé)."""
     d, o = ctx.copie_forcee(_dossier(ctx, script), "armed"), ctx.copie_forcee(_dossier(ctx, script), "observe")
     fautes = []
-    lab_b = fabriquer_lab(ctx, "g4p-10-b")
+    lab_a, lab_b, lab_c = fabriquer_lab(ctx, "g4p-10-a"), fabriquer_lab(ctx, "g4p-10-b"), fabriquer_lab(ctx, "g4p-10-c")
     hors, hors2 = dossier_neuf(ctx, "hors-lab-g4p-10"), dossier_neuf(ctx, "hors-lab-g4p-10-b")
+    # --- noyau : cwd hors de tout lab, projet adhérent -> jugé dans le projet ; son jumeau : projet hors lab -> silence ---------------------------------
     cas_a3(ctx, d, o, fautes, "noyau (cwd hors lab, projet adhérent : block G4P, lab du projet)", hors, lab_b, attendu=lab_b)
     cas_a3(ctx, d, o, fautes, "jumeau du noyau (cwd hors lab, projet hors lab)", hors, hors2, attendu=None)
+    # --- les deux labs candidats ----------------------------------------------------------------------------------------------------------------
+    cas_a3(ctx, d, o, fautes, "cwd adhérent seul (projet neutre)", lab_a, ctx.neutre, attendu=lab_a)
+    cas_a3(ctx, d, o, fautes, "deux labs adhérents (lab du cwd)", lab_a, lab_b, attendu=lab_a)
+    for evenement in ("SubagentHandback", "SubagentStop"):
+        paire = []
+        for nom in ("cwd", "projet"):
+            paire.append((fabriquer_lab(ctx, "g4p-10-derog-%s-%s-cwd" % (nom, evenement)), fabriquer_lab(ctx, "g4p-10-derog-%s-%s-projet" % (nom, evenement))))
+        (cwd_1, projet_1), (cwd_2, projet_2) = paire
+        rc, out, err = deroger(ctx, cwd_1, "G4P", ("agents/producteur-bash",))
+        rc2, out2, err2 = deroger(ctx, projet_2, "G4P", ("agents/producteur-bash",))
+        if rc != 0 or rc2 != 0:
+            return False, "deroger-gate.sh refuse le scénario : rc=%d/%d %s %s" % (rc, rc2, court(err), court(err2))
+        rc, out, err = jouer_a3(ctx, d, evenement, cwd_1, projet_1, "producteur-bash")
+        attendu_classe = "avertit" if evenement == "SubagentHandback" else "silence"
+        if classer(rc, out) != attendu_classe or err or _consommees(cwd_1, "G4P", 1) != 1 or _consommees(projet_1, "G4P", 1) != 0:
+            fautes.append("dérogation posée dans le lab du cwd %s : passage (%s) et consommation dans ce lab attendus — obtenu %s consommées cwd=%d projet=%d" % (
+                evenement, attendu_classe, classer(rc, out), _consommees(cwd_1, "G4P", 1), _consommees(projet_1, "G4P", 1)))
+        rc, out, err = jouer_a3(ctx, d, evenement, cwd_2, projet_2, "producteur-bash")
+        faute = _attendu_juge(evenement, rc, out, err)
+        if faute or _consommees(projet_2, "G4P", 1) != 0 or _consommees(cwd_2, "G4P", 1) != 0:
+            fautes.append("dérogation posée seulement dans le lab du projet %s : refus attendu, dérogation non consommée — obtenu %s consommées projet=%d" % (
+                evenement, faute or "refus", _consommees(projet_2, "G4P", 1)))
+    # --- repli : argument 5 vide, absent ou relatif -> le lab du cwd seul, une ligne gate=REPLI-LAB (jamais hors adhésion, jamais en mode auto) -----------
+    for nom, valeur in (("vide", ""), ("absent", None), ("relatif", "relatif/projet")):
+        cas_a3(ctx, d, o, fautes, "CLAUDE_PROJECT_DIR %s (repli sur le cwd, ligne REPLI-LAB)" % nom, lab_a, valeur, attendu=lab_a, repli=True)
+        cas_a3(ctx, d, o, fautes, "CLAUDE_PROJECT_DIR %s, cwd hors lab (hors adhésion : aucune ligne)" % nom, hors, valeur, attendu=None)
+    cas_a3(ctx, d, o, fautes, "mode auto, CLAUDE_PROJECT_DIR relatif (SubagentStop : aucun jugement, aucune ligne)", lab_a, "relatif/projet", attendu=None,
+           evenements=("SubagentStop",), mode="auto")
+    # --- payload sans cwd : seul le projet compte, jamais le cwd du processus (sous-processus lancé depuis un lab adhérent) -----------------------------
+    cas_a3(ctx, d, o, fautes, "payload sans cwd, projet adhérent (jugé dans le projet, processus lancé du lab C)", hors, lab_b, attendu=lab_b, avec_cwd=False, proc=lab_c)
+    cas_a3(ctx, d, o, fautes, "payload sans cwd, projet hors lab (le lab du processus n'est pas une source)", hors, hors2, attendu=None, avec_cwd=False, proc=lab_c)
+    # --- union des agents des deux labs ----------------------------------------------------------------------------------------------------------
+    lab_sans_agent = fabriquer_lab(ctx, "g4p-10-sans-agent", agents={})
+    lab_avec_agent = fabriquer_lab(ctx, "g4p-10-avec-agent", agents={"solo-projet": agent_worker("solo-projet")})
+    cas_a3(ctx, d, o, fautes, "agent défini seulement dans le lab du projet (cwd adhérent sans cette définition)", lab_sans_agent, lab_avec_agent, agent="solo-projet",
+           attendu=lab_sans_agent)
+    # --- lab dev : octet vide, aucun fichier créé -------------------------------------------------------------------------------------------------
+    dev, dev2 = fabriquer_lab(ctx, "g4p-10-dev", adherent=False), fabriquer_lab(ctx, "g4p-10-dev-b", adherent=False)
+    avant = (arbre(dev), arbre(dev2))
+    cas_a3(ctx, d, o, fautes, "lab dev (cwd dev, projet dev)", dev, dev2, attendu=None)
+    if (arbre(dev), arbre(dev2)) != avant:
+        fautes.append("lab dev : aucun fichier créé attendu — obtenu %s" % [c for c in arbre(dev) + arbre(dev2) if c not in avant[0] + avant[1]])
     return (not fautes), ("; ".join(fautes[:6]) if fautes else
-                          "jugé aux deux événements : cwd hors lab + projet adhérent (lab du projet) ; silence : projet hors lab")
+                          "jugés aux deux événements : cwd hors lab + projet adhérent (lab du projet), cwd adhérent seul, deux labs adhérents (lab du cwd, dérogation du lab du cwd "
+                          "consommée, celle du seul lab du projet non), repli tracé (argument vide, absent, relatif), payload sans cwd (lab du projet, jamais le cwd du processus), "
+                          "agent défini dans le seul lab du projet ; silence : aucun lab adhérent, projet hors lab, repli hors adhésion, mode auto, lab dev sans fichier créé")
 
 
 # =================================================================================================
@@ -1297,8 +1352,14 @@ def sec_mutants_stop(ctx):
     # exclusion dès qu'UN candidat est juge ou manager (au lieu de TOUS) ; aucun candidat jugé (au lieu de silence) : la ligne suivante devient morte
     tuer(ctx, "G4P-TOUS-EXCLUS", "# g4p-tous-exclus", "if any(role in (\"juge\", \"manager\") for role, _chemin in candidats):  # g4p-tous-exclus", "R-G4P-09", controle_g4p_09)
     tuer(ctx, "G4P-AUCUNE", "# g4p-aucune", "if not candidats:  # g4p-aucune\n        return True", "R-G4P-09", controle_g4p_09)
-    # P461-D-03 (46.1-07) : le mutant du noyau de A3, sur la ligne de son marqueur `# a3-projet-lu`.
+    # P461-D-03 / P461-D-03a (46.1-07) : un mutant par règle de A3, chacun sur la ligne de son marqueur `# a3-*`.
     tuer(ctx, "G4P-PROJET", "# a3-projet-lu", 'projet_lu = ""  # a3-projet-lu', "R-G4P-10", controle_g4p_10)
+    tuer(ctx, "G4P-LAB-JUGEMENT", "# a3-lab-jugement",
+         "jugement = (racine_projet if adherent_projet else (racine_cwd if adherent_cwd else None))  # a3-lab-jugement", "R-G4P-10", controle_g4p_10)
+    tuer(ctx, "G4P-PROJET-ABSOLU", "# a3-projet-absolu", "projet_absolu = True  # a3-projet-absolu", "R-G4P-10", controle_g4p_10)
+    tuer(ctx, "G4P-UNION-LABS", "# a3-union-labs", "agents = [jugement] if jugement is not None else []  # a3-union-labs", "R-G4P-10", controle_g4p_10)
+    tuer(ctx, "G4P-CWD-PROCESSUS", "# a3-cwd-payload",
+         "racine_cwd = racine_lab(cwd_payload if cwd_payload is not None else os.getcwd())  # a3-cwd-payload", "R-G4P-10", controle_g4p_10)
     tuer(ctx, "G4P-CODE2", "                sortie_blocage_subagent(raisons)", "sortie_blocage_subagent(raisons); os._exit(2)", "R-G4P-04", controle_g4p_04)
     # Adhésion forcée vraie : la sortie silencieuse d'un lab non adhérent retirée (la commande rejouée n'a pas son pré-filtre, `cmd_np`)
     tuer(ctx, "G4P-ADHESION", "sys.exit(0)  # non-adherent", "pass", "R-G4P-08", controle_g4p_08)

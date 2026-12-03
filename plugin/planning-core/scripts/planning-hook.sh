@@ -2874,6 +2874,8 @@ def evaluer_g4p(contexte):
     agent_id, agent_type = payload.get("agent_id"), payload.get("agent_type")
     if not (isinstance(agent_id, str) and agent_id != "" and isinstance(agent_type, str) and agent_type != ""):
         return []
+    if contexte.get("repli"):  # a3-observation-repli : l'argument 5 est vide, absent ou non absolu, le lab du cwd seul est jugé (P461-D-03a)
+        observer(Verdict("REPLI-LAB", None, "CLAUDE_PROJECT_DIR absent, vide ou non absolu : lab du cwd seul (P461-D-03a)"), contexte)
     signaux = []
     candidats, incomplet = candidats_g4p(agent_type, contexte.get("racines_agents") or [contexte["racine"]], contexte.get("arg_home"), signaux)
     for signal in signaux:
@@ -3679,7 +3681,7 @@ def cwd_du_payload(brut):
 
 
 def labs_g4p(cwd_brut, arg_projet):
-    """(racine de jugement ou None, racines des agents) pour SubagentHandback et SubagentStop (46.1-07, P461-D-03, P461-D-03a, P461-D-02a).
+    """(racine de jugement ou None, racines des agents, repli) pour SubagentHandback et SubagentStop (46.1-07, P461-D-03, P461-D-03a, P461-D-02a).
     Deux labs candidats : celui du cwd du payload (jamais le cwd du processus) et celui du projet de session (l'argument 5 du cœur, chaîne absolue
     non vide sous la borne de longueur). Le lab de jugement est celui du cwd s'il est adhérent, sinon celui du projet s'il l'est, sinon None
     (silence) ; la racine des agents réunit les racines existantes des DEUX labs, adhérents ou non, dédoublonnées. `repli` vaut vrai quand l'argument
@@ -3693,7 +3695,7 @@ def labs_g4p(cwd_brut, arg_projet):
     adherent_projet = racine_projet is not None and verifier_adhesion(os.path.join(racine_projet, ".planning"))["adherente"]
     jugement = (racine_cwd if adherent_cwd else (racine_projet if adherent_projet else None))  # a3-lab-jugement
     agents = [racine for racine in dict.fromkeys((racine_cwd, racine_projet)) if racine is not None]  # a3-union-labs
-    return jugement, agents
+    return jugement, agents, not projet_absolu  # a3-repli
 
 
 def depart_evenement(payload, evenement, cwd, ecrit):
@@ -3740,10 +3742,10 @@ def main():
         if sans_chemin:
             # Aucun chemin écrit : deux labs candidats, celui du cwd du payload et celui du projet de session (argument 5) ; le cwd du processus n'en est jamais un.
             depart = None
-            racine, racines_agents = labs_g4p(cwd_brut, sys.argv[5] if len(sys.argv) > 5 else "")
+            racine, racines_agents, repli = labs_g4p(cwd_brut, sys.argv[5] if len(sys.argv) > 5 else "")
             adherent = racine is not None
             autres = []
-            extra_g4p = {"racines_agents": racines_agents}
+            extra_g4p = {"racines_agents": racines_agents, "repli": repli}
         else:
             depart = depart_evenement(payload, evenement, cwd, ecrit)  # racine-depart evt-depart
             racine = racine_lab(depart)
