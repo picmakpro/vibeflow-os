@@ -323,6 +323,19 @@ une tâche de **constat** (lecture + commande) et s'arrête (`blocked`, jamais d
   scripts. Module `opencode` : entrée de `CHANGELOG.md` de la Phase 92 sous la version posée par la Phase 90. **Aucune
   release racine** (OC-D-13, `CLAUDE.md` « Quand publier »).
 
+### Amendements issus du plan-check (2026-12-03)
+
+- **P92-D-04bis (amende P92-D-04).** `VF_RUNTIME` existe déjà dans le dépôt avec les valeurs `codex` et `kimi-code`
+  (`plugin/_internal/runtime-cli-dispatch.sh` l. 16 et 97 : override de détection). Les rejeter casserait
+  `/vf-update` sur un poste Codex, contre la garantie « zéro régression » de P92-D-04. Valeurs acceptées :
+  `claude` (défaut), `opencode`, `codex`, `kimi-code` ; `codex` et `kimi-code` gardent **exactement** le
+  comportement par défaut de `ensure-deps.sh` et `gsd-run.sh` ; toute autre valeur → erreur d'usage (64). Cette
+  précision est celle du plan 92-01 (justifiée, mesurée sur le dépôt).
+- **P92-D-10bis (traçabilité d'OCED-24).** Le texte d'OCED-24 cite `small_model` (forme V1) ; la clé réellement
+  écrite est `agents.title.model` (forme V2 native, mesurée, doc `migrate-v1` : « `small_model` becomes the `model`
+  selection for the built-in `title` agent »). C'est la même fonction (modèle des titres) sous la clé de la ligne
+  OpenCode visée ; à consigner au SUMMARY du plan 92-05 pour la vérification de phase.
+
 ### Hypothèses retenues faute de mesure (à confirmer en Phase 93)
 
 - **P92-H-01** : le plugin 91 injecte `VF_PLUGIN_ROOT` et `VF_RUNTIME` (I-91-a) ; sinon le plan 92-06 le pose.
