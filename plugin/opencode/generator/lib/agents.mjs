@@ -214,3 +214,61 @@ export function checkAgentForm(id, text, entry, opts = {}) {
   }
   return out;
 }
+
+// Découvre les agents sources du périmètre dans l'instantané (<module>/AGENT.md et <module>/agents/*.md)
+// et les classe : `generated` (id présent dans topology.agents, hors primaire) ou `composed` (clé de
+// perimeter.composed). Lève sur un nom inconnu, un id en double ou un total ≠ perimeter.expected.agentSources.
+export function planAgents(snapshot, perimeter, topology) {
+  const mods = new Set(perimeter.modules);
+  const found = [];
+  for (const [rel, f] of snapshot) {
+    const parts = rel.split('/');
+    if (!mods.has(parts[0])) continue;
+    const isAgentMd = parts.length === 2 && parts[1] === 'AGENT.md';
+    const isAgentsDir = parts.length === 3 && parts[1] === 'agents' && parts[2].endsWith('.md');
+    if (!isAgentMd && !isAgentsDir) continue;
+    const p = splitFrontmatter(f.bytes.toString('utf8'));
+    const name = fieldValue(p, 'name');
+    if (typeof name !== 'string' || name === '') throw new Error(`agents: source sans name (${rel})`);
+    found.push({ name, source: rel });
+  }
+  found.sort((a, b) => cmp(a.source, b.source));
+  const seen = new Set();
+  const generated = [];
+  const composed = [];
+  for (const { name, source } of found) {
+    if (seen.has(name)) throw new Error(`agents: nom d'agent en double (${name}, ${source})`);
+    seen.add(name);
+    if (perimeter.composed[name] !== undefined) {
+      composed.push({ name, source, composedInto: perimeter.primary, role: perimeter.composed[name] });
+    } else if (topology.agents[name] !== undefined && name !== perimeter.primary) {
+      generated.push({ id: name, source });
+    } else {
+      throw new Error(`agents: source ${name} (${source}) inconnue de topology.json et de perimeter.composed`);
+    }
+  }
+  const expected = perimeter.expected.agentSources;
+  if (found.length !== expected) throw new Error(`agents: ${found.length} sources trouvées, ${expected} attendues`);
+  if (generated.length + composed.length !== expected) throw new Error('agents: partition 8 + 4 incomplète');
+  const missing = Object.keys(topology.agents).filter((id) => id !== perimeter.primary && !generated.some((g) => g.id === id));
+  if (missing.length > 0) throw new Error(`agents: aucune source pour ${missing.join(', ')}`);
+  if (composed.length !== Object.keys(perimeter.composed).length) throw new Error('agents: source composée manquante');
+  return { generated, composed };
+}
+
+// Rôles-références (sources composées) : corps sans frontmatter, notice en tête si déclenchée, réécrit.
+// Rend Map<'references/opencode-roles/<rôle>.md', texte>.
+export function buildRoleReferences({ snapshot, composed, rewriter, noticeTriggers, noticeText, exceptionLinesByPath = {} }) {
+  const out = new Map();
+  for (const c of composed) {
+    const sourceText = snapshot.get(c.source).bytes.toString('utf8');
+    const p = splitFrontmatter(sourceText);
+    const dist = `references/opencode-roles/${c.role}.md`;
+    const blocks = needsNotice(sourceText, noticeTriggers) ? [noticeText.trim()] : [];
+    const headerLines = blocks.reduce((n, b) => n + b.split('\n').length + 1, 0);
+    const prot = bodyProtected(exceptionLinesByPath[dist], headerLines, p.body.split('\n').length, dist, -1);
+    const body = rewriteText(p.body, rewriter, prot);
+    out.set(dist, assembleDocument({ frontmatter: '', blocks, body }));
+  }
+  return out;
+}
