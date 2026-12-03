@@ -1,0 +1,47 @@
+// mutate-dist.mjs — aide de la suite test-opencode-dist.sh (pas une suite : nom sans .test.mjs).
+// usage : node mutate-dist.mjs <dist copié> <mutation> [fichier d'exceptions à écrire]
+// Les fausses clés sont fabriquées par concaténation : aucune clé littérale dans ce fichier.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const [dist, mut, extra] = process.argv.slice(2);
+const rd = (p) => readFileSync(join(dist, p), 'utf8');
+const wr = (p, s) => writeFileSync(join(dist, p), s);
+const edit = (p, fn) => wr(p, fn(rd(p)));
+const lines = (n) => 'ligne de bourrage\n'.repeat(n);
+const CONTRACT = '## Contrat de fin (édition OpenCode)';
+const KEY = {
+  openrouter: () => ['sk', 'or', 'v1'].join('-') + '-' + 'a'.repeat(64),
+  deepseek: () => 'sk-' + 'b'.repeat(32),
+  moonshot: () => 'sk-' + 'C'.repeat(44),
+  zhipu: () => 'd'.repeat(32) + '.' + 'E'.repeat(16),
+  venice: () => ['VENICE', 'INFERENCE', 'KEY'].join('_') + '_' + 'Z'.repeat(20),
+};
+const TARGET = 'references/conductor-references/team-kernel.md';
+const M = {
+  task: () => edit('agents/vf-coder.md', (s) => s.replace(/\n---\n/, '\n  - action: task\n    resource: "*"\n    effect: allow\n---\n')),
+  model: () => edit('agents/vf-reviewer.md', (s) => s.replace('mode: subagent', 'mode: subagent\nmodel: venice/x')),
+  'primaire-deux': () => edit('agents/vf-auditer.md', (s) => s.replace('mode: subagent', 'mode: primary')),
+  'primaire-aucun': () => edit('agents/vibeflow.md', (s) => s.replace('mode: primary', 'mode: subagent')),
+  'primaire-lignes': () => edit('agents/vibeflow.md', (s) => s + lines(301)),
+  'agent-lignes': () => edit('agents/vf-crafter.md', (s) => s.replace(CONTRACT, lines(301) + CONTRACT)),
+  steps: () => edit('agents/vf-design-judge.md', (s) => s.replace(/steps: \d+/, 'steps: 0')),
+  hidden: () => edit('agents/vf-coder.md', (s) => s.replace('hidden: true\n', '')),
+  'contrat-fin': () => edit('agents/vf-reviewer.md', (s) => s + 'une ligne après le contrat\n'),
+  profondeur: () => edit('agents/vf-crafter.md', (s) => s.replace(/\n---\n/, '\n  - action: subagent\n    resource: "vf-coder"\n    effect: allow\n---\n')),
+  'skill-lignes': () => edit('skills/vf-dev/SKILL.md', (s) => s + lines(501)),
+  residu: () => edit('commands/vf-audit.md', (s) => s + 'AskUserQuestion\n'),
+  'exception-perimee': () => writeFileSync(extra, JSON.stringify({ exceptions: [{ path: 'commands/vf-audit.md', line: 1, tokens: ['.claude/'], motif: 'entrée périmée volontaire' }] })),
+  'source-sans-cible': () => {
+    const m = JSON.parse(rd('manifest.json'));
+    const e = m.agents.find((a) => a.source === 'plugin/dev-orchestrator/agents/vf-coder.md');
+    delete e.target;
+    wr('manifest.json', JSON.stringify(m, null, 2) + '\n');
+  },
+};
+for (const k of Object.keys(KEY)) M[`cle-${k}`] = () => edit(TARGET, (s) => s + `${KEY[k]()}\n`);
+if (!M[mut]) {
+  console.error(`mutation inconnue ${mut}`);
+  process.exit(2);
+}
+M[mut]();

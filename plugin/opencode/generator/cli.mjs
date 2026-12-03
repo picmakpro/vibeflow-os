@@ -2,6 +2,7 @@
 // cli.mjs — générateur d'artefacts OpenCode (P90-D-08).
 //   generate   [--out <dir>] [--source-root <plugin>]          écrit dist/ (exit 0 · 1 erreur ou sortie refusée · 2 usage)
 //   check-drift [--dist <dir>] [--source-root <plugin>]        compare la sortie du générateur à dist/ (0 · 1 dérive · 2 usage · 3 indéterminé)
+//   verify     [--dist <dir>] [--source-root <plugin>] [--exceptions <fichier>]  gate de forme (0 · 1 refus `REFUS <code> <chemin> — <détail>` · 2 · 3)
 //   convert <source.md> [--dist <dir>] [--source-root <plugin>] corps converti sur stdout, digest sur stderr (0 · 1 · 2 · 3 non mesuré)
 // Zéro dépendance. Le gate de fidélité et le gate de dérive sont des enveloppes de ces sous-commandes.
 
@@ -9,7 +10,10 @@ import { realpathSync, mkdtempSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve, relative, sep } from 'node:path';
 import { tmpdir } from 'node:os';
-import { buildDist, writeDist } from './build.mjs';
+import { buildDist, writeDist, loadConfig } from './build.mjs';
+import { verifyDist } from './lib/verify.mjs';
+import { loadSnapshot } from './lib/fsutil.mjs';
+import { validateExceptions } from './lib/rewrite.mjs';
 import { readTree, readText, pathExists, cmpCodeUnits } from './lib/fsutil.mjs';
 import { findHomologue } from './lib/manifest.mjs';
 import { formatDigest } from './lib/agents.mjs';
@@ -28,7 +32,7 @@ function isMainModule() {
   }
 }
 
-const USAGE = 'usage: cli.mjs generate [--out <dir>] [--source-root <plugin>] | check-drift [--dist <dir>] [--source-root <plugin>] | convert <source.md> [--dist <dir>] [--source-root <plugin>]';
+const USAGE = 'usage: cli.mjs generate [--out <dir>] [--source-root <plugin>] | check-drift [--dist <dir>] [--source-root <plugin>] | verify [--dist <dir>] [--source-root <plugin>] [--exceptions <fichier>] | convert <source.md> [--dist <dir>] [--source-root <plugin>]';
 
 function parseArgs(argv, allowed, positional) {
   const opts = {};
@@ -109,6 +113,33 @@ function cmdCheckDrift(argv) {
   }
 }
 
+function cmdVerify(argv) {
+  const a = parseArgs(argv, ['--dist', '--source-root', '--exceptions'], 0);
+  if (a.error) return usageExit(a.error);
+  const pluginRoot = resolve(a.opts['source-root'] || DEFAULT_PLUGIN);
+  const dist = resolve(a.opts.dist || DEFAULT_DIST);
+  try {
+    if (!pathExists(dist) || !pathExists(join(dist, 'manifest.json'))) throw new Error(`dist ou manifeste absent (${dist})`);
+    const cfg = loadConfig(MODULE_ROOT);
+    const exceptions = a.opts.exceptions ? validateExceptions(JSON.parse(readText(resolve(a.opts.exceptions)))) : cfg.exceptions;
+    const refus = verifyDist({
+      distFiles: readTree(dist),
+      manifest: JSON.parse(readText(join(dist, 'manifest.json'))),
+      topology: cfg.topology,
+      perimeter: cfg.perimeter,
+      rules: cfg.rules,
+      exceptions,
+      snapshot: loadSnapshot(pluginRoot, cfg.perimeter),
+      endContract: cfg.templates.endContract,
+    });
+    for (const r of refus) console.log(`REFUS ${r.code} ${r.path} — ${r.detail}`);
+    return refus.length > 0 ? 1 : 0;
+  } catch (e) {
+    console.error(`verify: INDÉTERMINÉ — ${e.message}`);
+    return 3;
+  }
+}
+
 function cmdConvert(argv) {
   const a = parseArgs(argv, ['--dist', '--source-root'], 1);
   if (a.error) return usageExit(a.error);
@@ -168,6 +199,7 @@ export function main(argv) {
   const [cmd, ...rest] = argv;
   if (cmd === 'generate') return cmdGenerate(rest);
   if (cmd === 'check-drift') return cmdCheckDrift(rest);
+  if (cmd === 'verify') return cmdVerify(rest);
   if (cmd === 'convert') return cmdConvert(rest);
   return usageExit(cmd ? `sous-commande inconnue ${cmd}` : '');
 }
