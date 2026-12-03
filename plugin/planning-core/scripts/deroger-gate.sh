@@ -29,6 +29,8 @@
 #
 # Limite déclarée (T-45-34) : la commande ne peut pas savoir qui la lance ; `--qui` est déclaratif.
 set -u
+# Mode UTF-8 inconditionnel sous -I (qui ignore PYTHON*), Windows cp1252 compris (#153) : forme courte commune, vérifiée par check-python-isolation.sh.
+PYX="-Xutf8"
 
 PYBIN=python3
 case "$(command -v python3 2>/dev/null)" in
@@ -42,7 +44,7 @@ case "$(command -v python3 2>/dev/null)" in
     ;;
 esac
 
-"$PYBIN" -I -S - "$@" <<'PY_DEROGER_GATE_EOF'
+"$PYBIN" -I $PYX -S - "$@" <<'PY_DEROGER_GATE_EOF'
 import datetime
 import hashlib
 import json

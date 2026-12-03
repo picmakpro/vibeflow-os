@@ -71,9 +71,16 @@ Les trois bundles ont leur page dédiée : [bundles-metier.md](./bundles-metier.
 et s'il faut seulement en choisir un, c'est le sujet de
 [choisir-ses-modules.md](./choisir-ses-modules.md).
 
+À part de ces trois bundles métier, un module existe sur le disque sans figurer dans ce catalogue :
+**`product-team-bundle`**, l'équipe produit (BRIEF, PRD, juge `prd-gate`). Il n'est proposé ni ici ni
+dans les presets tant que son `module.json` dit `proposable:false`. Ce n'est pas une barrière :
+l'engine d'installation ignore cette clé, donc `install --all` le pose, comme une installation qui
+le nomme. Sur `install --all`, il est visible aux postes product et solo, pas au poste dev ; un
+poste est une vue, pas un droit.
+
 ## Les capacités spécialisées et la documentation
 
-Ces cinq-là s'ajoutent au cas par cas. Deux d'entre eux portent un **statut expérimental** déclaré
+Ces six-là s'ajoutent au cas par cas. Deux d'entre eux portent un **statut expérimental** déclaré
 dans leur propre `module.json` — c'est dit ici parce que ça change ce que tu peux en attendre.
 
 - **`software-architecture`** — la doctrine d'architecture. Elle s'invoque quand tu crées ou
@@ -87,6 +94,12 @@ dans leur propre `module.json` — c'est dit ici parce que ça change ce que tu 
   que le module attend son premier run réellement vert pour perdre ce statut.
 - **`mobile-test-team`** *(expérimental)* — la boucle autonome au-dessus du précédent : teste,
   corrige, re-teste jusqu'au vert ou jusqu'à épuisement du budget. Il dépend de `mobile-test`.
+- **`cockpit`** — le cockpit local du lab, ouvert en tapant `/vf-cockpit`. Une page web en lecture
+  seule, sur ta machine, dit où en est le lab (jalons, phases, plans, exigences, missions, qui
+  travaille en ce moment), répond à tes questions et cartographie le code. Une seconde surface, la
+  pane `/vf-signal` dans ta session Claude Code, montre le même état dans le terminal (mission,
+  équipe, vue macro, retard sur `main`, un bouton qui ouvre la page web). Elle ne fait aucun appel
+  sortant hors l'agent qui répond aux questions, et tous les postes la voient.
 - **`reference`** — le module de documentation. Il ne pose ni agent ni script : il apporte la
   méthodologie VibeFlow et ses patterns d'architecture, à lire quand tu veux comprendre *pourquoi*
   le framework est fait comme ça.

@@ -1,5 +1,28 @@
 # CHANGELOG — reference
 
+## [v2.6.0] — 2026-10-29 (champ Role des registres) — publiée dans v2.74.0
+
+**Minor** (capacité neuve : les gabarits de registres nomment le poste de l'auteur ; Phase 61, P61-D-07, mandat Samuel, /vf-auto session principale, 2026-10-29 ; aucune release racine, elle reste un geste du manager après merge) :
+
+- **Ligne `**Role**` dans les gabarits source** `methodology/templates/memory/{decisions,learnings,blockers}-template.md` : une ligne ajoutée à la fin du bloc de champs du squelette d'entrée, aucune retirée. Valeur = sortie de `vf-role.sh get` (`solo`, `product` ou `dev`), ligne omise si le poste est illisible, jamais `solo` par défaut ; optionnelle en lecture. Source modifiée avant les copies de `consolidator` (règle SYNC) ; preuve et consommateurs : `plugin/consolidator/scripts/tests/test-registres-role.sh`.
+
+## [v2.5.9] — 2026-10-29 (références mortes à `vibeflow-update.sh`) — publiée dans v2.72.0
+
+**Patch** (documentation seule) — références mortes à `vibeflow-update.sh` remplacées par `/vibeflow-install` / `/vf-update` dans le README (#166).
+
+## [v2.5.8] — 2026-10-20 (isolation de l'interpréteur Python, hotfix H-1, correctif de revue H6) — non publiée
+
+**Patch** (correctif de sécurité ; hotfix décidé par arbitrage Samuel, AskUserQuestion session principale, 2026-10-20 ; publiée dans v2.70.1) :
+
+- **Template `methodology/templates/skills/agent-density-auditor`** (`SKILL.md`, `references/migration_patterns.md`) : le script `plan_migration.py` se lance par le chemin du skill (`"${CLAUDE_SKILL_DIR}/scripts/…"`) avec `-I`, jamais un `scripts/` relatif au dossier courant du lab (un lab cloné pourrait y poser le sien). Instruction en prose exécutée par un modèle, hors du balayage du gate.
+
+## [v2.5.7] — 2026-10-06 (classe d'invocation des templates de skills, Phase 41.4)
+
+**Patch** — les quatre `SKILL.md` de `methodology/templates/skills/` (`agent-density-auditor`,
+`debugger`, `metier-orchestration`, `safe-execute`) déclarent leur classe d'invocation
+(`vf-invocation: model`, vérifiée par `check-skills.sh --callers-root`, POCK-07, P414-D-01) ;
+aucun changement de comportement.
+
 ## [v2.5.6] — 2026-09-17 (hotfix v2.63.2 — profondeur de spawn B1/B2)
 
 **Patch** :

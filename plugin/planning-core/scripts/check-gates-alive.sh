@@ -83,6 +83,8 @@
 # Le rejeu n'écrit rien hors de son dossier mktemp (HOME du script de hook conservé en lecture,
 # XDG_CACHE_HOME redirigé), supprimé en sortie ; il n'a lieu que dans une session adhérente.
 set -uo pipefail
+# Mode UTF-8 inconditionnel sous -I (qui ignore PYTHON*), Windows cp1252 compris (#153) : forme courte commune, vérifiée par check-python-isolation.sh.
+PYX="-Xutf8"
 
 HOOK=0
 COUV=0
@@ -143,7 +145,7 @@ IN=""
 if [ "$COUV" -eq 0 ] && [ ! -t 0 ]; then IN="$(cat)"; fi
 
 # shellcheck disable=SC2086
-$PY_INVOKE -I -S - "$SCRIPT_DIR_SELF" "$SETTINGS" "$IN" "$COUV" "$REFERENCE" <<'PY_CHECK_GATES_ALIVE_EOF'
+$PY_INVOKE -I $PYX -S - "$SCRIPT_DIR_SELF" "$SETTINGS" "$IN" "$COUV" "$REFERENCE" <<'PY_CHECK_GATES_ALIVE_EOF'
 import json
 import os
 import re

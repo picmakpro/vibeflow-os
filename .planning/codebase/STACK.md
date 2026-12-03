@@ -2,6 +2,8 @@
 
 **Analysis Date:** 2026-10-02
 
+> Versions gouvernance renumérotées à la resynchronisation du 2026-12-03 : le `planning-core` de la Phase 45 passe de « v2.9.0 » à v2.11.0 (la v2.9.0 est celle de `main`).
+
 ## Nature du repo
 
 Repo de **distribution** du plugin Claude Code VibeFlow (marketplace + plugin à modules
@@ -147,7 +149,7 @@ avec `plugin/.claude-plugin/plugin.json` (`"version": "2.67.1"`),
 | Module | Version | Module | Version |
 |---|---|---|---|
 | `plugin/conductor/` (mandatory) | v1.45.1 | `plugin/kpi-analyst/` | v1.0.6 |
-| `plugin/planning-core/` | **v2.9.0 (sans release)** | `plugin/mobile-test/` | v1.0.2 |
+| `plugin/planning-core/` | **v2.11.0 (sans release)** | `plugin/mobile-test/` | v1.0.2 |
 | `plugin/dev-orchestrator/` | v2.25.0 | `plugin/mobile-test-team/` | v1.4.6 |
 | `plugin/design-orchestrator/` | v1.5.11 | `plugin/audit-architecture/` | v1.0.3 |
 | `plugin/validator/` | v1.3.5 | `plugin/infrastructure-audit/` | v1.3.2 |
@@ -156,9 +158,9 @@ avec `plugin/.claude-plugin/plugin.json` (`"version": "2.67.1"`),
 | `plugin/reference/` | v2.5.6 | `plugin/growth-bundle/` | v2.0.12 |
 | `plugin/business-pilot-bundle/` | v2.0.13 | | |
 
-**`planning-core` v2.9.0 n'est pas publié.** Le tag `v2.67.1` embarque `planning-core` v2.7.2
+**`planning-core` v2.11.0 n'est pas publié.** Le tag `v2.67.1` embarque `planning-core` v2.7.2
 (`git show v2.67.1:plugin/planning-core/VERSION`) ; la v2.8.0 (Phase 44, moteur de recalcul) est
-mergée sur `main` sans release, la v2.9.0 (Phase 45, hook central par rôle et gates d'écriture)
+mergée sur `main` sans release, la v2.11.0 (Phase 45, hook central par rôle et gates d'écriture)
 est sur la branche `gouvernance/phase-45-execution`. Aucune release tant que le périmètre n'est
 pas arbitré : une release ne se déclenche que pour une évolution fonctionnelle (CLAUDE.md « Quand
 publier », `docs/ADR.md` § ADR-073). Ne PAS bumper `VERSION` racine pour embarquer

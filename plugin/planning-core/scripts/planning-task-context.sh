@@ -16,6 +16,8 @@
 #
 # Câblage (posé à l'install du module) : UserPromptSubmit → bash planning-task-context.sh
 set -uo pipefail
+# Mode UTF-8 inconditionnel sous -I (qui ignore PYTHON*), Windows cp1252 compris (#153) : forme courte commune, vérifiée par check-python-isolation.sh.
+PYX="-Xutf8"
 
 # Lab à compartiments uniquement (sinon le digest mono du SessionStart suffit).
 [ -f ".planning/INDEX.md" ] || exit 0
@@ -30,7 +32,7 @@ esac
 
 INPUT="$(cat)"
 
-printf '%s' "$INPUT" | "$PYBIN" -c '
+printf '%s' "$INPUT" | "$PYBIN" -I $PYX -c '
 import json, sys, glob, os, re
 
 MAX_LINES = 40

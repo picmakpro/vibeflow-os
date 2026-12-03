@@ -1,5 +1,366 @@
 # Changelog — conductor
 
+## [v1.53.2] — 2026-11-05 (non publié : garde machine « workers orphelins »)
+
+**Patch** (aucune release racine : elle sera groupée) : un worker (`vf-coder` en tête) rendait la main pendant qu'une commande Bash tournait en fond (souvent basculée automatiquement par le timeout Bash), et ni lui ni son manager ne pouvaient l'arrêter : leur allowlist `tools:` ne déclarait pas `TaskStop` (mesuré : `No such tool available: TaskStop`). Le lot doctrine/agents ajoute `TaskStop` aux agents ; ce patch pose la garde qui empêche la régression (arbitrage Samuel, AskUserQuestion session principale, 2026-11-05, A1).
+
+- **`check-agents.sh`** : nouvelle règle BLOQUANTE (même palier que les invariants de forme, tous modes, ligne d'appel unique `errors.extend(invariant_taskstop(`) : un agent distribué dont `tools:` est une liste explicite contenant `Bash` (nu ou à spécifieur) ou `Agent`/`Task` (nu ou à allowlist) DOIT déclarer `TaskStop`. Message nommant l'agent et la raison (fin de tour avec tâche de fond impossible à arrêter). Exempts : `tools:` absent ou `tools: *` / `All tools` (héritage de tout) ; aucune exception par nom d'agent. Mêmes tokenizer et analyse pure que les autres invariants (`extract_raw_field`, `tokenize_field`, `parse_token`).
+- **`tests/test-check-agents.sh`** : cas T121a-h (rouge `Read, Bash`, vert avec `TaskStop`, `Agent(...)` sans Bash, `Bash(git:*)`, liste bloc `Task(...)`, exemptions `tools:` absent/`*`, ni Bash ni Agent) et mutant MUT-TS (ligne d'appel neutralisée : rc 1 → 0). Les fixtures préexistantes qui portaient Bash ou Agent(...) reçoivent `TaskStop` (rc et assertions inchangés). Les cas qui lisent l'arbre réel (T91, T94, T95, T96, T102, T108) rougissent tant que les 15 agents distribués avec Bash ou Agent(...) ne déclarent pas `TaskStop` : c'est le gate qui travaille, ils reverdissent avec le lot agents.
+- **Correctifs de revue (même version, aucun bump)** : `tests/test-guard-agent-write.sh` — les trois fixtures reçoivent `TaskStop` et la fixture « memory sans Write/Edit » reçoit `effort: medium`, pour que T2 ne rougisse que par la règle memory (mutant : règle neutralisée → T2 et T3 rouges) ; `tests/test-check-agents.sh` T27 — fixture `Agent(), TaskStop` et vérification du message « allowlist vide » (mutant : message changé → T27 rouge) ; `driver-lock.sh` — le message de `reclaim` et les commentaires du registre ne prescrivent plus `ListAgents`/arrêt par le manager : l'arrêt passe par la session principale (`team-kernel.md` § Fin de tour inerte) ; `README.md` et `team-kernel.md` alignés.
+- **`references/team-kernel.md`** : règle de fin de tour inerte — un worker ne rend jamais la main avec une tâche de fond vivante, un manager arrête ses enfants avant de rendre ; voir le lot doctrine.
+
+## [v1.53.1] — 2026-11-05 (non publié : /vf-update propose les modules nouveaux du catalogue)
+
+**Patch** (aucune release racine : elle sera groupée) : `/vf-update` ne mettait à jour que les modules du registre et ne disait rien d'un module apparu dans une release — `cockpit` (v2.75.0) manquait ainsi chez tout utilisateur mis à jour en v2.75.x.
+
+- **`vf-update-run.sh`** : après `update --all`, liste par scope les modules du catalogue posé absents du registre et jamais proposés, sans rien poser : `NOUVEAU_MODULE scope=<s> <module>=<version> deps=<a,b|->` (format stable ; `deps` = fermeture des `requires` non posée dans ce scope, `?` si non calculable). Mode neuf `offer <user|project> [module ...]` : calcule d'abord les modules présentés (`new-modules`), pose les cochés (`install --with-deps`), puis n'inscrit QUE les présentés ; `new-modules` en échec = rien posé ni inscrit ; nom de module hors `[a-z0-9-]` refusé, scope inconnu exit 64.
+- **Engine** (`vibeflow-update.sh`, verbes `new-modules` et `mark-offered`, fichier `scripts/.vibeflow-offered`) : `new-modules` écarte les modules `proposable:false`, lit le poste du lab (`vibeflow-role`, via `vf-role.sh` du cache) quand `VF_ROLE` est vide (fichier illisible = erreur, jamais « visible ») et n'efface rien du comportement d'install/update/uninstall ; un module posé dans l'autre scope (user <-> project) n'est jamais proposé ici. `mark-offered <module>...` inscrit les seuls présentés (union avec l'existant) ; `mark-offered --pending` inscrit ce que `new-modules` listerait.
+- **Skill `vf-update`** : étape 4d, une question par module (4 au plus par appel), une option par scope listé sans présélection, « pose aussi : <deps> », « Pas maintenant » ; jamais d'installation d'office (ADR-031).
+- **Skill `installer`** : en fin de pose, `mark-offered --pending` : un lab neuf ne revoit pas au premier `/vf-update` les modules qu'il a écartés à l'install.
+- **Retraits** : le moteur ne les traçait pas (`uninstall` retire seulement la ligne du registre) ; la trace minimale `scripts/.vibeflow-offered` fait qu'un module refusé, accepté puis retiré n'est jamais reproposé. Limite : un retrait antérieur à ce correctif n'a laissé aucune trace, ses modules sont proposés une fois.
+- **Arbitrages** : BL35-Q1 « Proposer une seule fois » (BL35-Q1-bis : `/vibeflow-install` inscrit le catalogue présenté), BL35-Q2 « Jamais en double », BL35-Q3 « Les nommer dans l'option » (Samuel, AskUserQuestion en session principale, 2026-11-05).
+- **Durcissements après revue et audit** : `mark-offered` n'écrit jamais à travers un lien symbolique (ni `scripts/.vibeflow-offered` ni son temporaire : refus, rc≠0, rien d'écrit ; création exclusive), ne recopie de l'ancien état que les lignes qui sont des noms de module valides, traite un nom hors catalogue pareil quelle que soit sa position et ne laisse aucun `.vibeflow-offered.tmp` en cas d'échec (état illisible compris) ; `mark-offered --pending` sort en rc≠0 quand le calcul échoue. `scripts/.vibeflow-offered` rejoint la liste close des exclusions testée au grain unité (T5b de `test-manifest.sh`). `vf-update-run.sh offer` : un module demandé hors de l'ensemble présenté est refusé avec message, jamais posé ; une pose en échec rend un code non nul et nomme le module (l'inscription des présentés ne change pas) ; `run_scope` distingue un calcul en échec (`NOUVEAUX_MODULES_ERREUR scope=<s>`, la mise à jour déjà faite n'est pas remise en cause) de « rien à proposer », et l'étape 4d de la skill demande de le signaler à l'humain. L'en-tête d'usage du moteur dit que `new-modules` et `mark-offered --pending` lisent le poste.
+- **Relève 3 (arbitrages BL35-A1..A4, Samuel, AskUserQuestion session principale, 2026-11-05)** : BL35-A1 une pose en échec dans `offer` est dé-marquée (`vibeflow-update.sh unmark-offered`, même primitive sûre que `mark-offered` : lien symbolique refusé, lignes filtrées, aucun `.tmp` résiduel) et le module revient au prochain `/vf-update` ; BL35-A2 en scope project (et local), `scripts/.vibeflow-offered` est un état du poste, ignoré par git (règle `.claude/scripts/.vibeflow-offered` posée avant le fichier, comme `vibeflow-role`), scope user inchangé ; BL35-A3 `offer` sort non nul sur un nom refusé, un module non présenté, une pose en échec, une inscription ou un dé-marquage en échec ; BL35-A4 `mark_installed` (registre `.vibeflow-installed`, aussi appelé par le rollback `INCONSISTENT:…`) refuse le lien symbolique (registre et temporaire), crée le temporaire en exclusif et ne recopie que les lignes `<module>=<version>` (famille HIGH de CONCERNS.md:144).
+- **Relève 4 (BL35-A3, « Échec dans les deux cas », Samuel, AskUserQuestion session principale, 2026-11-05)** : `offer` traite une pose vide comme un échec — `install --with-deps` rend rc 0 sur une dépendance inconnue sans rien poser ; le module absent du registre du scope après la pose est dé-marqué et `offer` sort en rc≠0 (témoin N16f, chemin réel).
+- **Relève 5 (BL35-A5, « Corriger dans la même PR (Recommandé) », Samuel, AskUserQuestion session principale, 2026-11-05)** : `mark_uninstalled` (atteint par `uninstall` et `update --all`) passe par la même primitive durcie que `mark_installed` (`_registry_rewrite`) — lien symbolique refusé (registre et `.tmp`), création exclusive, lignes filtrées au format du registre ; registre illisible ou répertoire refusé (rc≠0, rien d'écrit) au lieu d'effacer les autres modules en silence ou de ranger le temporaire dans le répertoire. Témoins N17.
+- **Relève 6 (Samuel, AskUserQuestion session principale, 2026-11-05)** : BL35-R5-S1 « Refuser une version vide (Recommandé) » — `mark_installed` refuse une version vide (un `VERSION` de module vide faisait dire « installé » rc 0 sans ligne au registre), témoin N17i et mutant ; BL35-R5-S4 « L'acter (Recommandé) » — une réécriture du registre (`install`, `uninstall`, `update --all`) ne conserve que les lignes au format `<module>=<version>` (et `INCONSISTENT:…`) : une ligne écrite à la main hors de ce format est supprimée, sans message. Le registre est écrit par la machine.
+- **Relève 7 (Samuel, AskUserQuestion session principale, 2026-11-06 : « Corriger dans la release (Recommandé) »)** : le registre versionné en CRLF (checkout Windows, `core.autocrlf=true`) est lu comme en LF, et `scripts/.vibeflow-offered` (ignoré par git) de la même façon — `strip_final_cr` retire le seul `\r` final avant le filtre de format dans `_registry_rewrite`, `mark_offered`, `unmark_offered`, `new-modules`, ainsi que dans `module_version_installed` et la capture `.version` du backup ; sans cela, depuis la relève 3 la première pose ou mise à jour réduisait le registre à une ligne et `update --all` s'arrêtait (« n'est pas installé »). Écriture en LF, lignes invalides toujours rejetées (`a=b=c`, valeur à espace, vide, majuscules, `\r` au milieu). Cas N18a-h de `test-vibeflow-update-nouveaux-modules.sh`.
+- **Suites** : `test-vibeflow-update-nouveaux-modules.sh` (engine + bout en bout avec le vrai engine ; chaque cas exige rc=0 et des lignes `module=vX`) et contrôles du mode `offer` dans `test-vf-update.sh`.
+
+## [v1.53.0] — 2026-11-03 (verrou de driver par phase) — non publié
+
+**Minor** (capacité neuve ; aucune release racine, elle sera groupée). Règle de Samuel (session principale Claude Code, 2026-11-03) : « la regle est de parallèliser le plus possible, pas de regle "1 seul manager" on lance autant d'agent et sous agent qu'on peut. Plusieur worktree peuvent etre necessaire » ; arbitrage (AskUserQuestion, session principale, 2026-11-03) : « Un verrou par phase (Recommandé) ».
+
+- **`driver-lock.sh --ws=<sujet> --phase=<N>`** : un verrou nommé par phase à l'intérieur d'un compartiment
+  (`vf-driver/ws/<sujet>/phases/<N>/DRIVER.lock`). Deux phases d'un même compartiment s'acquièrent en parallèle, la même
+  phase deux fois est refusée (`held`). Toute la mécanique (lien remplacé par `rename(2)`, mutex, TTL, heartbeat, takeover,
+  registre `register --node`, journal) est paramétrée par l'emplacement, pas copiée ; la sonde de l'ancien verrou est
+  généralisée (`vf_dl_probe`) au lieu d'être dupliquée. Le verrou de compartiment nu reste valide et inchangé.
+- **Hiérarchie** : verrou nu et verrous de phase du même compartiment s'excluent dans les deux sens à `acquire` et `takeover`
+  (sonde avant la pose, re-sonde après) : `compartment-lock-held`, `phase-lock-held`, `stale-requires-takeover` avec le `recover`
+  cible. `--phase` sans `--ws` ou avec `--depot` : `ws-invalid` ; nom hors `[0-9]+(.[0-9]+)*` : `phase-invalid` ; lab plat :
+  inerte. `status --all` liste les phases (`scope: phase`, champ `phase`).
+- **`guard-driver-lock.sh`** : un verrou de phase tenu par une autre session couvre le dossier de SA phase
+  (`phases/<préfixe->N-…/`) ; la session détentrice commite et écrit librement ; les fichiers partagés du compartiment ne sont
+  pas couverts (limite écrite). **`dag.sh init --ws --phase`** : `mark` avance le `progress_epoch` du verrou de la phase.
+  **`check-guard-health.sh`** nomme la phase dans la ligne du chien de garde ; **`check-branch-claim.sh`** examine aussi les verrous de phase.
+- **Suites** : `test-driver-lock-phase.sh` (80), `test-guard-driver-lock-phase.sh` (26), `test-driver-lock-phase-consumers.sh` (12),
+  chacune rouge avant le correctif et verte après ; les ancres de mutants de `test-driver-lock-ws.sh` suivent le renommage des
+  appels de sonde (`vf_dl_blocker_probe`, `vf_dl_blocker_refuse`).
+- **Limite** : deux acquisitions simultanées du verrou nu et d'une phase peuvent se retirer toutes les deux (au plus un gagnant, jamais deux) ; le rejeu réussit.
+
+## [v1.52.1] — 2026-11-01 (écriture atomique de dag.sh, Phase 67)
+
+**Patch** : `save()` de `dag.sh` écrit dans un temporaire du même dossier puis `os.replace` (un lecteur concurrent — cockpit, collecteur, manager — lisait un JSON tronqué, spike 003), avec `fsync` et mode conservé (copie du mode d'un DAG existant, 0666 moins umask pour un DAG neuf), nettoyage du temporaire sur exception, et résolution du lien symbolique (`os.path.realpath`) avant l'écriture : un DAG lien symbolique reste un lien et c'est sa cible qui est mise à jour, le temporaire vivant dans le dossier de la cible (relecture adverse SOBR-04 de v2.75.0, F4 ; correction décidée par Samuel, AskUserQuestion session principale, 2026-11-03 ; cas A5 du test). Suite voisine `test-dag-atomic-save.sh` à témoin rouge joué avant le correctif. Validation ADR-031 limitée à ce correctif (P67-D-09, arbitrage Samuel, AskUserQuestion session principale, 2026-11-01). Publiée dans VibeFlow v2.75.0.
+
+## [v1.52.0] — 2026-10-29 (filet de divergence armé au poste d'équipe) — publiée dans v2.74.0
+
+**Minor** (capacité neuve : le filet de divergence est armé par l'installeur dans les labs aux postes `product` et `dev` ; Phase 61, mandat Samuel, /vf-auto session principale, 2026-10-29 ; aucune release racine, elle reste un geste du manager après merge ; conductor porte aussi les changements de l'installeur `plugin/_internal/vibeflow-update.sh`, qui n'a pas de `VERSION` propre — précédent Phase 58) :
+
+- **`vf-divergence-hook.sh`** (script neuf, P61-D-01) : verbes `arm [--check|--refresh]`, `disarm`, `status`, `run --hook <post-merge|post-rewrite>`. Pose deux hooks statiques `post-merge` et `post-rewrite` dans le dossier de hooks réel du clone (`git rev-parse --git-path hooks`, worktrees compris), jamais par `core.hooksPath` (P61-D-02). Ne remplace jamais un hook de l'utilisateur : un hook tiers, un `core.hooksPath` configuré à un niveau quelconque, un script résolu sous l'arbre de travail ou un lab qui n'est pas la racine du dépôt sont refusés audiblement (code 1, ligne à ajouter à la main, `SORTIE : VF_DIVERGENCE_HOOK=off`) sans jamais faire échouer l'installation ; un hook tiers qui porte déjà la ligne d'appel à jour est reconnu `ARME-A-LA-MAIN` et n'est jamais modifié. Le hook n'exécute jamais de code que la fusion vient d'apporter : l'exécutable est celui du cache du plugin (chemin absolu physique embarqué), `check-divergence.sh` n'est résolu que comme son voisin, le répertoire inspecté est le worktree courant (P61-D-03) ; chemin disparu ou script sous l'arbre inspecté → `NON VERIFIABLE` audible et journalisé, jamais un faux conforme. `post-rewrite` double `post-merge` pour l'argument `rebase` (mesure : `git pull --rebase` avec commit local ne déclenche jamais `post-merge` ; `amend` se tait) (P61-D-05). Codes de `run` : 0 silence, 1 divergence, 2 non vérifiable, 64 usage.
+- **Durcissements de la relecture fraîche (tour 1)** : `arm` et `arm --refresh` REFUSENT (code 1, `REFUS hooks-hors-depot`) quand le chemin réel du dossier de hooks, liens résolus, n'est pas sous le dossier git commun du dépôt (`.git/hooks` lien vers un dossier versionné ou partagé entre dépôts) ; `in_tree` compare par identité de fichier (`-ef`), pas par chaînes (casse macOS/Windows) ; le relais de la sortie de `check-divergence.sh` retire les caractères de contrôle (sauf saut de ligne et tabulation) ; le fichier de hook et le script retirent du `PATH` toute entrée non absolue avant toute commande et le hook appelle bash par chemin absolu ; `--refresh` refuse un script sous l'arbre et ne touche jamais un hook tiers ; `divergence_hook_present` gardé par un cas (clone armé, cache sans script, `role solo`).
+- **Durcissements de la relecture fraîche (tour 2)** : AUCUNE commande du fichier de hook ni de `run` n'est résolue sous la racine inspectée — le `PATH` est assaini avant toute commande (aucune commande externe avant), non plus seulement des entrées relatives mais aussi des entrées absolues inexistantes et de celles dont le chemin physique (liens résolus, identité de fichier, donc insensible à la casse) est la racine ou dessous (direnv `PATH_add bin`, `$PWD/node_modules/.bin`, lien vers l'arbre) ; racine du fichier de hook = son répertoire courant physique (git lance un hook à la racine de l'arbre, githooks(5)), racine de `run` = son répertoire courant puis `--show-toplevel` ; `in_tree`, `SELF_DIR` et `SELF` n'appellent plus `dirname`/`basename`. Le contrat « 0/3 = silence » est tenu : sur les codes 0 et 3 `run` n'imprime plus rien (la ligne `[check-divergence] conforme` s'affichait à chaque `git pull` d'un lab partitionné conforme), sur 1 il relaie la sortie assainie, sur un autre code une seule ligne `NON VERIFIABLE`. `arm`, `disarm` et `status` ignorent `GIT_DIR`, `GIT_COMMON_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE` (et `GIT_OBJECT_DIRECTORY`, `GIT_ALTERNATE_OBJECT_DIRECTORIES`, `GIT_NAMESPACE`, `GIT_PREFIX`) hérités : ils n'arment plus un dépôt tiers. Suite `test-vf-divergence-hook.sh` : preuve générative (7 formes d'entrée de `PATH` × fichier de hook et `run`, un exécutable piégé par commande utilisée), cas de silence total et de ligne unique, cas d'environnement hérité, relais avec CR/VT/FF ; un mutant par forme d'entrée de `PATH` et par surface (fichier de hook, `run`), un par contrat de silence et par variable d'environnement héritée, sauf `GIT_INDEX_FILE` (retrait sans effet observable, aucun mutant possible) — la couverture par mutants n'était pas exhaustive : sept mutants de production survivaient (repli d'un `PATH` filtré, nettoyage du temporaire, filtre BS/DEL du relais, assainissement de `disarm`, garde lien symbolique du repli du fichier de hook), tués au tour 3. Limite écrite : une forme `casse différente` n'existe que sur un système de fichiers insensible à la casse (skip audible ailleurs).
+- **Durcissements de la relecture fraîche (tour 3)** : la preuve à deux clones garde un témoin de déclenchement indépendant de la sortie du hook (le `check-divergence.sh` du cache de test est enveloppé d'un compteur d'invocations ; « conforme » = contrôle déclenché ET stderr vide, rougi par un hook désarmé et par un détecteur muté) ; le `PATH` n'est plus résolu qu'une fois par exécution (un sous-shell par entrée au premier passage, les suivants ne font que filtrer par identité de fichier : 28 entrées 88 → 64 ms, 120 entrées 235 → 130 ms par `run`) ; sept mutants de production survivants tués par des sondes de comportement (`VDH-MUT-VIDE-*`, `VDH-MUT-TMP-1`, `VDH-MUT-RELAIS-BS/DEL`, `VDH-MUT-DISARM-ASSAINI`, `VDH-MUT-REPLI-LIEN`).
+- **Ratification de P61-H-01 (arbitrage Samuel, AskUserQuestion session principale, 2026-10-29 : « Oui aux propositions par défaut pour 60 et 61 »)** : le filet n'est armé qu'aux postes `product` et `dev`, jamais au poste `solo` (déjà tenu, mutant VUD-MUT-2) ; l'armement (`arm` et `arm --refresh`) est refusé (code 1, `REFUS hooks-hors-depot`) dès que le dossier de hooks est LUI-MÊME un lien symbolique, y compris vers un dossier sous `.git` (le confinement seul le laissait passer) ; mutants VDH-MUT-13 à 15 rejoués en double neutralisation (refus du lien ET confinement, qui se subsument), VDH-MUT-22 neutralise le refus du lien seul.
+- **Journal** (P61-D-04, spec §9 critère 4) : `<git-common-dir>/vf-divergence/journal.tsv`, non versionné, propre au clone et partagé par ses worktrees, une ligne par exécution non silencieuse (date UTC, hook, verdict `DIVERGENCE` ou `NON-VERIFIABLE`, code, HEAD complet, signaux, raison), aucun contenu du dépôt ; il survit au désarmement ; un lien symbolique, une FIFO ou un dossier n'est jamais suivi (`JOURNAL NON ECRIT`, verdict inchangé).
+- **Installeur `vibeflow-update.sh`** (P61-D-01, P61-D-06, P61-H-01) : arme aux postes `product` et `dev` (`install`, verbe `role`), retire au poste `solo` et à `uninstall --all` (scope project ou local, hors `--target`), re-pointe le hook vers le cache courant à `update --all` sans jamais armer un clone non armé (le cache est versionné, un hook laissé sur une version purgée passerait `NON VERIFIABLE`), seul le script du cache est cherché (aucun repli sur la cible). **Sortie `VF_DIVERGENCE_HOOK=off`** : lue à chaque install avec poste, au verbe `role` et à `update --all` ; `off` n'arme rien et retire un hook nôtre déjà posé ; toute autre valeur que `on` ou `off` est refusée à `install` et `role` (code 1, valeur jamais réimprimée), ignorée avec une ligne de log à `update --all` et `uninstall`. Dry-run déclaré `[plan] ~ <cible>`. Un refus d'armement est relayé sur stderr sans changer le code de sortie de l'installeur. Un lab dont le poste a été posé avant cette version s'arme par `role <poste>`.
+- **Correction ciblée des deux majeurs du juge frais (Phase 61)** : (1) une fusion EN CONFLIT conclue à la main (`git commit --no-edit`, `git merge --continue`) ne déclenchait aucun hook (git ne joue alors que `post-commit`, jamais `post-merge`, mesuré) : un troisième hook `post-commit` est posé, il ne juge que si HEAD est un commit de fusion (`HEAD^2`) et se tait sinon, y compris dans le repli « cache disparu » du fichier de hook ; même armement, désarmement, refus tiers/`core.hooksPath`/lien, idempotence et `status` ; matrice et limites écrites mises à jour. (2) La « ligne à ajouter à la main » d'un hook tiers casse ce hook à la mise à jour suivante quand le cache versionné est purgé (`No such file or directory`, la suite du tiers sous `set -e` jamais exécutée) : la ligne devient `[ -f '<script>' ] && bash '<script>' run --hook <nom> "$@" || true` (`|| true` protège aussi du code 1 d'une divergence) ; `arm --refresh` (donc `update --all`) signale audiblement une ligne périmée (`REFUS ligne-perimee`, nouvelle ligne imprimée, code 1, hook tiers jamais réécrit). Aucun chemin stable indépendant de la version du cache n'existe (le script ne vit que dans le cache versionné, jamais dans l'arbre du lab) : le rafraîchissement signalé est le seul remède possible. Mineurs : `status` dit `NON-EXECUTABLE` (code 1) pour notre hook sans bit d'exécution ; limite « lab non partitionné : filet inerte (check-divergence rend 3) » écrite. Sonde `VDH-PATH-run-empty` rendue indépendante de la plateforme (bash >= 5 refuse `cd ""`, bash 3.2 l'accepte : le mutant `VDH-MUT-PATH-run-empty` était équivalent sous bash 5 et survivait en CI Linux). Mutants `VDH-MUT-PC-*`, `VDH-MUT-HANDLINE*`, `VDH-MUT-REFRESH-PERIME`, `VDH-MUT-NONEXEC` ; cas `D2C-CONFLIT` à deux clones (jusque-là évité exprès) et `VUD-REFRESH-PERIME`.
+- **Suites** : `test-vf-divergence-hook.sh` (conductor, 112 contrôles dont 54 mutants tués ; 107 sous Linux, 5 contrôles sensibles à la casse sautés), `test-vibeflow-update-divergence.sh` (installeur, 19 cas, 11 mutants tués), preuve à deux clones `test-divergence-deux-clones.sh` (18 cas : conflit conclu à la main, avance rapide, fusion, `pull --rebase`, silence sur dépôt conforme, worktree lié, branche piégée ; armement par le vrai chemin d'installation ; trois témoins rouges : hook désarmé, `check-divergence.sh` muté, écriture du journal neutralisée). `check-divergence.sh`, `scripts/hooks/` et les sentinelles `.planning/.*-armed` de ce dépôt ne sont pas modifiés.
+- **Recette du lab réel livrée** (`61-RECETTE-LAB-REEL.md`, dossier de phase, P61-D-09) : prérequis, armement, relevé hebdomadaire joué tel quel par la suite (`D2C-RELEVE` et son témoin), critère de passage et gabarit de compte rendu. **COLB-08 (preuve d'usage : deux humains, deux clones, trois semaines, un lab désigné par Samuel) n'est pas jouée et reste décochée** ; le mécanisme est prouvé sur clones jetables, pas l'usage.
+- **Limites écrites, pas tues** (P61-PL-05) : `git reset --hard`, `git switch` / `git checkout`, `git cherry-pick` et un `git rebase` qui ne réécrit aucun commit ne déclenchent aucun des deux hooks ; une fusion faite sur la forge n'est vue qu'au `git pull` local suivant ; matrice mesurée sur git 2.50.1 ; sous Git Bash la prise en charge d'un hook `#!/bin/sh` appelant `bash` n'est pas mesurée sur ce poste.
+- `README` : entrée `vf-divergence-hook.sh`, entrée `check-divergence.sh` nuancée (opt-in dans CE dépôt, armé par défaut dans un lab d'équipe), compte « Scripts (N) » re-dérivé.
+
+## [v1.51.0] — 2026-10-29 (phases proposées et gate architecture) — publiée dans v2.74.0
+
+**Minor** (capacité neuve : deux gates et un verbe de validation ; Phase 60, mandat Samuel, /vf-auto session principale, 2026-10-29 ; aucune release racine, elle reste un geste du manager après merge) :
+
+- **`check-phase-validation.sh`** : constate le marqueur `**Validation:**` d'une phase du ROADMAP (0 validée ou marqueur absent, 1 proposée, 3 indéterminé, 5 illisible, 64 usage), lecture seule, sans lire le poste. Grammaire de `--phase` alignée sur gsd-core (numéro, décimal, suffixe lettre `12A`, id custom `AUTH`, préfixe projet `CK-03`, forme exacte puis forme tolérante au préfixe) ; blocs `<details>` de jalons livrés ignorés comme `stripShippedMilestones` ; barrières de code CommonMark. Conduite sur résultat indéterminé (P60-D-15, arbitrage Samuel, AskUserQuestion session principale, 2026-10-29) : SEULE la phase introuvable sans autre défaut laisse continuer `vf-coder` et `vf-auto`, et la ligne `BILAN` le dit par `marqueur=introuvable` ; tout autre code 3 (ROADMAP absent, lab partitionné sans `--ws`, sections ou marqueurs multiples, valeur inconnue, bloc ou commentaire non fermé), le code 64 et le code 5 arrêtent. Correction de revue : une ligne qui ressemble à un marqueur sans en avoir la forme (puce, citation, libellé sans gras ou en minuscules, espace avant le deux-points, valeur `propos…` ou `valid…`) est un marqueur illisible (3, `marqueur=inconnu`), plus « absent » : elle laissait passer une phase proposée. Un bloc `<details>` dont le `<summary>` porte un marqueur d'activité (jalon actif) reste lu : surensemble de la fenêtre du jalon courant de gsd-core, faute de lire STATE.md. Suite `test-check-phase-validation.sh` : 50 cas, 54 mutants tués, plus la preuve moteur (`CPV-GSD-*` : le marqueur est invisible à `roadmap get-phase`, `roadmap analyze`, `phase complete`, `phase insert` et `phase remove`, comparateur prouvé capable de rougir).
+- **`check-architecture.sh`** : gate de l'architecture avant découpage (ligne d'état `validated` et six rubriques à corps non vide ; 0 / 1 / 3 / 5 / 64), lecture seule. Barrières de code CommonMark (ouverture, fermeture, indentation). Suite `test-check-architecture.sh` : 28 cas, 15 mutants tués.
+- **`vf-validation.sh`** : seul écrivain de la ligne `**Validation:**` (`propose`, `validate`), poste du validateur tracé, refus au poste `product` sauf `--override` tracé, jamais dégradé, aucun commit ni verrou. Même grammaire de `--phase` et mêmes jalons livrés que le gate ; `--architecture` borné à l'intérieur de la racine (répertoire courant physique, refus audible 5 sinon) ; `.planning` en lien symbolique refusé comme un compartiment en lien. Suite `test-vf-validation.sh` : 36 cas, 27 mutants tués (dont la racine de `--architecture` = répertoire courant, jamais la racine git, et la ligne ressemblante refusée par l'écrivain), preuve moteur `VFV-GSD-*`.
+- **Recensement** : `check-phase-validation.sh` et `vf-validation.sh` inscrits parmi les consommateurs a2 de `references/workstream-planning-consumers.md` (compartiment NOMMÉ par `--ws`, jamais l'actif).
+- Limite écrite : le mode « Regenerate all » d'`edit-phase` peut perdre le marqueur, et une phase ajoutée à la main n'en a pas ; l'absence vaut validée.
+- **Correction de revue (2026-10-29, juges frais)** : `--phase` refuse (64) un nom de dossier (`60-gate-architecture`) ou un identifiant de plan (`60-02`) que gsd résout mais que le gate lisait « introuvable » (3, le cycle continuait) ; titres lus comme gsd-core (`### PHASE 5:`, `### [WIP] Phase 5:`, `###Phase 5:`, indentation <= 3), une seule grammaire pour `check-phase-validation.sh` et `vf-validation.sh` ; sosies du marqueur avec espace insécable U+00A0 ou fine U+202F, ligne de tableau et tiret cadratin = illisible (3) ; limites écrites (jalon actif replié sans marqueur, corps de rubrique commençant par `[`, marqueur non commité et worktree).
+- **Correction de revue (2026-10-29, juge final : contournement par l'identifiant)** : `--phase` est normalisé (blancs, UN séparateur final `.`, `/`, `-` ôtés : `"60 "`, `60.`, `60/`, `60-` ne rendent plus 64 à tort) puis comparé aux identifiants RÉELS du ROADMAP au lieu d'une syntaxe devinée : tout argument qui n'est le titre d'aucune phase mais commence par un identifiant de titre suivi de `-`, `_` ou `.` (`CK-03-auth-flow`, `AUTH-login`, `60_gate`, `60.gate`, `60-02`), ou qui nomme un dossier de phase, rend 64 avec le numéro à employer, plus « introuvable » (3, le cycle continuait). Même règle dans `vf-validation.sh`. Le plus long préfixe gagne ; `60.1` existant reste lu comme `60.1`.
+
+
+## [v1.50.4] — 2026-10-29 (guard-driver-lock : commit lancé depuis un worktree) — publiée dans v2.73.1
+
+**Patch** (#166, anomalie du point d'étape ; correctif du lot E de la clôture des issues GitHub ; publiée dans v2.73.1) :
+
+- **`guard-driver-lock.sh` juge le commit dans le worktree où il s'exécute** (#166) : en lab partitionné, `cd <worktree> && git add … && git commit …` lancé par une session dont le cwd est l'arbre principal était refusé sur les fichiers non suivis de l'arbre PRINCIPAL (`.planning/workstreams/<compartiment>/config.json`, …), l'index du worktree n'en portant aucun. Cause : `judge_bash` calculait le toplevel et lisait `diff --cached` / `ls-files -o` depuis le cwd du payload, jamais depuis le dossier où le `cd … &&` emmène le commit. Le dossier effectif est désormais résolu par la même analyse qu'`outside_scan` (chaîne de `cd <littéral>` liés par `&&` seulement ; `;`, sous-shell, variable, `popd`, `bash -c`, `-C`, `GIT_*` : le jugement retombe sur celui d'avant le lot, le cwd du payload, sans promesse de refus supplémentaire ; tout `||` dans la commande aussi, même entre guillemets, car `a || cd X && c` se lit `(a || cd X) && c` et le `cd` peut être sauté), et n'est retenu que si son toplevel est un autre checkout du MÊME dépôt (même dossier commun git) ; le préfixe du lab garde sa position dans son propre checkout. Verrou partagé, `-C` (GW-T-C-1), lab plat et classe `arbre` inchangés. Suite `-ws` : cas GW-C-WT-* (dont GW-C-WT-6, le `cd` précédé de `||`) et mutants `wt_cwd`, `wt_prefix`, `wt_common`, `wt_or` (`MUT_TOTAL` 55 → 59).
+
+## [v1.50.3] — 2026-10-29 (uutils, drift du framework, clé vf-optional-agents) — publiée dans v2.72.0
+
+**Patch** (#52, #165, #166, #167 ; correctifs du lot A de la clôture des issues GitHub ; publiée dans v2.72.0) :
+
+- **Verrou de driver sous uutils coreutils** (#166, cd7c66c3) : `ln -sn` seul, sans l'option que uutils refuse.
+- **`mv_noclobber`** (#166, 1b4eecbf) : essaie `-nT` avant `-nh` (uutils).
+- **Tests C7i et C7o** (#166, 8e2e2326) : la commande simulée cite `$LAB`/`$AUTRE`.
+- **Doc `vf-update` 4c** (#165, ef5457ba) : impose `VF_SCOPE` à `ensure-deps`.
+- **Drift du framework** (#167, 44061b12) : `framework-version.sh` compare le lab au cache du plugin ; (cbbcae1c) `vf-calibrate` décrit les deux constats de drift, mise à jour et calibration.
+- **Clé `vf-optional-agents`** (#52, 7cd57d5c) : `check-agents.sh` n'avertit plus d'un agent d'un module optionnel (ex. `vf-test-orchestrator` dans `vf-dev-manager`) ; la clé n'exempte jamais sous `--resolve-agents=strict`, et un nom absent de l'allowlist donne un avertissement « cle inutile ».
+
+## [v1.50.2] — 2026-10-23 (commentaires de driver-lock) — publiée dans v2.71.2
+
+**Patch** (#159 ; release patch préparée sur demande de la session principale, 2026-10-23 ; publiée dans v2.71.2) :
+
+- **Commentaires de `driver-lock.sh`** (#159, 0328f9da) : ils décrivent la garde hors racine en lab plat. Aucun changement de comportement.
+
+## [v1.50.1] — 2026-10-23 (UTF-8 inconditionnel, programmes hors ligne de commande, garde hors racine) — publiée dans v2.71.1
+
+**Patch** (correctifs #157 à #161 ; release patch unique couvrant #157 à #161 : arbitrage Samuel, AskUserQuestion session principale, 2026-10-23 ; publiée dans v2.71.1) :
+
+- **Mode UTF-8 inconditionnel sous `-I`** (#157, issues #149 et #153 §1, §6.1) : `vf_python` (`_internal/lib/vf-portable.sh`) passe `-X utf8` sans condition, plus seulement quand `PYTHONUTF8=1` ; `$PYX` vaut `-Xutf8` dans `merge-hooks.sh`, `check-agents.sh` et les scripts du module. Sous Windows (cp1252) un `print("✓")` ou la lecture d'un JSON accentué n'échoue plus ; sans effet sous macOS/Linux en locale UTF-8. `PYTHONIOENCODING` reste ignoré (limite inchangée).
+- **Programmes Python hors de la ligne de commande** (#157, #149) : `check-agents.sh` (~60 Ko) passe son programme par l'entrée standard (here-string) et `guard-driver-lock.sh` (~64 Ko) le fait voyager en tête de l'entrée standard, séparé du payload par un octet NUL ; Windows plafonne la ligne de commande à 32 767 caractères (`Argument list too long`, rc 126, garde inerte en silence). Taille gardée par `scripts/check-python-isolation.sh`.
+- **`driver-lock.sh` refuse un sous-dossier sans `.planning/` propre** (#159, issue #58) : tout verbe qui écrit, avec ou sans `--ws`/`--depot`, lancé d'un dossier sans `.planning/` alors que la racine git en porte un, est refusé `not-at-lab-root` (lab plat comme partitionné) ; `status`/`orphans` exceptés, sauf avec `--ws`/`--depot` en lab partitionné. Évite le verrou fantôme `<sous-dossier>/.planning/DRIVER.lock` où deux missions croyaient chacune tenir le verrou. `references/team-kernel.md` et les suites `test-driver-lock-ws.sh` / `test-guard-driver-lock-ws.sh` alignées.
+
+## [v1.50.0] — 2026-10-16 (rôles de poste : lecteur, gate et contexte de session, Phase 58)
+
+**Minor** (capacité neuve installée chez l'utilisateur, RLPO-01..12 ; décisions P58-D-01..14 : arbitrage Samuel,
+AskUserQuestion session principale, 2026-10-16 ; niveau P58-PL-14 ; sans release dans la phase (P58-D-20), publiée dans v2.71.0) :
+
+- **`scripts/vf-role.sh get`** : lecteur unique du poste (`solo`, `product` ou `dev`), contrat de stdout et de codes
+  figé, interface des Phases 59 à 61 (P58-D-15).
+- **`scripts/check-role-consistency.sh`** : gate consultatif sur la cohérence du poste (issues 0, 1 et 3, erreur
+  d'analyse 5), il constate et ne bloque jamais (P58-D-09).
+  Durcissement de lecture : l'analyse de `config.json` tourne sous l'interpréteur isolé (`-I` : ni variables `PYTHON*`, ni
+  dossier courant, ni site utilisateur) ; le fichier est borné à 64 Kio, et un lien symbolique ou
+  un fichier non régulier est refusé en erreur d'analyse 5.
+- **Entrée SessionStart en forme exec** (`hooks/hooks.json`) : injecte `Poste : X` hors poste solo, muette à 0 octet
+  sans poste, bornée par un `timeout` de 5 s (P58-D-10).
+- Un poste est une vue, pas un droit : rien n'est désinstallé ni interdit (ADR-077).
+- Sans release dans la phase : les labs reçoivent ces éléments avec la prochaine release fonctionnelle (P58-D-20).
+
+## [v1.49.1] — 2026-10-20 (isolation de l'interpréteur Python, hotfix H-1) — publiée dans v2.70.1
+
+**Patch** (correctif de sécurité H-1, audit Phase 58 ; hotfix décidé par arbitrage Samuel, AskUserQuestion session principale, 2026-10-20 ; publiée dans v2.70.1) :
+
+- **`scripts/guard-driver-lock.sh`** (hook PreToolUse, via `vf_python`), **`guard-agent-write.sh`**, **`check-agents.sh`**, **`check-skills.sh`**, **`check-debug-research.sh`**, **`check-legacy.sh`**, **`check-plugin-update.sh`**, **`update-banner.sh`**, **`check-guard-health.sh`**, **`dag.sh`** : chaque invocation inline de l'interpréteur passe en `-I`. `python3 -c`/`python3 -` mettent le dossier courant en tête de `sys.path` : un `json.py` posé à la racine d'un lab cloné était importé et exécuté. `-I` (mode isolé) corrige ; témoin par site `scripts/tests/test-python-isolation-sites.sh` et gate `scripts/check-python-isolation.sh` (racine du dépôt).
+- **`scripts/check-description-fidelity.sh`** : la sonde `import yaml` purge `sys.path` (`sys.path[:] = [p for p in sys.path if p]`) au lieu de `-I`, qui masquerait le PyYAML installé en `--user`. Sonde et lancements de la passe A (`pass_a.py`) passent en `python3 -E` (correctif de revue H5) : `-E` ôte `PYTHONPATH`/`PYTHONHOME`/`PYTHONSTARTUP` (un `sitecustomize`/`yaml` de lab n'est plus exécuté). **Limite assumée** (décision du manager, tour 2, arbitrage Samuel, AskUserQuestion session principale, 2026-10-20) : `PYTHONUSERBASE` reste honorée — variable de l'environnement de l'utilisateur, du même niveau de confiance que `PATH` (hors périmètre de l'audit) ; l'ignorer rendait le gate INDÉTERMINÉ (exit 3) pour quiconque loge PyYAML dans ce site, rejeux CI sous HOME jetable inclus.
+- **`_internal/lib/vf-portable.sh`** (`vf_python`, correctif de revue H7) : `-I` impliquant `-E`, un `PYTHONUTF8=1` posé par l'utilisateur (Windows) était ignoré en silence ; `vf_python` ajoute `-X utf8` quand cette variable vaut `1` (seule `vf_python` : les invocations directes `-I` des scripts le restituent par `$PYX`, voir ci-dessous). **Limite** : `PYTHONIOENCODING` n'a pas d'équivalent en option et reste ignoré sous `vf_python`.
+- **Gate `scripts/check-python-isolation.sh`** (correctifs de revue H1-H4) : détecteur élargi (basename `python3.12`/chemins, variables sans « py » affectées à un python dans le même fichier, `${NOM:-python3}`, `-W/-X/-Q` consommant un argument, `-m`, `<fichier`, lignes jointes par `\`), exemption de purge portée par l'invocation et précédant tout import non `sys`, `-P` refusé sauf marqueur `vf-py311` (inexistant avant Python 3.11), étape CI avec `--min-sites 40`. Tour 3 (R2-R3) : séparateurs collés (`echo x|python3 -c`, `;python3`, `&&python3`, `$(…|python3 -c …)`, `<(python3 -c …)`), affectation puis usage sur la même ligne, basenames `python.exe`/`python3.14t`/`pypy3`, option longue `--check-hash-based-pycs <mode>`, exigence de `$PYX` sur toute invocation `-I` (marqueur `vf-pyx-ok` pour les sondes de version). Hors portée écrite dans l'en-tête du gate : instructions en prose et skills vendus (`skill-creator` : `python -m scripts.*`).
+- **Restitution de `PYTHONUTF8=1`** (correctif de revue R2, hotfix-py tour 3) : `-I` impliquant `-E`, un `PYTHONUTF8=1` posé par l'utilisateur était perdu en silence sur les invocations directes de ses scripts (`-I $PYX`) ; chaque invocation isolée porte désormais `$PYX` (`-Xutf8` si et seulement si la variable vaut `1`, définition canonique une fois par fichier). Exigé par `scripts/check-python-isolation.sh`, vérifié sur spawns réels par `scripts/tests/test-python-isolation-sites.sh`.
+- **`scripts/check-agents-manifest.json`** : listes de référence relues et re-datées au 2026-10-22 (le manifeste expirait le 2026-10-23, rendant la CI rouge) — ajout du champ de frontmatter `autoCompactWindow` et du type natif `claude`, documentés depuis la relecture précédente ; outils, modèles, modes et champs de skill inchangés.
+
+## [v1.49.0] — 2026-10-10 (verrou de driver par compartiment, Phase 57)
+
+**Minor** (comportement neuf : un verrou par compartiment de planning, DLWS-01..07 ; arbitrages P57-D-34, D-36 et
+D-37 ratifiés par Samuel, AskUserQuestion session principale, 2026-10-10 ; publiée dans v2.70.0, P57-D-30 et ADR-073) :
+
+- **`scripts/driver-lock.sh`** : en lab partitionné, `--ws <sujet>` verrouille un compartiment et `--depot` (ou
+  l'absence de `--ws`) le dépôt, sous `<git-common-dir>/vf-driver/` donc partagé entre worktrees, sur la mécanique
+  d'acquisition inchangée. Le compartiment ne vient que de `--ws` : `GSD_WORKSTREAM`, `VF_WORKSTREAM` et
+  `active-workstream` ne déplacent rien. Refus nommés avec `hint` : `ws-invalid`, `unknown-ws`,
+  `partition-unreadable`, `policy-missing`, et `legacy-lock-held` / `stale-requires-takeover` tant qu'un ancien
+  `.planning/DRIVER.lock` est tenu (rien n'est repris en silence). Le `hint` d'un `stale-requires-takeover` sur un
+  compartiment ou sur le dépôt porte l'option de la cible (`--ws=<sujet>` ou `--depot`) : rejoué littéralement, il
+  reprend le verrou du refus qui le porte, jamais celui d'une autre cible. Refus nommé `not-at-lab-root` : `--ws`
+  ou `--depot` lancé d'un dossier sans `.planning/` propre alors que la racine git porte `.planning/workstreams`
+  (hint : lancer depuis la racine du lab ; plus de verrou posé ailleurs ni de `.planning/DRIVER.lock` parasite,
+  arbitrage P57-D-39, Samuel, AskUserQuestion session principale, 2026-10-11). `status --all` rend en une ligne l'état de tous
+  les verrous du lab ; tous les verbes portent `--ws` et le suffixe `scope`/`ws`/`location`, avec un registre frère
+  par verrou. Repli hors git sous `.planning/DRIVER.lock.d`. Lab plat : A/B contre la copie gelée `e8771d94` (20 étapes, IDENTIQUE) pour le verrou ;
+  le guard, lui, a changé en lab plat le 2026-10-13 (F-3, R-5, Q5 : voir « Arbitrages du 2026-10-13 »).
+- **`scripts/guard-driver-lock.sh`** : le guard refuse une écriture sous un compartiment tenu par une autre session
+  et laisse le voisin libre. Volet Bash : un commit est jugé sur ce qu'il embarque (index, `-a`/pathspec, HEAD sous
+  `--amend`, `git add` de la même commande) ; gestes git répartis en arbre / commit / dépôt. Fail-closed : toute
+  exception ou source illisible du chemin partitionné rend un refus JSON, jamais une ouverture ; un verrou ou un
+  dossier de verrous qui existe mais ne se lit pas (droits) donne un refus qui le nomme, seul un meta absent reste
+  « pas de verrou ». Le lab partitionné est détecté depuis la racine git, plus depuis le cwd : un commit ou une
+  écriture lancé d'un sous-dossier est jugé comme en lab partitionné (P57-D-39), et le segment `.planning` se compare
+  sans tenir compte de la casse (`.PLANNING/workstreams/<ws>/f` est refusé sous le verrou d'autrui, P57-D-38, même
+  arbitrage du 2026-10-11). Lab plat inchangé (meta illisible = allow, posture historique)
+  (A/B contre la copie gelée `cff1e2af` : identique hors les 37 formes énumérées, épinglées par une transcription
+  versionnée, blob `7156daff`, matrice de 195 payloads à HEAD ; écarts hors matrice nommés ci-dessous : refus neufs
+  AU2-03, AU2-06 et AU3-01, changement plus permissif P57-D-52).
+- **Consommateurs** : `check-guard-health.sh` voit un stall ou un abandon par compartiment (`ws=<sujet>`, une seule
+  ligne, abandon prioritaire) ; `dag.sh init --ws` lie le DAG à un compartiment et `dag.sh mark` avance le
+  `progress_epoch` de son verrou ; `check-branch-claim.sh` signale une branche revendiquée par un verrou de
+  compartiment depuis un autre worktree (`[branch-claim] … compartiment <sujet>`).
+- **Références et skill** : `references/team-kernel.md` (une mission pilote par compartiment, un geste de dépôt à la
+  fois, limite P57-D-20), `references/workstream-planning-consumers.md` (recensement). `skills/vf-split-planning`
+  acquiert `--depot` avant la partition et le relâche après.
+- **Suites** (état à HEAD `188d86e8`) : `test-driver-lock-ws.sh` (642 assertions, concurrence 24 x 5 tours à 0 tour hors
+  contrat, A/B, mutants 27/27 tués), `test-guard-driver-lock-ws.sh` (563 assertions, A/B sur 195 payloads, mutants
+  52/52 tués : péremption, cible git incertaine, pathspec positionnel, casse de l'index, exception générique du jugement
+  de commit, casse de `.planning` et détection depuis la racine git y sont mutés),
+  `test-driver-lock-consumers-ws.sh` (36 OK, mutants 9/9 tués), `test-check-guard-health.sh` (120 PASS) ; copies gelées `tests/fixtures/driver-lock-pre-e8771d9.sh`
+  et `guard-driver-lock-pre-cff1e2a.sh`.
+- **Manager en vol pendant la mise à jour** : les scripts sont remplacés sous ses pieds ; d'où le repli des verbes
+  sans `--ws` sur l'ancien verrou (P57-D-24) — un manager lancé avant la mise à jour continue de viser le verrou de
+  dépôt tant qu'il ne passe pas `--ws`.
+
+- **Relecture adverse avant le tag (2026-10-14)** (arbitrage Samuel, AskUserQuestion session principale, 2026-10-14 ; toujours
+  dans cette version, sans bump) :
+  - **`GIT_DIR` hérité** : `git_hardened` du guard retire `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_COMMON_DIR`,
+    `GIT_OBJECT_DIRECTORY`, `GIT_ALTERNATE_OBJECT_DIRECTORIES`, `GIT_NAMESPACE` et `GIT_PREFIX` de l'environnement, comme
+    `cgh_git` de `check-guard-health.sh`. Avant, un `GIT_DIR` vers un autre dépôt faisait passer un `Write` dans le
+    compartiment d'une autre session (1 refus sans `GIT_DIR`, 0 avec). Cas `GW-GITENV-*`, mutant `GW-M-gitenv`.
+  - **Dossier des compartiments vide = lab plat** (P57-D-56, révise P57-D-25) : un `.planning/workstreams/` présent sans
+    aucun compartiment (vide, ou seulement des fichiers comme `.gitkeep`) se traite comme en v2.69.1 sur tous les verbes,
+    `status` et `release` compris, dans `driver-lock.sh`, `guard-driver-lock.sh` (sonde bash et jugement python) et
+    `check-mission-exit.sh`. Un lien symbolique, un fichier régulier ou un dossier illisible à la place reste refusé
+    (`partition-unreadable`). Cas `WS-VIDE-*`, `GW-VIDE-*`, mutants `DL-M-vide`, `GW-M-vide_py`, `GW-M-vide_both`.
+  - **Suites indépendantes du runner** : le runner GitHub lance ses étapes avec SIGPIPE ignoré, ce que bash ne peut pas
+    défaire. Le mutant `DL-M-i` (pipeline à sortie anticipée sous `pipefail`) ne basculait alors qu'une famille sur 35 ;
+    `mut_run` relance désormais chaque matrice avec SIGPIPE à son action par défaut. Le plafond d'horloge de `gb_timed`
+    passe de 60 s à 600 s : sous 52 matrices parallèles, le mutant quadratique `GW-M-au2_quad` dépassait 60 s et basculait
+    `GW-AU2-02.x.2` en plus des deux cas attendus (le cas se juge au temps processeur).
+
+- **Dette soldée avant la PR (2026-10-12)** (arbitrage Samuel, AskUserQuestion session principale, 2026-10-12 ;
+  P57-D-40 : rattachée à cette version, publiée dans v2.70.0, sans bump) :
+  - **F-3** (`c5ccbab7`, `63d5cc4c`, `08d25595`) : le guard reconnaît les 12 globaux git sans argument et `exec`
+    (`git --no-pager commit -am x` refusé sous le verrou d'autrui) ; d'abord en lab partitionné seulement (P57-D-42),
+    étendu au lab plat le 2026-10-13 (P57-D-47, voir ci-dessous).
+  - **R-5** (`c5ccbab7`, `63d5cc4c`, `b66a7dbe`) : en lab partitionné, un préfixe `GIT_DIR=`, `GIT_INDEX_FILE=` ou
+    `GIT_WORK_TREE=` du segment du geste = cible incertaine, aussi pour la décision « geste hors du lab » ; l'affectation
+    dans un autre segment, d'abord non couverte, l'est depuis le 2026-10-13, lab plat compris (P57-D-48, voir ci-dessous).
+  - **R-6** (`63d5cc4c`) : crochet `VF_GUARD_TEST_RAISE` retiré de la production.
+  - **R-4** (`6333d8e4`, `8689bbd7`) : `driver-lock.sh` re-sonde l'ancien verrou après la pose ; la pose du processus est retirée.
+  - **C3** (`6333d8e4`, `1f6b555b`) : six mutants (`acq_fallback`, `fallback_depotpresent`, `skip_link_d`, `pathspec_blind`,
+    `incertain_none`, `toplevel_none`), total driver 16.
+  - **R-7** (`6333d8e4`, `8b957f62`) : empreinte épinglée de la copie gelée ; l'intégrité face à la référence est établie aussi en clone shallow.
+  - **`check-description-fidelity.sh`** et sa suite (`c580b45e`) : le gate respecte `TMPDIR` ; T9 (tmpdir privé) et T10 (miroir de
+    l'arbre jugé) stabilisés, 20/30 rouges avant, 0/30 après.
+
+- **Arbitrages du 2026-10-13** (arbitrage Samuel, AskUserQuestion session principale, 2026-10-13 ; toujours dans la
+  version publiée dans v2.70.0, sans bump) :
+  - **Watchdog, Q1 (b) et D (b)** (`f162a9c3`, `070fe50d`, `6d63fb54`, `42d490b1`, `3aa399fc`, P57-D-45) :
+    `check-guard-health.sh` compte comme progression le commit le plus récent (`%ct`) parmi les HEAD de tous les
+    worktrees du dossier git commun ; un commit futur, un worktree prunable ou illisible sont ignorés ; le git lancé est durci.
+    Limite acceptée : un commit sans rapport d'un autre worktree peut masquer un vrai stall, le watchdog reste consultatif.
+  - **F-3 et A/B, Q4 et B (b)** (`719099dc`, `4fd77ed3`, P57-D-47, remplace P57-D-42) : F-3 vaut aussi en lab plat ; la
+    référence A/B est la copie gelée `4d48e50c` plus une empreinte versionnée de la transcription attendue des 37 formes
+    (verdict, code de sortie, message), avec `seen == GW_AB_ENUM_N` ; l'empreinte est épinglée depuis `560f4390` (`fixtures/guard-ab-enum-37.txt`, blob `7156daff` :
+    verdict, code de sortie, message, âge normalisé, `GW-AB-PIN.0..3`) et trois mutants la gardent (`msg`, `amputee`,
+    `amputee-dernier`).
+  - **Contournements du guard, Q5** (`719099dc`, `4fd77ed3`, P57-D-48, précise P57-D-43) : fermés dans les deux régimes :
+    globaux git à argument, wrappers à option-argument (`env -u/-C`, `nice -n`, `exec -a`, `sudo -u`, `xargs -n`…),
+    `bash/sh/zsh -c` (récursion bornée à 3, refus grossier au-delà), `GIT_*` posé dans un segment précédent ; R-5 vaut aussi
+    en lab plat. `bash -c "cd <hors-lab> && git commit"` passe de deny à allow : c'est le verdict de sa forme canonique
+    (P57-D-52, décision du manager de mission, ratifiée par Samuel, AskUserQuestion session principale, 2026-10-14). Finitions du tour 3 (`560f4390`, `188d86e8`) : le `cd` de l'appelant est
+    propagé à `bash -c` (AU2-01) ; le refus grossier au-delà de la récursion est linéaire et la longueur bornée à 64 Ko
+    (AU2-02) ; il lit `/usr/bin/git` et les guillemets (AU2-03, refus nouveau) ; préfixes `+=` et `[i]=` reconnus
+    (AU2-06, refus nouveau). `188d86e8` : un séparateur collé à une parenthèse (`);`, `)&&`, `;(`), qui laissait `bash`
+    hors position de commande (`x=$(date); bash -c 'git commit'` passait) est découpé (AU3-01, rattaché à Q5 « fermer
+    `bash -c` », P57-D-54, refus nouveau) ; le refus grossier ne prend plus pour `git` les mots `.git/`, `--git-dir=` ni
+    `my-git` (AU3-02).
+  - **`takeover --ws`, Q5 et C (a)** (`a038c8b6`, `6a43299e`, `8fe96bd7`, P57-D-49, P57-D-55) : applique la règle
+    d'`acquire` devant un ancien verrou ; le refus est celui d'`acquire` dans le même état (vivant : `legacy-lock-held`,
+    `hint` `release --owner=…` ; périmé : `stale-requires-takeover`, `hint` `recover`), à exécuter tel qu'il est rendu.
+    Sur un refus de la re-sonde, le verrou de compartiment antérieur est restitué (AU2-04), puis vérifié (`8fe96bd7`) :
+    un seul `mv -n` qui ne suit pas le lien (AU3-04, jamais enterré dans la génération d'un tenant concurrent), la
+    génération posée n'est supprimée qu'après constat `lock_gen == old_gen`, le mutex est libéré par le refus (RV4-01).
+    **Nouvelle `reason` `restore-failed`** quand la restitution échoue (chemin qui laissait auparavant un verrou
+    fantôme ; P57-D-55) : la génération posée reste en place et le refus le dit.
+  - **Watchdog, lecture des worktrees** (`8fe96bd7`) : `git worktree list --porcelain -z` (git >= 2.36), un chemin à saut
+    de ligne ne forge plus de ligne `HEAD` (repli sur le HEAD courant sans `-z`, AU3-05) ; un seul `git log --no-walk`
+    pour tous les HEAD, repli par HEAD (AU3-06) ; quatre mutants de plus côté santé.
+  - **G-2, classe 6, Q6** (`f76de68b`, `3e426f02`, `42d490b1`, `46254135`, P57-D-50) : `check-gate-touche.sh` surveille les
+    fixtures (`plugin/conductor/scripts/tests/fixtures/**`, `scripts/tests/fixtures/**`) ; lecture en `git diff -z`, noms
+    non ASCII et spéciaux compris (AU2-05).
+  - **Archivage, Q2 (a)** (`4a8535ee`, P57-D-46) : les 17 dossiers de phase de fiabilite-v1.0 sont archivés sous
+    `.planning/milestones/fiabilite-v1.0-phases/`, puis `--archive roadmap`.
+
+## [v1.48.2] — 2026-10-10 (l'archivage roadmap ne retire plus les phases dont les dossiers existent)
+
+**Patch** (correctif ; arbitrage Samuel « Revert + correctif d'abord », AskUserQuestion session principale, 2026-10-10) :
+
+- **`scripts/check-method-budget.sh`** : `--archive roadmap` et `--auto` déplaçaient un bloc `<details>` ✅/SHIPPED
+  avec ses en-têtes `### Phase N:` alors que les dossiers `phases/…-N-*` du compartiment restaient sur le disque ;
+  `check-divergence.sh` rendait alors S4(a) et l'étape CI « check-divergence.sh en CI » rougissait (constaté le
+  2026-10-08, annulé à la main, puis le 2026-10-10 à l'archivage automatique au Stop). Un bloc qui contient au moins
+  un en-tête dont le dossier existe encore dans le MÊME compartiment n'est désormais jamais déplacé : il reste en
+  place et `ARCHIVAGE REFUSÉ : <fichier> — bloc « <résumé> » porte des phases dont les dossiers existent (N, M…) ;
+  archiver d'abord les dossiers de phase` est rendu. Correspondance non vérifiable : même refus, rien déplacé. Le
+  refus n'ajoute pas de blocage de la garde de fin de geste (ses refus sont non bloquants) et la photographie de
+  début de mission (`--auto --dry-run`) le porte déjà. `backlog` et `state` inchangés.
+- **`scripts/check-divergence.sh`** : nouveau mode lecture `--list-phase-numbers <phases_dir>` (numéros normalisés des
+  dossiers de phase) : source unique de la correspondance numéro → dossier, réutilisée par l'archivage au lieu d'être
+  recopiée. `extract_num`, `normalize_num` et `list_phase_dirs` sont remontés avant les vérifications de dépôt, sans
+  changement de comportement des signaux S2/S4/S5.
+- **Suites** : `test-check-method-budget.sh` gagne DLWS1-DLWS5 (refus + cmp, rc, `--auto`/`--dry-run`, archivage
+  inchangé sans dossier, compartiment de workstream, normalisation des zéros) et le mutant MUD1 (garde retirée : seul
+  DLWS1 rougit, DLWS2 reste vert) ; borne X9 de la région exemptée portée de 230 à 240 lignes (le programme awk de la
+  garde y vit). `test-check-divergence.sh` gagne LPN1-LPN3.
+
+## [v1.48.1] — 2026-10-08 (mineurs de la relecture SOBR-04 de v2.69.0)
+
+**Patch** :
+
+- **`scripts/check-planning-not-inflight.sh`** : le STATE.md racine est lu en tolérant un BOM UTF-8 et les CR de fin
+  de ligne, comme le fait déjà `fm_get` de `split-planning.sh`. Avant, un STATE.md enregistré avec BOM rendait
+  « NON VÉRIFIABLE … sans clé status » (rc=2) sur un lab sain. La suite gagne F4c (BOM + CRLF + `executing`,
+  refusé) et F4d (BOM + CRLF + `planning`, accepté), plus un neuvième mutant `bom` qui fait basculer exactement ces
+  deux cas : 37 cas, 9/9 mutants tués.
+- **`README.md`** (section des skills et arbre du module) et **`AGENT.md`** (table de routage) : `vf-split-planning`
+  et ses scripts y figurent enfin. Le budget d'instructions d'`AGENT.md` est inchangé (25).
+- **`CHANGELOG.md`, entrée v1.48.0** : une note explique pourquoi v1.47.0 cite déjà `vf-split-planning`.
+
+## [v1.48.0] — 2026-10-08 (choisir la partition du planning au démarrage d'un lab, Phase 41.2)
+
+**Minor** (nouveau skill, deux scripts et une lib ; WSCH-01..05, PR #130) :
+
+> **Ordre des versions.** La Phase 41.2 a été mergée le 2026-10-02, avant la 41.4 (v1.47.0), mais sans bump ni
+> entrée. Elle n'est versionnée qu'ici, à la release v2.69.0. Voilà pourquoi l'entrée v1.47.0 cite déjà
+> `vf-split-planning` : le skill était sur `main` quand la 41.4 a classé les skills.
+
+- **`skills/vf-split-planning/SKILL.md` (neuf)**, appelé par la commande `/vf-split-planning`. À la fin de
+  l'initialisation d'un lab de code, il pose **une seule** question en langage d'usage : un seul planning (le défaut)
+  ou des sujets parallèles. Il ne la pose jamais en autonomie, et une question sautée, une réponse négative ou une
+  session non interactive donnent un planning unique. Pour un lab déjà démarré, il porte la bascule. Après la
+  partition, le sujet actif par défaut est le premier, et « reprends / travaille sur le sujet X » change de sujet
+  (P412-D-10).
+- **`scripts/split-planning.sh` (neuf)** : le geste. Les compartiments sont créés **par le moteur**
+  (`workstream create`), puis rendus conformes par ses propres verbes. VibeFlow n'écrit aucun frontmatter. Sortie JSON
+  gelée (`mode`, `subject`, `state`).
+- **`scripts/check-planning-not-inflight.sh` (neuf)** : la précondition d'ADR-069 vérifiée par machine. Le gate
+  refuse la partition tant qu'une phase est en vol, et son refus nomme le champ du disque lu (codes 0/1/2/64, 8 mutants
+  tués).
+- **`scripts/fanout-state-integrity.sh` (neuf, lib sourcée)** : le balayage d'intégrité par sujet, qui n'a plus
+  qu'une définition. La CI et la suite WSCH-04 l'appellent telle quelle ; plus aucune copie inline dans `ci.yml`.
+- **`skills/vf-new-lab/SKILL.md`** : une fois `gsd-new-project` terminé, il renvoie à `vf-split-planning`. Il ne pose
+  pas la question lui-même.
+- **Réserve (WSCH-01)** : le contrat écrit du skill est prouvé par sa suite, mais le comportement de l'agent en session
+  interactive n'a pas été exercé. La recette est tracée au BACKLOG du dépôt.
+
+**Patch** (correctif de documentation, PR #129) :
+
+- **`skills/vf-new-lab/SKILL.md`, squelette d'agent (Phase 5) et énumération du Gate C** —
+  le squelette présentait `effort: <optionnel : low|medium|high|xhigh|max>`, alors que
+  `check-agents.sh --strict` refuse tout agent sans `effort` (`✗ … effort absent — bareme par
+  role requis`). Un agent posé en suivant le squelette tel quel échouait donc le Gate C que le
+  même skill décrit comme bloquant. Corrigé en deux points : le squelette porte désormais
+  `effort: <low|medium|high|xhigh|max — barème par rôle, champ requis>` (chevrons, même forme
+  que la ligne `model:` voisine du squelette — un paramètre à remplacer, pas une valeur à copier
+  telle quelle comme `memory: project`), et l'énumération des champs exigés par `check-agents.sh`
+  (Gate C, point 2) cite `effort` aux côtés de `name/description/model/memory`.
+  `test-vf-new-lab.sh` gagne 3 assertions bornées au bloc YAML du squelette et au point 2 du
+  Gate C (aucune formulation « optionnel »/« facultatif » sur la ligne `effort`, forme attendue,
+  `effort` cité dans l'énumération).
+
+## [v1.47.0] — 2026-10-06 (classe d'invocation des skills et défaillance observée, Phase 41.4)
+
+**Minor** (gates durcis, POCK-07, POCK-08) :
+
+- **`scripts/check-skills.sh --callers-root=`** (POCK-07, P414-D-01 à D-03) : chaque `SKILL.md` déclare
+  `vf-invocation: user | model` ; un skill non classé rougit ; un skill `user` appelé par une
+  commande, un préchargement, un agent outillé `Skill` ou un autre skill `user` rougit ; un `user`
+  porte `disable-model-invocation: true` et, s'il est niché, l'équivalent Codex jugé sur la valeur
+  résolue de `policy.allow_implicit_invocation` (doublon, mauvais parent, valeur non booléenne ou
+  forme en flux refusés) ; racine d'arêtes illisible = INDÉTERMINÉ (rc 3). L'identité d'un skill est
+  son `name:` (à défaut son dossier), la valeur YAML est lue commentaire de fin de ligne exclu. Suite
+  `test-check-skills.sh` : T33 à T44, 126 cas, 41 lignes « TUE » (MUT-INV1 à 5, K4b-d, K12 à K18,
+  M01 à M03, MUT-SG : un `openai.yaml` conforme derrière un lien symbolique reste refusé).
+- **`scripts/check-ajout-retrait.sh`** (POCK-08, P414-D-04) : le trailer `Ajout-Retrait:` exige un
+  troisième segment `— défaillance : {fait daté}` (≥ 10 caractères non blancs, date ISO calendaire ou
+  SHA hexadécimal de 7 à 40 caractères mêlant chiffre et lettre ; dernière occurrence) ; sans lui il ne
+  couvre rien. Un `SKILL.md` ajouté sous `plugin/` est un ajout surveillé ; le plancher de 6
+  littéraux d'un glob ignore les classes de caractères. Consultatif en CI, `--strict` 0/1/2
+  inchangé. Suite : 83 cas, 29 lignes « TUE ». Le message de refus de la défaillance dit la règle du SHA.
+- **Skills du module** (`vf-calibrate`, `vf-new-lab`, `vf-notify`, `vf-split-planning`, `vf-update`) :
+  `vf-invocation: model`.
+
 ## [v1.46.0] — 2026-10-01 (sobriété de méthode, Phase 41.3)
 
 **Minor** (nouveaux gates et hook) :

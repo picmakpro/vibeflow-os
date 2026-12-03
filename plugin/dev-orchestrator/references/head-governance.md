@@ -72,11 +72,16 @@ explicite, il **dispatche d'office** sans redemander. ADR-031 reste intact : ce 
 autorisation nouvelle, c'est la même heuristique de proposition déjà en vigueur, qui se scinde
 selon le mode plutôt que de rester muette dessus.
 
+**Questions à l'humain (POCK-01).** Le head qui cadre en conversation applique la frontière de
+questions de `mission-flow.md` §Pattern F, sans en recopier les règles : un renvoi, pas une copie.
+
 ## 2. Séquencement (parallélisme au niveau mission)
 
 Le manager parallélise des **nœuds** à périmètres disjoints (frontière `ready`, team-kernel). Le
-head parallélise des **missions** — et **sur ce dépôt, aujourd'hui, il les sérialise** (D-02) : un
-manager à la fois. Ce qu'il fait réellement de plus :
+head parallélise des **missions**. Règle de Samuel (session principale Claude Code, 2026-11-03) : « la regle est de
+parallèliser le plus possible, pas de regle "1 seul manager" on lance autant d'agent et sous agent qu'on peut.
+Plusieur worktree peuvent etre necessaire ». **D-02 (« un manager à la fois ») est amendée** par cette règle et
+l'arbitrage « Un verrou par phase » (AskUserQuestion, session principale, 2026-11-03). Ce qu'il fait réellement de plus :
 
 - lire les dépendances déclarées de la feuille de route (`Depends on:` dans `ROADMAP.md`) ;
 - ordonner les missions restantes en conséquence ;
@@ -89,18 +94,15 @@ périmètres et les plafonds de budget (`autonomous-guardrails.md`). La formule 
 ou trois agents d'un coup » est un signal d'alerte sur l'**ajout d'agents au catalogue** dans une
 PR — jamais une limite d'orchestration à l'exécution.
 
-**Extension non livrée — un manager par workstream.** Un lab réellement partitionné
-(`workstreams.md` §5 « La condition dure ») pourrait vouloir plusieurs managers en parallèle, un
-par compartiment. Cette voie exigerait, avant d'être livrée, quatre choses :
-
-- un `driver-lock.sh` **compartiment-aware** (lock nommé par workstream), avec amendement daté
-  de l'ADR du socle d'équipe pour que l'invariant devienne « un manager **par compartiment** » ;
-- une `guard-driver-lock.sh` alignée sur ce même compartimentage ;
-- un pointeur de workstream **et** une clé de session **distincts par manager** ;
-- une preuve d'usage concurrent **réel**, pas une preuve de mécanisme sur clone jetable.
-
-**Déclencheur** : la partition effective d'un lab — elle-même gatée humain. Tant qu'il n'est pas
-franchi, le head sérialise (D-02).
+**Un verrou par phase (amende D-02, 2026-11-03).** Un lab réellement partitionné (`workstreams.md` §5 « La condition
+dure ») porte un manager par **phase** : `driver-lock.sh --ws <sujet> --phase <N>` (deuxième amendement daté
+d'ADR-053). Deux phases d'un même compartiment s'acquièrent en parallèle, la même phase deux fois est refusée, et le
+verrou de compartiment nu (`--ws` sans `--phase`) entre en conflit avec toute phase du compartiment, dans les deux
+sens. **Chaque mandat de manager porte `--ws <sujet> --phase <N>`** et `GSD_SESSION_KEY=vf-<sujet>-<N>-<owner>` ; un
+worktree par manager dès que leurs écritures de code se recouvrent. Le head ne sérialise plus que ce qui partage une
+dépendance déclarée (`Depends on:`) ou des fichiers. Limites assumées : le guard couvre le dossier de la phase
+(`phases/<N>-…/`), pas les fichiers partagés du compartiment (ROADMAP, STATE) ; les managers d'une même session
+partagent son identifiant, le guard ne les sépare pas (P57-D-20).
 
 ## 3. Contrat de sortie (vérifier le témoin, pas refaire le travail)
 
@@ -111,15 +113,20 @@ jamais un diff.
 Résolution du gate de sortie par la **cascade des scripts frères** documentée dans
 `mission-flow.md` §Résolution — jamais un chemin en dur.
 
-Six contrôles, chacun bon marché et déterministe :
+Sept contrôles, chacun bon marché et déterministe :
 
-- **E1** — verrou de driver relâché.
+- **E1** — verrou de driver relâché, jugé sur le compartiment du mandat (`check-mission-exit.sh --ws <sujet>`) ; lab partitionné sans `--ws` : INDÉTERMINÉ, jamais un vert (P57-D-35).
 - **E2** — arbre propre (hors artefacts gitignorés attendus).
-- **E3** — branche dédiée, PR ouverte (ADR-059).
+- **E3** — branche dédiée, PR ouverte (ADR-059), dont le corps porte un merge-danger call conforme
+  (POCK-06) : forme exacte dans `mission-contracts.md` §Isolation de branche. Un MANQUE E3 peut donc
+  signifier « corps sans merge-danger call » (correction : compléter le corps de PR) ou « section ou
+  ligne `Porte` répétée » (correction : dédoublonner, une seule section et une seule ligne `Porte`,
+  jamais compléter) ; un corps de PR illisible rend INDÉTERMINÉ, jamais SAIN.
 - **E4** — STATE/ROADMAP marqués pour les étapes de la mission.
 - **E5** — rapport détaillé présent sur disque, à son chemin canonique `.planning/missions/…`.
 - **E6** — chaque verdict du rapport porte sa preuve (commande + code de sortie + SHA) : voir le
   **Contrat de preuves E6 (verdict → head)** de `mission-contracts.md`.
+- **E7** — rien de rangeable laissé par la mission (budgets de méthode, archivage borné) : voir `mission-flow.md` §Budgets de méthode.
 
 Hors gate, non bloquant : la section `## Budgets` du rapport (STATE, worktrees ; `mission-flow.md`
 §Budgets de méthode) est relayée telle quelle à l'utilisateur, jamais tue.
@@ -159,6 +166,21 @@ continue (D-12).
 (c) **Une** preuve manquante se rejoue ; **deux ou plus** signalent que la source n'a pas appliqué
 le contrat — dans ce cas, mandat de clôture ciblée et source consignée pour amendement, jamais une
 rafale de re-jeux (D-14).
+
+**Frontière de phase (POCK-03)** — à la sortie d'un geste ou d'une mission, avant d'enchaîner, le
+head prend la PREMIÈRE branche qui s'applique, dans cet ordre :
+
+1. **continuer** — gratuit, à exclure d'abord : la suite partage le contexte utile et la fenêtre a de la marge.
+2. **clear** — rien du contexte courant ne sert à la suite : `/clear`, critères de `GSD-PIPELINE.md` §4 (renvoi, pas de copie).
+3. **handoff** — seulement si la suite change de porteur (harness, dossier, collègue, fork) : l'état non écrit est écrit sur disque avant de rendre la main.
+4. **sous-agent** — la suite est cloisonnable et peut tourner sans l'humain : mandat à une équipe selon l'échelle du §1 plutôt que charger la fenêtre.
+5. **compact** — en dernier, seulement si aucune branche précédente ne tient, toujours avec une instruction de compaction qui nomme ce qu'il faut garder.
+
+**Moins cher la prochaine fois** : ligne OBLIGATOIRE du rapport de sortie du head après chaque
+mission — « Moins cher la prochaine fois : {ce qui, dans l'environnement, aurait rendu la mission
+suivante moins chère} ». Elle est consignée au BACKLOG seulement si elle est actionnable (un geste
+ou un fichier nommé), sinon la ligne dit « rien d'actionnable ». Elle n'est PAS un contrôle E et ne
+change aucun code de sortie du gate.
 
 ## 4. Économie (trois règles, un décompte)
 

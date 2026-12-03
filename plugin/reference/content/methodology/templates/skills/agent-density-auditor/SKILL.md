@@ -2,6 +2,7 @@
 name: agent-density-auditor
 description: Audit, plan migration, applique et garde la densite des prompts systeme d'agents Claude Code selon la charte VibeFlow ADR-029 (Agent ≤300L / SKILL.md ≤500L / Bootstrap SessionStart ≤2000 tokens). Use this skill whenever the user mentions agent density, agent too long, heavy agent, prompt size, agent refactoring, agent diet, "reduire prompt systeme", "couper un agent", "alleger agent", OR whenever creating/editing files in `.claude/agents/*.md`, OR whenever auditing a VibeFlow / DevFlow project, OR when the user invokes `/vf-audit`, OR when Initializer generates new agents and needs a validation gate. Even if the user doesn't say "density" explicitly, trigger if they show a long agent file (>300 lines) or ask why an agent "hallucinates" / "drifts" — density bloat is the most common root cause per ADR-029.
 model: sonnet
+vf-invocation: model
 ---
 
 # Agent Density Auditor
@@ -104,8 +105,10 @@ Classification :
 ### Mode plan — Planifier la migration
 
 ```bash
-python3 scripts/plan_migration.py .claude/agents/backend.md > /tmp/plan-backend.md
+python3 -I "${CLAUDE_SKILL_DIR}/scripts/plan_migration.py" .claude/agents/backend.md > /tmp/plan-backend.md
 ```
+
+`${CLAUDE_SKILL_DIR}` = le dossier du skill : on lance son script par ce chemin, jamais un `scripts/` relatif au dossier courant du lab (un lab cloné pourrait y poser le sien) ; `-I` ôte aussi le cwd et `PYTHON*`.
 
 Le script genere un plan d'extraction par sections detectees (headings markdown, code blocks, checklists). L'utilisateur revoit le plan avant `apply`. Le plan distingue :
 

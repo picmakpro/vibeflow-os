@@ -7,21 +7,89 @@
 # check-release-tag ne tourne que sur main : une branche de feature porte légitimement une
 # VERSION dont le tag n'existe pas encore (le tag est posé après merge, cf. CLAUDE.md).
 #
-# `traffic-data` est exclue de push : cette branche ne porte que de la donnée (traffic.json),
-# aucun gate n'a de cible à y trouver, et surtout chaque job qu'on y déclencherait ferait un
-# `actions/checkout`, donc un clone de plus — la sonde polluerait précisément la mesure qu'elle
-# produit (scripts/traffic-snapshot.sh).
+# Déclencheurs (Phase 65, arbitrage Samuel, message session principale, 2026-10-29 — « la CI est beaucoup trop
+# longue ») : `push` ne vise plus que `main`, la revue d'une branche passe par `pull_request`. Avant, chaque commit
+# d'une PR lançait la CI DEUX fois (push + pull_request), soit deux jobs de tests de 40 à 50 min en concurrence.
+# Une branche poussée sans PR n'a plus de CI : elle n'a pas de chemin vers `main` sans PR (ruleset), et le push de
+# `main` rejoue tout. `traffic-data` reste hors CI de fait (elle n'est pas `main`) : la sonde de trafic ne pollue pas
+# la mesure qu'elle produit (scripts/traffic-snapshot.sh).
 name: CI
 
 on:
   push:
-    branches: ["**", "!traffic-data"]
+    branches: ["main"]
   pull_request:
 
+# Un nouveau commit sur une PR annule le run précédent de la même PR (il ne prouve plus rien sur la tête de la
+# branche). Hors PR, chaque run a SON groupe (run_id) : un groupe partagé sur `main` annulerait un run EN ATTENTE
+# quand un troisième arrive, et ce push n'aurait jamais de verdict ni d'alarme G-3 (revue de la PR #181, M1).
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Nombre de shards du job de tests : SEULE déclaration. Le shard vérifie que la matrice réelle (strategy.job-total)
+# lui est égale, l'agrégateur rejoue la partition avec la même valeur (revue de la PR #181, m1).
+env:
+  SHARDS: "7"
+
 jobs:
-  tests:
-    name: Suites de tests (découverte non vide)
+  # ----------------------------------------------------------------------------------------------
+  # SUITES DE TESTS — découpées (Phase 65). Mesure du 2026-10-29 sur le runner : 114 suites en série, 37 min, dont
+  # 20,5 min pour test-guard-driver-lock-ws.sh et 17,3 min pour SES SEULS mutants. Trois leviers :
+  #   1. les suites tournent sur SHARDS jobs parallèles (partition déterministe : scripts/ci-shard-suites.sh) ;
+  #   2. les mutants du guard de verrou ne tournent que si la PR touche le guard, le verrou, leur suite, leur lib
+  #      portable ou ce workflow — et sur TOUT push de `main` ; sinon la suite tourne en GW_MODE=sans-mutants (A/B
+  #      compris). Une preuve qui peut rougir reste exécutée là où elle a quelque chose à juger ;
+  #   3. le job requis par le ruleset garde son nom exact (« Suites de tests (découverte non vide) ») : il agrège,
+  #      rejoue la partition et refuse une suite perdue, un shard vide ou un shard en échec.
+  # Une PR de doc pure n'est PAS dispensée des suites : dix d'entre elles lisent la doc réelle du dépôt (ADR,
+  # manuel, README, .planning/) — mesuré le 2026-10-29.
+  # ----------------------------------------------------------------------------------------------
+  changes:
+    name: Périmètre du changement (mutants du guard de verrou)
     runs-on: ubuntu-latest
+    outputs:
+      mutants: ${{ steps.perimetre.outputs.mutants }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Les mutants ont-ils quelque chose à juger ?
+        id: perimetre
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -u
+          mutants=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            if files="$(git diff --name-only "$BASE_SHA...$HEAD_SHA")"; then
+              mutants=false
+              while IFS= read -r f; do
+                case "$f" in
+                  plugin/conductor/scripts/guard-driver-lock.sh|plugin/conductor/scripts/driver-lock.sh|\
+                  plugin/conductor/scripts/tests/test-guard-driver-lock-ws.sh|plugin/_internal/lib/vf-portable.sh|\
+                  plugin/planning-core/scripts/workstream-policy.sh|.github/workflows/ci.yml) mutants=true ;;
+                esac
+              done <<EOF
+          $files
+          EOF
+            else
+              echo "::warning::diff de la PR illisible ($BASE_SHA...$HEAD_SHA) : mutants joués par défaut"
+            fi
+          fi
+          echo "== mutants à jouer : $mutants (événement : $GITHUB_EVENT_NAME) =="
+          echo "mutants=$mutants" >> "$GITHUB_OUTPUT"
+
+  tests-shard:
+    name: Suites de tests — shard ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Doit compter exactement SHARDS entrées (env du workflow) : vérifié à l'étape « Lancer les suites du shard ».
+        shard: [0, 1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v4
 
@@ -117,6 +185,8 @@ jobs:
       # celle fermée sur check-gsd-config.sh) et sa sonde vit plus bas, DANS CETTE MÊME ÉTAPE, sous
       # le même `set -eu` et le même bilan `fail`/`note` — toujours pas de second job, pas de `|| true`.
       - name: Canari de forme du moteur GSD (lecture de texte — check-gsd-config.sh)
+        # Une seule fois par run : sur le shard 0 (Phase 65).
+        if: matrix.shard == 0
         run: |
           set -eu
           LAB="$(mktemp -d)"
@@ -212,22 +282,34 @@ jobs:
           fi
           echo "== canari VERT : les trois sources du moteur installé restent lisibles par extraction de texte, ET le registre de capabilities reste lisible par le générateur =="
 
-      - name: Découvrir et lancer toutes les suites
+      - name: Lancer les suites du shard
+        env:
+          # Les mutants ne tournent jamais dans un shard : job tests-mutants (ou push de main).
+          GW_MODE: sans-mutants
         run: |
           set -u
-          suites=$(find plugin scripts -type f -path '*/tests/test-*.sh' | sort)
-          count=$(printf '%s\n' "$suites" | grep -c . || true)
-          echo "== $count suite(s) découverte(s) =="
-          # Assertion de découverte non vide (F13) : 0 suite = échec, pas un vert.
-          if [ "$count" -eq 0 ]; then
-            echo "::error::aucune suite de tests découverte (pattern */tests/test-*.sh) — la CI refuse de rendre un verdict vide"
+          if [ "${{ strategy.job-total }}" != "$SHARDS" ]; then
+            echo "::error::la matrice compte ${{ strategy.job-total }} shard(s) mais SHARDS=$SHARDS — des suites ne seraient jouées par aucun shard"
             exit 1
           fi
+          suites="$(bash scripts/ci-shard-suites.sh "${{ matrix.shard }}" "$SHARDS")" || { echo "::error::partition illisible"; exit 1; }
+          count=$(printf '%s\n' "$suites" | grep -c . || true)
+          echo "== shard ${{ matrix.shard }}/$SHARDS : $count suite(s) =="
+          # Assertion de découverte non vide (F13) : un shard vide est un échec, pas un vert.
+          if [ "$count" -eq 0 ]; then
+            echo "::error::shard ${{ matrix.shard }} vide — la CI refuse de rendre un verdict vide"
+            exit 1
+          fi
+          # La liste est lue sur le descripteur 3 et chaque suite reçoit /dev/null en entrée : une suite qui lit son
+          # stdin ne peut plus avaler les suivantes (vert partiel). Le compte des suites JOUÉES doit égaler le compte
+          # découvert (revue de la PR #181, M2 — défaut hérité de l'ancienne étape unique).
           fail=0
-          while IFS= read -r t; do
+          ran=0
+          while IFS= read -r -u 3 t; do
             [ -n "$t" ] || continue
+            ran=$((ran + 1))
             echo "::group::$t"
-            if bash "$t"; then
+            if bash "$t" </dev/null; then
               echo "PASS $t"
             else
               rc=$?
@@ -235,10 +317,76 @@ jobs:
               fail=$((fail + 1))
             fi
             echo "::endgroup::"
-          done <<EOF
+          done 3<<EOF
           $suites
           EOF
-          echo "== bilan : $count suite(s), $fail échec(s) =="
+          echo "== bilan du shard ${{ matrix.shard }} : $ran/$count suite(s) jouée(s), $fail échec(s) =="
+          if [ "$ran" -ne "$count" ]; then
+            echo "::error::$ran suite(s) jouée(s) sur $count attendue(s) dans le shard ${{ matrix.shard }}"
+            exit 1
+          fi
+          [ "$fail" -eq 0 ]
+
+  tests-mutants:
+    name: Mutants du guard de verrou (test-guard-driver-lock-ws.sh, mode full)
+    needs: changes
+    if: needs.changes.outputs.mutants == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Suite complète, mutants compris
+        env:
+          GW_MODE: full
+        run: bash plugin/conductor/scripts/tests/test-guard-driver-lock-ws.sh
+
+  tests:
+    # NOM EXACT exigé par le ruleset de main (.github/rulesets/main.json) — ne pas le changer.
+    name: Suites de tests (découverte non vide)
+    needs: [changes, tests-shard, tests-mutants]
+    # always() et non !cancelled() : un run annulé doit laisser ce check ROUGE. Ignoré, un check requis compte comme
+    # réussi — une annulation manuelle ouvrirait alors main sans suites (revue de la PR #181, m3, écarté exprès).
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verdict agrégé et contrôle de la partition
+        env:
+          R_CHANGES: ${{ needs.changes.result }}
+          R_SHARDS: ${{ needs.tests-shard.result }}
+          R_MUTANTS: ${{ needs.tests-mutants.result }}
+          MUTANTS: ${{ needs.changes.outputs.mutants }}
+        run: |
+          set -u
+          fail=0
+          note() { echo "::error::$1"; fail=$((fail + 1)); }
+          echo "== changes=$R_CHANGES · shards=$R_SHARDS · mutants=$R_MUTANTS (à jouer : ${MUTANTS:-?}) =="
+          [ "$R_CHANGES" = success ] || note "le job de périmètre n'a pas abouti ($R_CHANGES)"
+          [ "$R_SHARDS" = success ] || note "au moins un shard de suites n'est pas vert ($R_SHARDS)"
+          if [ "${MUTANTS:-}" = true ]; then
+            [ "$R_MUTANTS" = success ] || note "mutants attendus mais non verts ($R_MUTANTS)"
+          else
+            [ "$R_MUTANTS" = skipped ] || note "mutants non attendus mais job dans l'état $R_MUTANTS"
+          fi
+
+          # Partition : l'union des shards est EXACTEMENT la découverte, sans doublon, et aucun shard n'est vide.
+          all="$(bash scripts/ci-shard-suites.sh --all)"
+          n_all=$(printf '%s\n' "$all" | grep -c . || true)
+          [ "$n_all" -gt 0 ] || note "aucune suite découverte (pattern */tests/test-*.sh) — verdict vide refusé"
+          union=""
+          s=0
+          while [ "$s" -lt "$SHARDS" ]; do
+            part="$(bash scripts/ci-shard-suites.sh "$s" "$SHARDS")"
+            [ -n "$part" ] || note "shard $s vide"
+            union="$union$part
+          "
+            s=$((s + 1))
+          done
+          sorted="$(printf '%s' "$union" | grep . | LC_ALL=C sort)"
+          [ "$(printf '%s\n' "$sorted" | uniq -d | grep -c . || true)" -eq 0 ] || note "une suite est dans deux shards"
+          [ "$sorted" = "$all" ] || note "l'union des shards diffère de la découverte (suite perdue ou en trop)"
+          echo "== $n_all suite(s) découverte(s), réparties sur $SHARDS shard(s) =="
           [ "$fail" -eq 0 ]
 
   gates:
@@ -329,6 +477,84 @@ jobs:
             exit 1
           fi
           echo "== $found dossier(s) vérifiés en monde fermé, $fail échec(s) =="
+          [ "$fail" -eq 0 ]
+
+      - name: check-skills (classe d'invocation des skills — POCK-07, étape propre)
+        # POURQUOI CETTE ÉTAPE EXISTE : `check-skills.sh` n'avait AUCUNE étape dans ce job — il ne tournait
+        # que via sa suite (`tests/test-check-skills.sh`), qui juge des fixtures et jamais l'arbre réel avec
+        # ses arêtes d'appel. Un skill non classé, ou un user-invoked appelé par une commande, un agent ou un
+        # préchargement, restait donc invisible de la CI (P414-D-03, arbitrage Samuel, AskUserQuestion
+        # session principale, 2026-10-06). Elle juge les SKILL.md de `plugin/` avec leurs arêtes (commandes,
+        # agents, AGENT.md) : rc 0 exigé ; rc 1 = refus nommé ; rc 3 = INDETERMINE, traité comme rouge, jamais
+        # comme un vert. Une étape qui ne mesurerait que le dépôt réel serait verte par construction si le
+        # gate perdait sa capacité à discriminer (ADR-059) : quatre bascules ISOLÉES, chacune sur une
+        # fixture reconstruite depuis zéro à chaque appel (B0 témoin conforme → 0, B1 skill non classé → 1,
+        # B2 user-invoked appelé par une commande → 1, B3 racine d'arêtes absente → 3), prouvent à chaque run
+        # qu'il sait encore rendre rouge. LIMITE DE FOND : cette étape et la garde qu'elle invoque peuvent
+        # être modifiée par la PR qu'elle juge — elle rend visible et trace, elle ne verrouille rien.
+        run: |
+          set -eu
+
+          S="plugin/conductor/scripts/check-skills.sh"
+          fail=0
+          note() { echo "::error::check-skills CI : $1"; fail=$((fail + 1)); }
+
+          # --- Bloc 1 — l'arbre réel : rc 0 seul accepté --------------------------------------------
+          rc=0
+          out="$(bash "$S" --strict --skills-dir=plugin --callers-root=plugin 2>&1)" || rc=$?
+          echo "== 1/2 arbre réel (plugin/, arêtes lues sous plugin/) : rc=$rc =="
+          if [ "$rc" -eq 0 ]; then
+            printf '%s\n' "$out" | tail -2
+          else
+            printf '%s\n' "$out"
+          fi
+          case "$rc" in
+            0) ;;
+            1) note "arbre réel rc=1 — skill non classé, user-invoked appelé ou arête user vers user : refus nommés ci-dessus" ;;
+            3) note "arbre réel rc=3 — INDETERMINE (cible ou racine d'arêtes absente) : jamais un vert" ;;
+            *) note "arbre réel rc=$rc, attendu 0" ;;
+          esac
+
+          # --- Bloc 2 — quatre bascules ISOLÉES, fixture reconstruite depuis zéro à chaque appel -----
+          FIX="$(mktemp -d)"
+          trap 'rm -rf "$FIX"' EXIT
+
+          write_base() {
+            rm -rf "$FIX/r"
+            mkdir -p "$FIX/r/skills/a" "$FIX/r/commands"
+            printf '%s\n' '---' 'name: a' 'description: skill de fixture CI' 'vf-invocation: model' '---' '' '# a' > "$FIX/r/skills/a/SKILL.md"
+            printf '%s\n' '---' 'description: commande de fixture CI' '---' '' 'Utilise le skill a.' > "$FIX/r/commands/x.md"
+          }
+
+          # bascule <libellé> <rc attendu> <racine d'arêtes>
+          bascule() {
+            rc=0
+            bout="$(bash "$S" --strict --skills-dir="$FIX/r/skills" --callers-root="$3" 2>&1)" || rc=$?
+            echo "== 2/2 $1 : rc=$rc (attendu $2) =="
+            if [ "$rc" -ne "$2" ]; then
+              printf '%s\n' "$bout"
+              note "$1 : rc=$rc, attendu $2 — le gate a perdu sa capacité à discriminer"
+            fi
+          }
+
+          write_base
+          bascule "B0 témoin conforme" 0 "$FIX/r"
+
+          write_base
+          printf '%s\n' '---' 'name: a' 'description: skill de fixture CI' '---' '' '# a' > "$FIX/r/skills/a/SKILL.md"
+          bascule "B1 skill non classé (vf-invocation retiré)" 1 "$FIX/r"
+
+          write_base
+          printf '%s\n' '---' 'name: a' 'description: skill de fixture CI' 'vf-invocation: user' 'disable-model-invocation: true' '---' '' '# a' > "$FIX/r/skills/a/SKILL.md"
+          # l'équivalent Codex est posé : seul l'appel par la commande peut rendre cette bascule rouge
+          mkdir -p "$FIX/r/skills/a/agents"
+          printf '%s\n' 'policy:' '  allow_implicit_invocation: false' > "$FIX/r/skills/a/agents/openai.yaml"
+          bascule "B2 user-invoked appelé par une commande" 1 "$FIX/r"
+
+          write_base
+          bascule "B3 racine d'arêtes absente" 3 "$FIX/absent"
+
+          echo "== BILAN check-skills : $fail écart(s) sur l'arbre réel et quatre bascules =="
           [ "$fail" -eq 0 ]
 
       - name: check-blueprints (le frontmatter cible passe le gate qu'il vise)
@@ -535,6 +761,16 @@ jobs:
         # index. Un exit 2 (cible vide, hors dépôt git) échoue le job au même titre qu'un exit 1 —
         # un gate qui n'a pas pu regarder n'est pas un gate vert.
         run: bash scripts/check-machine-paths.sh
+
+      - name: check-python-isolation (aucune invocation inline de Python non isolée — hotfix H-1)
+        # POURQUOI. `python3 -c`/`python3 -` mettent le dossier courant en tête de sys.path : un
+        # json.py posé à la racine d'un lab cloné serait exécuté par chaque hook. Le gate refuse
+        # toute invocation inline sans `-I` (ou la purge de sys.path avant tout import) sous plugin/,
+        # scripts/ et .github/. Exit 1 = au moins une, exit 3 = rien inspecté ou dépôt illisible :
+        # les deux échouent le job (un balayage qui n'a rien vu n'est pas un vert).
+        # `--min-sites 40` : 42 invocations réelles mesurées ; un détecteur aveugle ou un parc dégradé
+        # sous 40 rend exit 3 au lieu d'un vert à vide (H4, revue 2026-10-20).
+        run: bash scripts/check-python-isolation.sh --min-sites 40
 
       - name: check-instruction-budget (BUDG-01/02/04/05, ADR-029 machine-enforced)
         # POURQUOI CE GATE EXISTE. Gate distribué depuis la Phase 25 : plafond de lignes des
@@ -1478,8 +1714,9 @@ jobs:
         # d'accès admin (option (a), arbitrage Samuel, AskUserQuestion session principale,
         # 2026-09-17), rien côté GitHub ne peut l'en empêcher. La garde ne verrouille rien : elle
         # exige un marqueur déclaratif `Gate-Touche: <chemin-ou-motif> — <raison>` dans un commit
-        # non-merge de la branche qui touche la surface de gate (cinq classes : gates et suites
-        # `plugin/conductor/scripts/` et `scripts/`, `.github/workflows/ci.yml`, `scripts/hooks/`).
+        # non-merge de la branche qui touche la surface de gate (six classes : gates et suites
+        # `plugin/conductor/scripts/` et `scripts/`, leurs fixtures `tests/fixtures/`, `.github/workflows/ci.yml`,
+        # `scripts/hooks/`).
         # LIMITE DE FOND (formule canonique, sonde `check-aucune-fermeture.sh`, plan 41-15) :
         # cette étape et la garde qu'elle invoque peuvent être modifiée par la PR qu'elle juge —
         # reprise ici mot pour mot pour que la sonde ne signale plus ce fichier comme muet sur sa
@@ -1590,9 +1827,11 @@ jobs:
           esac
 
       - name: check-ajout-retrait (SOBR-05, consultatif — un ajout à la méthode dit ce qu'il retire)
-        # Ajouts surveillés : gates et gardes, mémoires d'agents, titres ADR et règles de CLAUDE.md. Sans
-        # trailer `Ajout-Retrait:` (forme vérifiée, jamais la véracité) dans un commit de la branche :
-        # `::warning::`, jamais un échec (ADR-074 amendé, ADR-076). Les cas et cinq mutants vivent dans
+        # Ajouts surveillés : gates et gardes, mémoires d'agents, SKILL.md de plugin/, titres ADR et règles de
+        # CLAUDE.md. Sans trailer `Ajout-Retrait:` (forme vérifiée, jamais la véracité) dans un commit de la
+        # branche — trailer qui porte un segment `défaillance :` daté obligatoire (POCK-08, P414-D-04) :
+        # `::warning::`, jamais un échec (ADR-074 amendé, ADR-076). Les cas et les 29 mutants (nombre compté
+        # sur les lignes « TUE » de la sortie de la suite, à re-compter à chaque ajout) vivent dans
         # plugin/conductor/scripts/tests/test-check-ajout-retrait.sh. LIMITE DE FOND (ADR-072) : la PR qu'il
         # juge peut modifier ce script, sa suite et cette étape.
         run: |
@@ -1718,6 +1957,16 @@ jobs:
             echo "::warning::check-affirmation-non-mesuree : NÉANT — aucun fichier porteur résolu (misconfiguration, jamais un vert à vide)"
           fi
 
+      - name: check-manual (cohérence du manuel utilisateur FR+EN — manual/.tools/check-manual.sh)
+        # POURQUOI CETTE ÉTAPE EXISTE. Le gate ne se jouait qu'à la main, en local (D-13) : un manuel
+        # qui dérive (page orpheline, lien mort, version en dur, bandeau périmé) ne rougissait que
+        # si quelqu'un pensait à le lancer avant la PR. Il est désormais une étape bloquante du job
+        # `gates` (arbitrage Samuel, AskUserQuestion session principale, 2026-10-02). Il reste
+        # exécutable à la main. C4 rejoue manual/.tools/build-nav.sh sur une copie jetable ; les deux
+        # scripts sont vérifiés portables (bash GNU + mawk d'ubuntu-latest, aucun BSD-isme). C0 refuse
+        # un verdict sur un manuel vide : pas de vert à vide.
+        run: bash manual/.tools/check-manual.sh
+
       - name: check-push-sans-pr (G-3 — preuve par fixture, sans condition)
         # POURQUOI DEUX ÉTAPES. Une étape GitHub Actions ne porte qu'une seule condition. La
         # mesure réelle ne peut tourner que sur un push vers `main` (elle a besoin de GH_TOKEN et
@@ -1814,6 +2063,57 @@ jobs:
               exit 1
               ;;
           esac
+
+      # Node 24, même épinglage que `tests-shard` : le CLI `claude` de l'étape suivante est un paquet npm.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Mod vf-signal du module cockpit — claude plugin validate --strict et claude plugin test (VFSG-08)
+        # OBJET (P68-D-07). Le mod `plugin/cockpit/signal/` est un mod Claude Code : seul le CLI sait
+        # le valider (`validate --strict`) et jouer ses tests (`test`). Cette étape fait jouer les deux
+        # à chaque run du job requis `gates`.
+        # TÉMOIN INTÉGRÉ. Une copie de `plugin/` reçoit un test cassé par construction ; `claude plugin
+        # test` y doit sortir non nul. Un code nul fait échouer l'étape (« le témoin rouge est resté
+        # vert ») : l'étape ne peut pas devenir inerte sans se dénoncer. La découverte non vide (au
+        # moins un `*.test.tsx`) applique le principe F13 de l'en-tête de ce fichier.
+        # ÉPINGLAGE (T-68-SC). Version exacte du paquet, validée par un humain (porte du plan 68-09),
+        # jamais `@latest`, `^`, `~` ni `npm install -g`. Préfixe temporaire (`mktemp -d`) : un rejeu
+        # local n'installe rien globalement. HOME est un dossier vide : le CLI n'a ni session ni
+        # configuration, aucun secret n'est passé à l'étape (T-68-25).
+        run: |
+          set -eu
+          pfx="$(mktemp -d)"
+          home_vide="$(mktemp -d)"
+          npm install --prefix "$pfx" --no-audit --no-fund @anthropic-ai/claude-code@2.1.318
+          cli="$pfx/node_modules/.bin/claude"
+          HOME="$home_vide" "$cli" --version
+
+          nb="$(find plugin/cockpit/signal -type f -name '*.test.tsx' | grep -c . || true)"
+          echo "== découverte : $nb fichier(s) *.test.tsx sous plugin/cockpit/signal/ =="
+          if [ "$nb" -lt 1 ]; then
+            echo "::error::aucun *.test.tsx sous plugin/cockpit/signal/ : l'étape ne prouverait rien (F13)"
+            exit 1
+          fi
+
+          HOME="$home_vide" "$cli" plugin validate --strict plugin
+
+          # Témoin rouge intégré : une copie de plugin/ avec un test cassé exprès.
+          copie="$(mktemp -d)"
+          cp -R plugin "$copie/plugin"
+          printf '%s\n' "import { expect, test } from 'claude-code/testing'" \
+            "test('temoin rouge VFSG-08 — doit échouer', () => { expect(1).toBe(2) })" \
+            > "$copie/plugin/cockpit/signal/tests/temoin-rouge.test.tsx"
+          rc=0
+          (cd "$copie" && HOME="$home_vide" "$cli" plugin test plugin) > "$copie/temoin.out" 2>&1 || rc=$?
+          tail -n 6 "$copie/temoin.out"
+          if [ "$rc" -eq 0 ]; then
+            echo "::error::le témoin rouge est resté vert : claude plugin test n'a pas échoué sur un test cassé"
+            exit 1
+          fi
+          echo "== témoin rouge : claude plugin test sort rc=$rc sur la copie au test cassé (attendu non nul) =="
+
+          HOME="$home_vide" "$cli" plugin test plugin
 
       - name: check-release-tag (main uniquement — VERSION doit être taggée et poussée)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -2015,13 +2315,15 @@ jobs:
         # partir du même code, donc aucun des deux ne peut se satisfaire lui-même à vide.
         run: |
           set -eu
+          # Mode UTF-8 inconditionnel sous -I (qui ignore PYTHON*), Windows cp1252 compris (#153) : forme courte commune, vérifiée par check-python-isolation.sh.
+          PYX="-Xutf8"
           closure=$(bash plugin/_internal/resolve-deps.sh dev-orchestrator)
           if ! printf '%s\n' "$closure" | awk '$0=="dev-orchestrator"{f=1} END{exit !f}'; then
             echo "::error::fermeture résolue sans dev-orchestrator — attendu non fiable, refus de continuer"
             exit 1
           fi
           echo "== fermeture (source de l'attendu, indépendante du posé) : $closure =="
-          expect_total=$(python3 - <<PYEOF
+          expect_total=$(python3 -I $PYX - <<PYEOF
           import json, glob
           closure = """$closure""".split()
           n = 0
@@ -2043,7 +2345,7 @@ jobs:
           echo "== attendu dérivé des hooks.json de la fermeture : $expect_total entrée(s) VF =="
 
           cd "$LAB_ARME"
-          python3 - "$expect_total" <<'PYEOF'
+          python3 -I $PYX - "$expect_total" <<'PYEOF'
           import json, os, re, sys
 
           EXPECT_TOTAL = int(sys.argv[1])

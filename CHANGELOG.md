@@ -13,6 +13,310 @@ entre crochets se retrouverait publiée SOUS la version suivante.*
 
 *(vide)*
 
+## [v2.76.0] — 2026-11-06
+
+**Minor** (module `cockpit` v1.0.1 → v1.4.0 : Phases 68 à 72 et 78, lecture tolérante du planning ; `conductor` : verrou de driver par phase, `/vf-update` propose les modules nouveaux, garde « workers orphelins » ; nouvelles capacités) :
+
+- **`cockpit` v1.4.0** — Phase par phase (PR #195 à #216) :
+  - **Phase 69, suivi du travail** (v1.1.0, #198) : état d'avancement dérivé des phases (« à faire », « en cours », « à recetter », « fait »), équipe en arbre (session → manager → workers) avec historique de 24 h, onglet « Équipe », dernière action lisible, transcript à la demande avec masque des secrets, verrous de phase dans « qui est au travail ». Correctifs de recette (v1.1.1) : « Dépend de », verrou « Driver libre », contraste « En cours », pied caché, ligne anglaise (arbitrage Samuel, AskUserQuestion, session principale Claude Code, 2026-11-04).
+  - **Phase 68, vf-signal embarqué** (v1.2.0, #199) : mod `vf-signal` (pane terminal affichée par Claude Code, gatée par `cockpit=`), émetteur `signal@1`, socle partagé (vie d'une mission, lecture des arbres git), `avancement@1` devient `avancement@2`. Module monté seul, racine groupée (P68-D-31 : arbitrage Samuel, AskUserQuestion session principale Claude Code, 2026-11-04, « Module seul, racine groupée (Recommandé) »).
+  - **Phase 70, finitions de l'interface** (v1.2.2, #200) : chrome entièrement en français, couleurs de statut du thème clair à 4,5:1 au moins, visite propre au projet, onglet Équipe retouché, mise en page téléphone (menu « ⋯ », tiroir à poignée) ; recette jouée par des juges à captures (P70-D-19, arbitrage de méthode de Samuel, session principale Claude Code, 2026-11-04).
+  - **Phase 71, terminal intégré** (v1.3.0, #203) : `--terminal` ouvre un shell du compte dans un tiroir, second serveur d'une autre origine en cadre, amorçage à usage unique, assistant PTY Python en isolé, xterm.js vendorisé ; durci par l'audit de sécurité (lanceur qui n'ouvre plus une adresse lue dans le lab, collage multi-lignes confirmé, arrêt de toute la session, aucun binaire du lab exécuté). Décisions P71-D-01 à P71-D-08 et P71-D-23 : arbitrage Samuel, AskUserQuestion session principale Claude Code, 2026-11-03.
+  - **Phase 71.5, design system** (v1.3.4, #213) : grille d'espacement fermée (échelle « 8 avec demi-pas », jetons sémantiques), jeu « pastel lumineux » et règles anti-slop (pas de liserés colorés), tiroir « Au travail » en fils de liaison, terminal sur le même jeu ; décisions de couleur et de grille : arbitrage Samuel, AskUserQuestion, session principale, 2026-11-05 et 2026-11-06.
+  - **Phase 72, lancer depuis les cartes** (#214) : avec `--terminal` seulement, action principale et menu des verbes sur les cartes de phase et de mission ; `POST /api/vf/lancer` ; ligne `claude --session-id … '/vf-dev <intention>'` à gabarit fermé, écrite sans retour chariot : un clic propose, le terminal dispose ; pré-vols, mode de permission, suivi de la session, « Continuer le chat » (`claude -r … --fork-session`). P72-D-01 à P72-D-07 : arbitrage Samuel, AskUserQuestion session principale Claude Code, 2026-11-05.
+  - **Phase 78, Git dans le cockpit** (v1.4.0, #216) : en-tête Git (nom du dépôt principal, branche, worktree), tiroir Git en lecture seule (graphe en couloirs, détail d'un commit, état des worktrees, tags, stash, auteurs) avec commandes à copier jamais exécutées, routes `GET /api/vf/git*`, événement `git` en direct, lectures non bloquantes ; environnement git unique durci (aucun filtre du dépôt exécuté, faille préexistante de `vf-cockpit-who.mjs` corrigée), worktree « non vérifié » jamais lu, chaîne XSS étendue aux données git. P78-D-01 à P78-D-10 : arbitrage Samuel, AskUserQuestion session principale, 2026-11-05 ; P78-D-34, P78-D-36, P78-D-37 et P78-D-39 : même canal, 2026-11-06.
+  - **Parseurs tolérants du planning** (#215) : l'onglet Projet lit un planning écrit dans des formats variés (nouveau `vf-cockpit-formats.mjs`, grammaire partagée) — dépendances `**Depends on :**` (espace ou insécable avant « : », deux-points dans le gras ou dehors, gras ou non, puce, `Dépendance(s)`), titres `Phase N — nom` et `##`, cases `[X]`, Goal/Objectif, exigences, statut, CRLF — et signale ce qu'il n'a pas reconnu : « N ligne(s) non comprise(s) du planning : fichier:ligne … » au build et dans le panneau d'ensemble. Le lab portfolio n'avait aucun lien de dépendance (constaté le 2026-11-05). Arbitrage : Samuel, AskUserQuestion en session principale, 2026-11-05.
+    Cases de phase à tiret lues (« - [x] Phase 3 - Trois »), coût linéaire des motifs, « Depends on Phase 3 » sans deux-points signalée ; limite assumée : un intertitre de prose « ### Phase N — … » est lu comme une phase (arbitrage Samuel, AskUserQuestion session principale, 2026-11-06).
+  - **Correctifs** : #201 (v1.1.2, faille H-1 : le `PATH` des enfants est assaini, plus d'outil du lab exécuté à la place de `git`, `bash`, `ps`), #202 (v1.2.1, l'onglet Projet voit les phases en cours dans des worktrees, rien exécuté sous le lab), #204 (v1.3.1, un gardien ramasse la session du terminal quand l'assistant PTY plante), #209 (v1.3.2, le terminal fonctionne sous Safari : échange de l'amorçage dans le cadre ; arbitrage Samuel, AskUserQuestion session principale, 2026-11-05).
+- **`conductor` v1.53.2** : verrou de driver par phase (v1.53.0, #197) — `driver-lock.sh --ws=<sujet> --phase=<N>`, deux phases d'un même compartiment en parallèle, `guard-driver-lock.sh`, `dag.sh init --ws --phase` (arbitrage Samuel, AskUserQuestion, session principale, 2026-11-03 : « Un verrou par phase (Recommandé) »). `/vf-update` propose les modules nouveaux du catalogue (v1.53.1, #208) : verbes `new-modules`, `mark-offered`, `unmark-offered`, mode `offer`, jamais d'installation d'office (BL35-Q1 à Q3 : arbitrage Samuel, AskUserQuestion session principale, 2026-11-05) ; `cockpit` manquait chez tout utilisateur mis à jour en v2.75.x. Garde machine « workers orphelins » (v1.53.2, #210) : `check-agents.sh` exige `TaskStop` dans la liste `tools:` explicite d'un agent qui porte `Bash` ou `Agent` (arbitrage Samuel, AskUserQuestion session principale, 2026-11-05, A1).
+- **`dev-orchestrator` v2.31.1** : un manager par phase (v2.31.0, mandats `--ws <sujet> --phase <N>`, `check-mission-exit.sh --phase`) ; fin de tour inerte (v2.31.1) : `TaskStop` aux agents, règle de `team-kernel.md` § Fin de tour inerte.
+- **Fin de tour inerte** (patch, `TaskStop` et une ligne de règle) : `design-orchestrator` v1.5.17, `mobile-test-team` v1.4.9, `product-team-bundle` v1.1.1, `business-pilot-bundle` v2.0.18, `content-bundle` v2.0.18, `growth-bundle` v2.0.17 (arbitrage Samuel, AskUserQuestion session principale, 2026-11-05, « Mandat maintenant »).
+- **Gate** : `check-machine-paths.sh` rendait un faux vert sous macOS (`LC_ALL=C`, code retour du balayage ; #206, BACKLOG n° 38).
+- **Hors module** : `DESIGN.md` figé en direction « Graphite » (#196), mémoires d'agents et tri du planning (#195, #205, #207), clôture de la Phase 71 et SEED-003 (#211, #212).
+- **Correctif `/vf-update` (CRLF)** : un registre `.claude/scripts/.vibeflow-installed` versionné aux fins de ligne CRLF — checkout Windows, `core.autocrlf=true` — perdait toutes ses lignes à la première pose depuis #208 (le filtre de format jetait la ligne finissant par `\r`) ; le `\r` final est retiré avant le filtre (l'état `.vibeflow-offered`, ignoré par git, est lu de la même façon, y compris par `new-modules`), la réécriture est en LF, les lignes invalides restent rejetées. Arbitrage Samuel, AskUserQuestion session principale, 2026-11-06 (« Corriger dans la release (Recommandé) »).
+- **190 suites** en CI.
+
+## [v2.75.1] — 2026-11-03
+
+**Patch** (correctif du module `cockpit`) :
+
+- **`cockpit` v1.0.1** : l'onglet Projet lit un ROADMAP écrit à la française — `Phase N : nom` (espace avant les deux-points,
+  insécable comprise), `## Jalons`, `**Objectif**`, `**Dépend de**` ; la valeur de `Depends on` s'arrête au champ suivant de
+  la même ligne. Le lab Scroll-Off n'affichait aucune phase de son jalon en cours (constaté le 2026-11-03).
+- Nouveau `vf-cockpit-drift.mjs` : dérive de format mesurée avant la lecture (`phases-illisibles`, `phase-deux-points`,
+  `depends-on`, `jalons-absents`, `phase-courante-absente`), affichée dans le panneau d'ensemble ; `--diff` propose un
+  correctif unifié vers le gabarit GSD, jamais écrit sur disque (ADR-031). PR #194.
+- Relecture adverse SOBR-04 (relecteur frais) : verdict mineur, 5 mineurs corrigés avant le tag (F1 à F5).
+
+## [v2.75.0] — 2026-11-03
+
+**Minor** (Phase 67 : nouveau module `cockpit`, nouvelle capacité) :
+
+- **`cockpit` v1.0.0** (nouveau module) : cockpit web local du lab, en lecture seule sur `127.0.0.1` — onglet Projet (plan du
+  lab : jalons, phases, plans, exigences, missions, qui est au travail en direct) et onglet Code ; en français ; questions
+  locales ou à l'agent `claude -p` confiné. Ouvert par `/vf-cockpit`, sortie sous `.vibeflow/cockpit/`.
+- **`conductor` v1.52.1** : `dag.sh save()` écrit de façon atomique (temporaire du même dossier, `fsync`, `os.replace`, mode
+  conservé) — un lecteur concurrent ne lit plus un JSON tronqué (CKPT-11).
+- Test `CPV-GSD-IDS` compatible gsd-core 1.20.0 (`phase_naming` custom posé avant `phase add`, PR #190).
+- Décision de clore la Phase 67 et de couper cette release minor : arbitrage Samuel, AskUserQuestion session principale,
+  2026-11-02.
+
+## [v2.74.0] — 2026-10-29
+
+**Minor** (Phases 60 et 61 : gate architecture avant découpage et phases proposées, puis filet de divergence armé pour deux humains ; nouvelles capacités) :
+
+- **`conductor` v1.52.0** : `check-phase-validation.sh` (constate le marqueur `**Validation:**` d'une phase du ROADMAP),
+  `check-architecture.sh` (l'architecture est validée et complète) et `vf-validation.sh` (seul écrivain du marqueur, un dev
+  valide). Une ligne qui ressemble à un marqueur sans en avoir la forme est un marqueur illisible, plus « absent ».
+- **`dev-orchestrator` v2.30.0** : `vf-coder` et `vf-auto` refusent de planifier ou d'exécuter une étape « proposée » ; seule une
+  étape absente du ROADMAP laisse continuer, tout autre résultat indéterminé arrête. Le head consulte le gate d'architecture
+  devant un découpage (postes `product` et `dev`, `.planning/BRIEF.md` présent) ; champ de brief `Phases ajoutées`.
+- **Correction de revue (juges frais, 2026-10-29)** : le gate refuse (64) toute forme qui désigne une phase existante sous une autre identité (nom de dossier, préfixe projet, id custom, identifiant de plan, suffixe `_` ou `.`), comparée aux identifiants réels du ROADMAP, et normalise les blancs et le séparateur final isolé ; titres de phase lus comme gsd-core ; sosies du marqueur (espace insécable ou fine, ligne de tableau, tiret cadratin) illisibles ; tout code non listé arrête ; un `propose` non nul est un bloqueur ; limites documentées au README conductor.
+- **`planning-core` v2.10.0** : gabarit décisionnel `ARCHITECTURE.template.md`. **`product-team-bundle` v1.1.0** : worker
+  `vf-product-architect` et livrable `architecture`.
+- Manuel FR et EN à jour. Hypothèses P60-H-01..05 ratifiées et conduite P60-D-15 décidée (arbitrage Samuel, AskUserQuestion
+  session principale, 2026-10-29). Limites écrites : le volet « une phase ajoutée hors solo naît proposée » n'est prouvé que par
+  le texte (aucun run réel de mission) et le critère `clients` de la sobriété attend une liste hors dépôt.
+- **Phase 61 (collaboration à deux humains)** : `conductor` v1.52.0 ajoute `vf-divergence-hook.sh` (verbes `arm`, `disarm`, `status`, `run`) : deux hooks statiques `post-merge` et `post-rewrite` posés dans le dossier de hooks réel du clone, jamais par `core.hooksPath`, jamais en remplacement d'un hook de l'utilisateur, jamais exécutant du code que la fusion vient d'apporter ; refus audible (code 1) d'un dossier de hooks lien symbolique ou hors du dépôt ; journal `<git-common-dir>/vf-divergence/journal.tsv`. L'installeur `vibeflow-update.sh` arme aux postes `product` et `dev`, retire au poste `solo` et à `uninstall --all`, re-pointe à `update --all` ; sortie `VF_DIVERGENCE_HOOK=off`. **`consolidator` v1.12.0** et **`reference` v2.6.0** : ligne `**Role**` optionnelle dans les gabarits de registres, aucun parseur modifié. Correction ciblée de deux majeurs du juge frais : un troisième hook `post-commit` (ne juge que sur un commit de fusion) couvre la fusion en conflit conclue à la main, que `post-merge` ne voit jamais ; la ligne manuelle d'un hook tiers tolère l'absence du script (`|| true`, hook tiers sous `set -e` intact) et `arm --refresh`/`update --all` signalent une ligne périmée. Preuve à deux clones (`test-divergence-deux-clones.sh`, cas de conflit inclus) avec trois témoins rouges ; COLB-08 (preuve humaine sur lab réel) reste décochée.
+- Prend effet sur un poste après `/vf-update`. **123 suites.**
+
+## [v2.73.1] — 2026-10-29
+
+**Patch** (lot E de la clôture des issues GitHub, PR #180 ; les deux mineurs laissés par la relecture adverse de
+v2.72.0 ; avance #166) :
+
+- **`conductor` v1.50.4** : `guard-driver-lock.sh` juge le commit dans le worktree où il s'exécute (#166). En lab
+  partitionné, `cd <worktree> && git add … && git commit …` lancé par une session dont le cwd est l'arbre principal
+  était refusé sur les fichiers non suivis de l'arbre PRINCIPAL (`.planning/workstreams/<compartiment>/…`), que
+  l'index du worktree ne porte pas. Le dossier effectif du commit est résolu par la même analyse qu'`outside_scan`
+  (chaîne de `cd <littéral>` liés par `&&` seulement ; `;`, sous-shell, variable, `popd`, `bash -c`, `-C`, `GIT_*`
+  ou tout `||` : jugement d'avant, cwd du payload) et n'est retenu que si son toplevel est un autre checkout du
+  MÊME dépôt. Verrou partagé, `-C`, lab plat et classe `arbre` inchangés. Suite `-ws` : cas GW-C-WT-1..6, mutants
+  `wt_cwd`, `wt_prefix`, `wt_common`, `wt_or` (59 mutants).
+- **`dev-orchestrator` v2.29.1** : `scripts/gsd-run.sh` rend 64, non 1, quand `HOME` et `CLAUDE_CONFIG_DIR` sont
+  absents ou vides (`set -u`) : le candidat scope user est sauté, jamais remplacé par un `/.claude/…` à la racine
+  du disque, et le message 64 le signale. `test-gsd-run.sh` : 30/0.
+- **Relecture adverse SOBR-04** (relecteur frais, diff `v2.73.0..<bump> -- plugin/`) : verdict mineur, aucun défaut fonctionnel, aucun cas plus permissif à tort
+  (chaque nouvel allow est un commit qui s'exécute réellement dans le worktree) ; sondes `test-gsd-run.sh` 30/0 (témoin
+  rouge sur le script de v2.73.0 : 26/4) et `test-guard-driver-lock-ws.sh` 602/0, 59/59 mutants tués (témoin rouge :
+  matrice rejouée sur le guard de v2.73.0, 474/3) ; défaut documentaire (28/0 → 30/0) corrigé au rebase de la PR #180.
+  Mineurs laissés : `common_dir_of` évalué deux fois dans `effective_dir` ; en-tête de `test-gsd-run.sh` sans les cas
+  HOME absent/vide ; message de routage `settings.local.json` répété à chaque update.
+- Le hook actif sur un poste est la copie installée (`~/.claude/scripts/guard-driver-lock.sh` en scope user) :
+  le correctif n'agit qu'après `/vf-update`.
+- Compteur de suites : 116 (inchangé).
+
+## [v2.73.0] — 2026-10-29
+
+**Minor** (Phase 59, bundle produit ; release minor autorisée par arbitrage Samuel, AskUserQuestion session principale, 2026-10-29 : merger #172 avec --admin si les juges ne rendent aucun majeur et que la CI est verte, puis tag et release ; le numéro est v2.73.0 et non v2.72.0, pris entre-temps par la release de main, PR #178) :
+
+- **`product-team-bundle` v1.0.0** (module neuf, 18ᵉ) : équipe produit en monde fermé — manager `vf-product-manager`, workers internes `vf-product-analyst` (BRIEF à cinq rubriques) et `vf-product-pm` (PRD), juge `prd-gate` (rubric /100, seuil 80), gate déterministe `check-prd.sh` ; front door `vibeflow-product` et skill `/vf-product`. Visibilité par poste (`roles: ["product"]`, visible aux postes `product` et `solo`).
+- **Le bundle reste `proposable: false`** jusqu'à un run réel complet sur un lab désigné par Samuel : posé par `install --all`, jamais proposé.
+- **`planning-core` v2.9.0** : gabarit produit (`references/templates/product/` : `PROJECT.template.md`, `REQUIREMENTS.template.md`), lisible par GSD, postes `solo` et `dev` inchangés.
+- **`dev-orchestrator` v2.29.0** : `vibeflow-head` lit le poste et oriente vers `/vf-product` au poste `product` (nouvelle référence `product-routing.md`, instructions d'`AGENT.md` inchangées).
+- Manuel FR/EN, README racine (18 modules, 116 suites) et baselines mis à jour ; correctifs de revue sur `check-prd.sh` (remplissage, longueur en caractères, commentaires, blocs de code, cases non reconnues).
+- **Correctifs ciblés de la Phase 59** (arbitrage Samuel, AskUserQuestion session principale, 2026-10-29) : `check-prd.sh` rend INDÉTERMINÉ (code 3) toute ligne à case à cocher non reconnue comme exigence (1 et 5 gardent leur priorité), reconnaît le texte des gabarits livrés sans leurs crochets comme remplissage, rougit une valeur qui répète son libellé (« Acceptation : Acceptation ») et lit un tiret collé (« pré-acceptation : ») comme un mot composé ; le juge `prd-gate` gagne un mode BRIEF seul (rubric /100 propre, même seuil 80) que `vf-product-manager` utilise pour le livrable `brief` ; `vf-product-analyst` gagne `Edit`. `test-check-prd.sh` : 20 mutants de plus (CPRD-MUT-160..181, le 161 et le 168 retirés). Juge frais : une ligne de liste ou de citation qui ouvre sur un identifiant d'exigence en gras sans être l'ouvreur reconnu (`- [] **PRD-02**`, `> - [ ] **PRD-02**`, puce + espace insécable, `- [-] **PRD-02**`) compte parmi les non reconnues (code 3) ; le pluriel et l'article ne contournent plus la règle « valeur qui répète le libellé » ; `prd-gate` : étape 1 cohérente avec le mode BRIEF seul ; sept mutants de plus (CPRD-MUT-182..188).
+- **Juge frais, second tour sur `check-prd.sh`** : la règle « valeur qui répète le libellé » retire désormais `le`, `la`, `les`, `l'`, `un`, `une`, `des`, `du`, `de`, `d'` et rend « d' » facultatif (« Le critère d'acceptation », « Une acceptation », « Critères acceptation » rougissent ; un vrai critère qui commence par « Le critère d'acceptation est que… » reste vert) ; une case de plus de 3 caractères (`- [done] **PRD-02**`) est une case non reconnue (code 3), non plus ignorée en silence ; six mutants de plus (CPRD-MUT-189..194 ; 189 au total).
+
+## [v2.72.0] — 2026-10-29
+
+**Minor** (clôture des issues GitHub : quatre PR de correctifs hors feuille de route, lots A à D du 2026-10-29,
+PR #168, #169, #170, #173 ; ferme #47, #52, #81, #165, #167 ; avance #166, #153, #154) :
+
+- **`conductor` v1.50.3** (#168) : `driver-lock.sh` n'utilise plus `ln -sh`/`mv -h` (sous les coreutils uutils
+  d'Ubuntu 26, runner `ubuntu-latest` depuis le 19 octobre 2026, `-h` vaut `--help` et le verrou n'était jamais
+  posé) : `ln -sn`, `mv -T`/`-nT` avant le repli BSD ; les suites A/B à copie gelée posent un shim GNU sous uutils.
+  `framework-version.sh drift` compare le registre du lab au cache du plugin (même échelle de version) au lieu du
+  lab à lui-même, cache absent → « indéterminé » rc 0, nouvelle suite `test-framework-version.sh` (#167).
+  `check-agents.sh` : clé de frontmatter `vf-optional-agents` (agent d'un module optionnel non signalé en lenient,
+  jamais exempté en `--resolve-agents=strict`) (#52). `vf-update` 4c impose `VF_SCOPE` à `ensure-deps.sh` (#165).
+- **`dev-orchestrator` v2.28.5** (#169) : `scripts/gsd-run.sh`, lanceur de gsd-tools appelable par chemin
+  (`GSD_TOOLS`, `./.claude/gsd-core`, scope user, PATH ; rc 64 sans moteur), utilisé par `vf-dev-manager` pour
+  `config-set`/`config-get` (#47, ADR-070 amendé : `./.claude/gsd-core` accepté, arbitrage Samuel, AskUserQuestion
+  session principale, 2026-10-29). `ensure-deps.sh` dérive `SCOPE=project` sans `VF_SCOPE` quand
+  `./.claude/gsd-core` existe (#165). `mission-flow.md` : plus de boucle shell d'attente sur un worker, poll borné
+  et temporisé, heartbeat à chaque réveil (#81). Description de `/vf-dev` élargie aux demandes de dev précises
+  (#154 point 2).
+- **`consolidator` v1.11.4, `infrastructure-audit` v1.3.7, `design-orchestrator` v1.5.16, `mobile-test` v1.0.5**
+  (#170) : `reindex.sh --apply` conserve le mode du registre (#166 volet 4) ; `audit-infra.sh` ne compte plus une
+  lib sourcée sans shebang comme non exécutable (champs `libs_sourced`, `scripts_shebang`, `libs_sourced_files`),
+  `known-versions.txt` jusqu'à Claude Code 2.1.312 (#166 volet 5, #153 §6.5/§6.6) ; `ensure-design-deps.sh` :
+  exclusion persistante par `VF_DESIGN_SKIP` ou `.claude/.vf-design-skip`, `superpowers` non excluable (#166
+  volet 2), suite de tests sous faux `claude`/`codex`, plus aucune installation réelle pendant les tests (#166
+  volets 10, 11) ; `mobile-test/SKILL.md` : étape « recherche documentaire avant tout fix » (ADR-045), gate
+  `check-debug-research.sh` vert à l'installation (#153 §6.10).
+- **Moteur `plugin/_internal/vibeflow-update.sh`** (#173) : patches locaux détectés, sauvegardés et annoncés —
+  à chaque pose sur un fichier de lab qui diffère de l'empreinte sha256 de la pose précédente
+  (`scripts/.vibeflow-sha256-<module>`, sinon l'ancienne version du cache) et du nouveau fichier, le fichier et un
+  `.patch` vont dans `.backups/local-patches-<horodatage>/`, une ligne `[local-patches]` liste le tout en fin de
+  run, `--dry-run` annonce `[plan] ! <chemin> (patch local)` ; le moteur pose toujours la version du cache (#166
+  volet 1). **Changement visible** : en scope project et local, le moteur ajoute la règle
+  `.claude/scripts/.vibeflow-sha256-*` au `./.gitignore` du dépôt à chaque pose (règle dédupliquée), même sans
+  poste de rôle. Le routage des hooks en forme exec vers `settings.local.json` (ADR-071) est annoncé
+  explicitement (« N entrée(s) de hook routée(s) … sur un autre poste, lancez /vf-update ») (#166 volet 6). Les
+  liens morts `vibeflow-update.sh` des README/AGENT de dix modules renvoient à `/vibeflow-install` et
+  `/vf-update` (dix bumps patch : audit-architecture 1.0.5, business-pilot-bundle 2.0.17, content-bundle 2.0.17,
+  growth-bundle 2.0.16, kpi-analyst 1.0.8, mobile-test-team 1.4.8, reference 2.5.9, skill-creator 1.1.3,
+  software-architecture 1.6.4, validator 1.3.6).
+- **Relecture adverse SOBR-04** (relecteur frais, diff `v2.71.2..d86bf225 -- plugin/`) : aucun défaut
+  fonctionnel bloquant ; sondes `test-driver-lock.sh` sous faux uutils 255/0 (témoin rouge sur le script de
+  v2.71.2 : 111/144) et `test-local-patches.sh` 49/0, mutants tués. Mineurs laissés : `gsd-run.sh` sort rc 1 au
+  lieu de 64 quand `HOME` et `CLAUDE_CONFIG_DIR` sont tous deux absents (`set -u`) ; le message de routage
+  `settings.local.json` est répété à chaque update même sans nouvelle entrée.
+- Compteur de suites : 114.
+
+## [v2.71.2] — 2026-10-23
+
+**Patch** (quatre correctifs mergés depuis v2.71.1, #153, #159, #160 ; release patch préparée sur demande de la session
+principale, 2026-10-23) :
+
+- **`infrastructure-audit` v1.3.6** (#153) : `--strict --no-tests` ne rend plus INDÉTERMINÉ quand aucune suite n'existe
+  (exit 3 seulement si une suite aurait tourné ; champs JSON `strict_indeterminate_reason`, `suites_found`).
+- **`consolidator` v1.11.3** (#153) : `detect-duplicates.sh` passe les titres à Python par l'entrée standard (plus de
+  `/tmp` codé en dur) et signale ses échecs (stderr, champ `errors`, code de sortie 2).
+- **`dev-orchestrator` v2.28.4** (#160) : le tableau « Signaux de démarrage » d'`AGENT.md` suit le texte réel des hooks,
+  y compris les deux branches de `[ledger-absent]`.
+- **`conductor` v1.50.2** (#159) : commentaires de `driver-lock.sh` sur la garde hors racine en lab plat.
+
+## [v2.71.1] — 2026-10-23
+
+**Patch** (cinq correctifs mergés depuis v2.71.0, #157 à #161 ; release patch unique couvrant #157 à #161 : arbitrage Samuel,
+AskUserQuestion session principale, 2026-10-23) :
+
+- **Windows : UTF-8 inconditionnel et programmes hors ligne de commande** (#157, issues #149 et #153 §1, §4) —
+  `conductor` v1.50.1, `consolidator` v1.11.2, `design-orchestrator` v1.5.15, `infrastructure-audit` v1.3.5,
+  `planning-core` v2.8.3. Le mode `-X utf8` est posé sans condition sous `-I` (cp1252 : `print("✓")` et JSON accentués
+  n'échouent plus), les programmes Python de ~60 Ko des hooks `check-agents` et `guard-driver-lock` voyagent par
+  l'entrée standard (Windows plafonne la ligne de commande à 32 767 caractères : garde inerte en silence), et
+  `detect-duplicates.sh` rend un JSON complet sur un registre sans entrée. Nouvelles règles de
+  `scripts/check-python-isolation.sh` (règle de taille, forme canonique de `$PYX`). Mergée en `--admin` sur demande
+  explicite de Samuel, sans revue de Willy.
+- **`infrastructure-audit` v1.3.5** (#158, issue #153) : audit Windows (guillemets de `"$CLAUDE_PROJECT_DIR"/x.sh`,
+  `SubagentStop` et `FileChanged` connus, JSON sans CR), option `--no-tests` / `VF_SKIP_TESTS=1`, et `--strict` rend
+  INDÉTERMINÉ (exit 3) quand les suites sont sautées.
+- **`conductor` v1.50.1** (#159, issue #58) : `driver-lock.sh` refuse (`not-at-lab-root`) tout verbe qui écrit depuis un
+  sous-dossier sans `.planning/` propre quand la racine git en porte un — plus de verrou fantôme.
+- **`dev-orchestrator` v2.28.3** (#160, issue #154 point 1) : le bootstrap de session oriente vers `/vf-dev` au lieu de
+  nommer des gestes `gsd-*`.
+- **`dev-orchestrator` v2.28.3** (#161, issue #154 point 3) : `check-gsd-config.sh` épargne les clés propres à VibeFlow
+  (`profile`, `vf_runtimes`, `vf_roles`, …), `planning-core` v2.8.3 documente la clé `profile`.
+
+## [v2.71.0] — 2026-10-22
+
+**Minor** (rôles de poste, Phase 58, deuxième livrable du jalon `equipe-produit-v1.0` ; ordre « hotfix v2.70.1 d'abord,
+puis 57+58 en v2.71.0 » : arbitrage Samuel, AskUserQuestion session principale, 2026-10-22) :
+
+- **Poste par projet** (`solo`, `product`, `dev` ; ADR-077 : un poste est une vue, pas un droit). `/vibeflow-install`
+  demande le poste après le scope, `solo` pré-coché, mode non interactif par `VF_ROLE` / `--role`. Le poste vit dans un
+  fichier local non versionné ; le projet ne porte que la liste des postes autorisés.
+- **`module.json` porte `roles`** (absent = tous) : `build-module-catalog.sh`, `resolve-preset.sh list` et
+  `install --all` filtrent par poste ; un module nommé explicitement s'installe toujours ; sortie sans poste identique à
+  l'octet.
+- **`conductor` v1.50.0** : lecteur unique `vf-role.sh get`, gate consultatif `check-role-consistency.sh`, ligne
+  « Poste : X » au SessionStart (forme exec, timeout 5 s). `dev-orchestrator` v2.28.2, `mobile-test` v1.0.4,
+  `mobile-test-team` v1.4.7 : clé `roles: ["dev"]`.
+- **Clôture documentaire de la Phase 57** et tri du BACKLOG.
+- **Limites écrites** : le critère 6 (aucun nom de client) et la recette manuelle de l'installeur sont acceptés sans
+  mesure (overrides, Samuel, 2026-10-22), en dette dans `58-VERIFICATION.md`. **111 suites.**
+
+## [v2.70.1] — 2026-10-22
+
+**Patch** (correctif de sécurité H-1, audit Phase 58 ; hotfix décidé par arbitrage Samuel, AskUserQuestion session
+principale, 2026-10-20 ; ordre de livraison « hotfix d'abord » tranché par arbitrage Samuel, AskUserQuestion session
+principale, 2026-10-22) :
+
+- **Isolation de l'interpréteur Python** (`conductor` v1.49.1, `consolidator` v1.11.1, `design-orchestrator` v1.5.14,
+  `dev-orchestrator` v2.28.1, `infrastructure-audit` v1.3.4, `planning-core` v2.8.2, `reference` v2.5.8,
+  `software-architecture` v1.6.3). Depuis v2.70.0, `python3 -c` / `python3 -` mettaient le dossier courant en tête de
+  `sys.path` : un `json.py` posé à la racine d'un lab cloné était exécuté par les hooks (`vf_python`,
+  `guard-driver-lock`, `merge-hooks`), et le guard du verrou cessait de refuser (fail-open). Chaque invocation inline
+  passe en `-I` (`-E` pour la sonde PyYAML de `check-description-fidelity.sh`), `PYTHONUTF8=1` restitué par `-X utf8`.
+- **Gate `scripts/check-python-isolation.sh`** (étape du job CI `gates`, `--min-sites 40`) et témoins par site
+  `scripts/tests/test-python-isolation-sites.sh` / `test-check-python-isolation.sh`.
+- **Manifeste `check-agents-manifest.json` relu et re-daté au 2026-10-22** (il expirait le 2026-10-23) : ajout du champ
+  `autoCompactWindow` et du type natif `claude`.
+
+## [v2.70.0] — 2026-10-14
+
+**Minor** (verrou de driver par compartiment, Phase 57, premier livrable du jalon `equipe-produit-v1.0` ; release
+demandée par Samuel, session principale Claude Code, 2026-10-12 : « corrige la dette, puis PR puis merge/release ») :
+
+- **Un verrou par compartiment de planning** (`conductor` v1.48.2 → v1.49.0, DLWS-01..08).
+  - `driver-lock.sh --ws <sujet>` verrouille un compartiment, `--depot` le dépôt, sous `<git-common-dir>/vf-driver/`,
+    donc partagé entre worktrees. Le compartiment ne vient que de `--ws`. Refus nommés avec `hint` rejouable
+    (`ws-invalid`, `unknown-ws`, `legacy-lock-held`, `stale-requires-takeover`, `not-at-lab-root`, `restore-failed`).
+    `takeover --ws` refuse comme `acquire` devant un ancien verrou (P57-D-49).
+  - `guard-driver-lock.sh` résout le verrou du compartiment visé. Il reconnaît désormais les options globales de git,
+    les lanceurs (`env`, `nice`, `exec`, `sudo`, `xargs`), `bash -c` à récursion bornée et les `GIT_*` posés dans un
+    segment précédent, en lab plat comme partitionné (arbitrages Samuel, AskUserQuestion session principale,
+    2026-10-11 et 2026-10-13 ; P57-D-52 ratifiée le 2026-10-14).
+  - Le watchdog compte un commit récent, sur n'importe quel worktree du clone, comme progression : fini le faux
+    « stall » à chaque plan long (arbitrage Samuel, 2026-10-13).
+  - Deux corrections de la relecture adverse, avant le tag (arbitrage Samuel, AskUserQuestion session principale, 2026-10-14) :
+    le guard ne laisse plus un `GIT_DIR`, `GIT_WORK_TREE` ou `GIT_INDEX_FILE` hérité lui faire juger un autre dépôt (le
+    `Write` dans le compartiment d'un autre passait) ; et un dossier `.planning/workstreams/` présent mais sans aucun
+    compartiment (vide, ou seulement un `.gitkeep`) redevient un lab plat, comme en v2.69.1, pour tous les verbes
+    (P57-D-56, qui révise P57-D-25) ; un lien symbolique ou un fichier à sa place reste refusé.
+  - Suites de tests rendues indépendantes du runner : les mutants rejouent leur matrice avec SIGPIPE restauré (le runner
+    GitHub le lance ignoré), et le mutant quadratique du guard se juge au temps processeur sans plafond d'horloge de 60 s.
+- **Gate de sortie de mission et doctrine** (`dev-orchestrator` v2.27.1 → v2.28.0) : `check-mission-exit.sh --ws`,
+  qui résout le `driver-lock.sh` du plugin avant la copie installée sur le dépôt source ; `mission-flow.md`, « un
+  manager par compartiment ».
+- **Managers des autres équipes** (`design-orchestrator` v1.5.13, `content-bundle` v2.0.16, `business-pilot-bundle`
+  v2.0.16, `growth-bundle` v2.0.15) : `--ws` passé au verrou ; sur un refus, ils exécutent le `hint` tel qu'il est rendu.
+- **Dépôt (non distribué)** : la garde G-2 surveille aussi `tests/fixtures/` (six classes) ; ROADMAP fiabilite
+  ramené de 167 Ko à 62 Ko (dossiers de `fiabilite-v1.0` archivés sous `.planning/milestones/`) ; STATE fiabilite
+  passé au jalon `equipe-produit-v1.0` ; BACKLOG sans entrée trop longue (37 → 31 sujets, tri après la release) ;
+  `test-check-description-fidelity` stabilisé (20/30 échecs → 0/30).
+
+## [v2.69.1] — 2026-10-10
+
+**Patch** (garde de fin de geste et mineurs de relecture ; release demandée par Samuel, AskUserQuestion session
+principale, 2026-10-10 : « Release v2.69.1 + /vf-update ») :
+
+- **L'archivage du ROADMAP ne réarchive plus un bloc dont les dossiers de phase existent encore** (`conductor`
+  v1.48.1 → v1.48.2, PR #143). Motif : la garde de fin de geste exécute la copie installée du plugin, qui n'avait pas
+  ce correctif et réarchivait le ROADMAP du compartiment `fiabilite` à chaque fin de tour, ce qui cassait
+  `check-divergence` S4(a).
+- **Mineurs de la relecture SOBR-04 de la v2.69.0** (`conductor` v1.48.0 → v1.48.1, PR #140) : BOM toléré par
+  `check-planning-not-inflight.sh`, documentation de `vf-split-planning`.
+- Docs et planning seulement, rien à distribuer : PR #141, #142, #144 (inscription du jalon `equipe-produit-v1.0`,
+  cadrage et plan de la Phase 57).
+
+
+## [v2.69.0] — 2026-10-08
+
+**Minor** (choix de la partition au démarrage d'un lab, emprunts Pocock ; release demandée par Samuel, session
+principale Claude Code, 2026-10-08 ; elle accompagne la clôture du jalon `fiabilite-v1.0`) :
+
+- **Choisir la partition du planning au démarrage d'un lab — Phase 41.2** (`conductor` v1.47.0 → v1.48.0,
+  `dev-orchestrator` v2.27.0 → v2.27.1).
+  - Nouveau skill `vf-split-planning` et commande `/vf-split-planning`. À la fin de l'initialisation d'un lab, ils
+    posent une seule question : un seul planning (le défaut) ou des sujets parallèles. Ils portent aussi la bascule
+    pour un lab déjà démarré.
+  - Création des compartiments par le moteur (`split-planning.sh`).
+  - Précondition « aucune phase en vol » vérifiée par machine (`check-planning-not-inflight.sh`).
+  - Balayage d'intégrité par sujet extrait dans une lib unique (`fanout-state-integrity.sh`).
+  - La carte d'intention route « reprends le sujet X ».
+  - Réserve : comportement de l'agent en session interactive non exercé, recette tracée. PR #130.
+- **Emprunts Pocock — Phase 41.4** (`dev-orchestrator` v2.27.0, `conductor` v1.47.0, `consolidator` v1.11.0,
+  patch pour 12 autres modules).
+  - Frontière de questions au cadrage, glossaire de domaine du lab, frontière de phase du head.
+  - Revue à deux axes (`axes.standards` / `axes.spec`) de `vf-reviewer`.
+  - Grille mécanique / jugement pour la promotion des LEARNINGS, merge-danger call obligatoire en PR de mission.
+  - Classe d'invocation `vf-invocation` sur les 26 SKILL.md, contrôlée par `check-skills.sh`.
+  - Segment `défaillance :` du trailer `Ajout-Retrait:`.
+  - Aucun skill ni agent neuf, aucune dépendance au plugin de Pocock. PR #135, mergée en `--admin` (arbitrage
+    Samuel, AskUserQuestion session principale, 2026-10-08).
+- **Correctifs externes.**
+  - `agent-to-codex.mjs` convertit aussi quand son chemin d'appel traverse un lien symbolique, et
+    `register-codex-agent.sh` n'annonce plus « rôle posé » quand rien n'a été écrit (PR #137).
+  - Le squelette d'agent de `vf-new-lab` déclare `effort` comme requis, alignement sur `check-agents.sh` (PR #129).
+- **Dépôt (non distribué)** :
+  - Manuel rattrapé jusqu'à v2.68.0, avec `check-manual.sh` en CI (PR #132).
+  - Garde de fin de geste armée sur ce dépôt (PR #128).
+  - Clôture du jalon `fiabilite-v1.0` (PR #138).
+
 ## [v2.68.0] — 2026-10-01
 
 **Minor** (sobriété de méthode, moteur de planning métier par cycles ; release demandée par Samuel,
