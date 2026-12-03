@@ -104,8 +104,9 @@ d'idempotence cross-matcher que les entrées précédentes de ce module, jamais 
 `--snapshot`, puis `Stop`), posées par le plan `41.3-04` (SOBR-07, ADR-076), chacune dans son propre
 groupe du module `conductor` (un seul script par groupe : aucune collision d'idempotence cross-matcher).
 Rendue le 2026-10-16 : `32` — l'entrée n°32, `check-role-consistency.sh` (`SessionStart` sans matcher,
-groupe propre), posée par le plan `58-04` (RLPO-03/08/09, P58-D-09/P58-D-10) ; numéro réattribué au
-rebase si la PR #136 est mergée avant (elle occupe n°32-37).
+groupe propre), posée par le plan `58-04` (RLPO-03/08/09, P58-D-09/P58-D-10) ; numéro tenu par `main`
+(n°32), la pile gouvernance étant renumérotée autour de lui à la resynchronisation 2026-12-03 : n°33 et n°34
+pour la Phase 45.
 Rendue le 2026-12-03 : `34` — les entrées n°33 et n°34 de `planning-core`, nées sur la Phase 45 sous
 les numéros 30 et 31, renumérotées une première fois à l'intégration de `main` du 2026-10-02 en n°32 et
 n°33 (les numéros 30 et 31 y étaient déjà pris par `guard-fin-de-geste.sh`), puis une seconde fois à la
