@@ -36,6 +36,44 @@
   Les `steps` sont des réglages de départ, à étalonner en recette (Phase 93).
 - `generator/perimeter.json` — périmètre `dev-audite`, compositions, commandes synthétisées, exclusions.
 
+## Générer et vérifier
+
+- `npm --prefix plugin/opencode run generate` : régénère `dist/` depuis les sources du preset `dev-audite`.
+- `node plugin/opencode/generator/cli.mjs check-drift` : compare la sortie du générateur à `dist/` (0 vert, 1 dérive avec
+  une ligne `DERIVE <chemin>` par fichier, 3 indéterminé).
+- `node plugin/opencode/generator/cli.mjs convert <source.md>` : corps converti sur stdout, digest par champ sur stderr.
+
+## Disposition de dist/
+
+`dist/{agents,skills,commands,references,scripts}` et `dist/manifest.json` (registre trié : sources, cibles, empreintes,
+pertes déclarées, agents composés). Neuf agents (un primaire `vibeflow`, huit sous-agents), 17 skills, 13 commandes.
+Les références des modules à SKILL.md racine (planning-core, consolidator, infrastructure-audit, audit-architecture,
+software-architecture) vivent sous `dist/skills/<id>/references/` (leurs SKILL.md les citent en relatif) ; celles des
+modules à agents sous `dist/references/<module>-references/` ; quatre rôles composés sous
+`dist/references/opencode-roles/`.
+
+## Contrat avec les Phases 91 et 92
+
+`dist/{agents,skills,commands}` sont enregistrés par le plugin ; `dist/scripts` et `dist/references` sont matérialisés
+sous `<racine>/.opencode/` (idempotent, par empreinte) ; `VF_OPENCODE_ROOT` = dossier du plugin (alias `VF_PLUGIN_ROOT`,
+`VF_RUNTIME=opencode`) ; `OPENCODE_SESSION_ID` (OC-D-19) remplace l'identifiant de session Claude dans les textes ;
+`experimental.subagent_depth: 2` est posé en Phase 92.
+
+## Limites déclarées
+
+- Quatre skills liés au moteur d'installation ou au runtime Claude (`vibeflow-install`, `vf-update`, `vf-calibrate`,
+  `infrastructure-audit`) portent un bloc d'avertissement : seules leurs parties conceptuelles s'appliquent.
+- Les scripts copiés gardent leurs `.claude/` et les appels `claude -p` des scripts de `skill-creator` : paramétrés par
+  runtime en Phases 91 et 92, jamais réécrits à l'aveugle.
+- `question` est refusée à tout sous-agent ; `argument-hint` est retiré des commandes ; `memory` est transférée au plugin ;
+  `effort`, `omitClaudeMd` et `model` sont perdus (profil de modèle) ; les `steps` sont des réglages à étalonner en Phase 93.
+- Les index `gsd-skills-index.md` et `gsd-capabilities-index.md` ne sont pas générés (OC-D-20).
+
+## Régénération obligatoire
+
+Toute modification d'une source du périmètre impose `npm --prefix plugin/opencode run generate` dans la même PR : le
+gate de dérive rougit sinon.
+
 ## Tests
 
 - `bash tests/test-opencode-node-suites.sh` — lance les `node --test` de `tests/*.test.mjs` (découverte par la CI).

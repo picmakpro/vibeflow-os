@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "bash tests/test-opencode-node-suites.sh"
+    "test": "bash tests/test-opencode-node-suites.sh",
+    "generate": "node generator/cli.mjs generate"
   }
 }
