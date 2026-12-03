@@ -331,10 +331,13 @@ CACHE="$LAB/cache"
 if prepare_module "$CACHE" "planning-core"; then
   (cd "$LAB" && VF_SCOPE=project VIBEFLOW_CACHE="$CACHE" \
      bash "$INSTALLER" install planning-core >/dev/null 2>&1)
-  if [ -f "$LAB/.gitignore" ]; then
-    ko "T3d (négatif) project : .gitignore créé par planning-core en scope project (SCOPE-04 violé)"
+  # #166 (F6, arrivé de main à la resynchronisation du 2026-12-03) : en scope project le moteur pose UNE règle
+  # dans ./.gitignore, celle de l'état propre à la machine (empreintes des patches locaux), comme T3c. SCOPE-04
+  # reste borné : ni le journal de D1 (.planning/surveillance.log) ni aucun chemin de module n'y entre.
+  if [ -f "$LAB/.gitignore" ] && [ "$(awk '$0 != ".claude/scripts/.vibeflow-sha256-*"' "$LAB/.gitignore" | wc -l | tr -d ' ')" -ne 0 ]; then
+    ko "T3d (négatif) project : .gitignore porte autre chose que la règle d'état machine après l'install de planning-core en scope project (SCOPE-04 violé)"
   else
-    ok "T3d (négatif) project : planning-core en scope project ne touche pas .gitignore (SCOPE-04 inchangé)"
+    ok "T3d (négatif) project : planning-core en scope project ne pose que la règle d'état machine dans .gitignore (SCOPE-04 borné, ni surveillance.log ni chemin de module)"
   fi
 else
   skip "T3d (négatif) project : planning-core non copiable dans le cache de test"
