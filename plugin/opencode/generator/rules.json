@@ -104,6 +104,66 @@
       "doc": "Dispatch vers un rôle composé : le primaire vibeflow change de rôle, il ne lance jamais subagent(vibeflow/design-manager) (S1, OC-D-04, OC-D-15)."
     },
     {
+      "id": "R7-sonde-coder",
+      "pattern": "Absent \\(constaté à la profondeur 3, `Task` compris — sonde `ToolSearch` `select:Agent,Task` :",
+      "replace": "Absent ou refusé (profondeur maximale `experimental.subagent_depth` atteinte ; mesuré sous Claude Code :",
+      "doc": "Contrôle de profondeur du coder (S2) : sous OpenCode il porte sur l'outil subagent, la sonde ToolSearch n'existe pas."
+    },
+    {
+      "id": "R7-sonde-rend",
+      "pattern": "`ToolSearch` `select:Agent,Task` rend « No matching",
+      "replace": "le lancement échoue — mesuré sous Claude Code : « No matching",
+      "doc": "Sonde de profondeur (S2) : la mesure est attribuée à Claude Code, aucune sonde ToolSearch n'est ordonnée."
+    },
+    {
+      "id": "R7-sonde-fleche",
+      "pattern": "\\(`ToolSearch` `select:Agent,Task` → « No matching",
+      "replace": "(mesuré sous Claude Code : « No matching",
+      "doc": "Sonde de profondeur, forme à flèche (S2)."
+    },
+    {
+      "id": "R7-outils-profondeur",
+      "pattern": "`Agent` et `Task` sont",
+      "replace": "`subagent` est",
+      "doc": "Outils de dispatch à la profondeur 3 (S2) : un seul outil, subagent."
+    },
+    {
+      "id": "R7-absents",
+      "pattern": "\\*\\*absents\\*\\*, quel que soit le type d'agent",
+      "replace": "**refusé**, quel que soit le type d'agent",
+      "doc": "Accord après R7-outils-profondeur (S2)."
+    },
+    {
+      "id": "R7-agent-visible",
+      "pattern": "`Agent` est visible",
+      "replace": "`subagent` est visible",
+      "doc": "Outil de dispatch visible aux profondeurs 1 et 2 (S2)."
+    },
+    {
+      "id": "R7-outil-agent-bt",
+      "pattern": "outil `Agent`",
+      "replace": "outil `subagent`",
+      "doc": "L'outil de dispatch s'appelle subagent sous OpenCode (S2)."
+    },
+    {
+      "id": "R7-outil-agent",
+      "pattern": "outil Agent(?![A-Za-z0-9_])",
+      "replace": "outil subagent",
+      "doc": "Prose : l'outil de dispatch (S7)."
+    },
+    {
+      "id": "R7-outil-task-bt",
+      "pattern": "outil `Task`",
+      "replace": "outil `subagent`",
+      "doc": "Prose : l'outil de dispatch, en backticks (S7)."
+    },
+    {
+      "id": "R7-outil-task-gras",
+      "pattern": "outil \\*\\*`Task`\\*\\*",
+      "replace": "outil **`subagent`**",
+      "doc": "Prose : l'outil de dispatch, en gras et backticks (S7)."
+    },
+    {
       "id": "R7a",
       "pattern": "(?<![A-Za-z])Task\\(",
       "replace": "subagent(",
@@ -128,10 +188,28 @@
       "doc": "Appel de dispatch (prose)."
     },
     {
+      "id": "R9-main",
+      "pattern": "SendMessage\\(main\\)",
+      "replace": "remontée à la session principale",
+      "doc": "Pas de réveil par message : la remontée passe par le bloc typé final, relayé par vibeflow (voir la notice) (S7)."
+    },
+    {
+      "id": "R9-to-main",
+      "pattern": "SendMessage\\(to: \"main\"\\)",
+      "replace": "remontée à la session principale",
+      "doc": "Idem, forme nommée (S7)."
+    },
+    {
       "id": "R9",
       "pattern": "SendMessage",
       "replace": "fin-de-tour",
       "doc": "Pas de réveil par message sous OpenCode."
+    },
+    {
+      "id": "R10-fin-de-tour",
+      "pattern": "`TaskStop` avant le rapport",
+      "replace": "aucune tâche de fond vivante au rapport (aucun arrêt de tâche sous OpenCode)",
+      "doc": "Fin de tour inerte (S7) : la phrase ne commande pas un outil absent, elle exige l'absence de tâche vivante."
     },
     {
       "id": "R10",

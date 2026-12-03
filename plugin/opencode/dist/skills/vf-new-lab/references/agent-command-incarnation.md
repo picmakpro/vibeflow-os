@@ -7,7 +7,7 @@
 
 | Invocation            | Où s'exécute l'agent          | Contexte |
 |-----------------------|-------------------------------|----------|
-| `@agent` / outil `Task` | **sous-fenêtre isolée**       | contexte séparé, résultat renvoyé |
+| `@agent` / outil `subagent` | **sous-fenêtre isolée**       | contexte séparé, résultat renvoyé |
 | `/agent` (incarnation) | **fenêtre principale**        | la session courante *devient* l'agent |
 
 Beaucoup de besoins veulent l'agent **incarné dans la session principale** (continuité du contexte,

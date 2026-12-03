@@ -120,7 +120,7 @@ Détail + schéma d'entrée + proportionnalité : `references/capability-manifes
 ## Phase 5 — Fan-out skill-creator (fabrication parallèle)
 
 Pour chaque capacité **P0** validée : lancer une invocation **`skill-creator`** comme **sous-agent**
-(outil `Task`, `subagent_type: skill-creator`), **une par capacité**, **en parallèle** (plusieurs
+(outil `subagent`, `subagent_type: skill-creator`), **une par capacité**, **en parallèle** (plusieurs
 tool-uses dans un seul message ; par vagues de 5-6 si gros manifeste). **Si `Task` ou le sous-agent
 skill-creator est indisponible → fallback séquentiel** (invoquer skill-creator l'un après l'autre).
 Le prompt d'invocation **doit injecter** : (a) destination forcée `.opencode/skills/<nom>/` (nature META,

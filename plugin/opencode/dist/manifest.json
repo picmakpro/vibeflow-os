@@ -292,31 +292,31 @@
     },
     {
       "path": "agents/vf-auditer.md",
-      "sha256": "d70714cfafb26de7b991961fecf9a3fb7c88260025337bc2f153409e361e54bf",
+      "sha256": "0d08396d139e3291d712484889b655960e6c6465cb34ea8e68bccf2f923c6699",
       "mode": "644",
       "from": "plugin/dev-orchestrator/agents/vf-auditer.md"
     },
     {
       "path": "agents/vf-coder.md",
-      "sha256": "8d738321105ae5b5f7b7e80ded34eba7b8debae5d5e8623eadd25c46afb74d7e",
+      "sha256": "6384466f19d5ef7f5e5cd9f095b1e707eb9af4868420e0268ff50a8fd8e8ebde",
       "mode": "644",
       "from": "plugin/dev-orchestrator/agents/vf-coder.md"
     },
     {
       "path": "agents/vf-crafter.md",
-      "sha256": "4bf631b6d98e416cee954a07dd5bb4a90ba057940d3b370fbac770466eecf195",
+      "sha256": "a13d5d7764897128ef801343b9e0420a03e2c1adee8884b2aae2702832035cc9",
       "mode": "644",
       "from": "plugin/design-orchestrator/agents/vf-crafter.md"
     },
     {
       "path": "agents/vf-design-judge.md",
-      "sha256": "d59f555fce675eded05234febb9c860087f0bee21f42a3796ac95f930b39f0f6",
+      "sha256": "c05c784c94b57da14394699bc02d1058fa7a9a4f61a206fede8c3ff132f8c1d8",
       "mode": "644",
       "from": "plugin/design-orchestrator/agents/vf-design-judge.md"
     },
     {
       "path": "agents/vf-reviewer.md",
-      "sha256": "069a2bdb5a59af6e86aab7b747e0d2f3cad7d918babc480c81bdaaf11788aff0",
+      "sha256": "846bd3880f051a9caa63da429f2c7a48db9ab5a6ff86aa81e0181959185c028b",
       "mode": "644",
       "from": "plugin/dev-orchestrator/agents/vf-reviewer.md"
     },
@@ -328,7 +328,7 @@
     },
     {
       "path": "agents/vibeflow-validator.md",
-      "sha256": "7084e5b0bd9128ae0d1904c825b4b64215b0c11273af5e8ba8540f291dba8953",
+      "sha256": "5a33efb78f9fc61a9ec857ab8a06e0bab8aa551c4b16d4c363e3f6a0c7868ffe",
       "mode": "644",
       "from": "plugin/validator/AGENT.md"
     },
@@ -340,7 +340,7 @@
     },
     {
       "path": "commands/vf-audit.md",
-      "sha256": "10398c2c9a7a4d54c32b6554be872de87fee08b0297add886fbdc9b435556f7f",
+      "sha256": "700c07550128a4be169899ab8c336ae90eb604699150188f7e37a72febee82e5",
       "mode": "644",
       "from": "plugin/commands/vf-audit.md"
     },
@@ -382,7 +382,7 @@
     },
     {
       "path": "commands/vf-planning.md",
-      "sha256": "480c904150f379383b034d56fd1eda69ac0c46636887f4b150c72d5a0c97333d",
+      "sha256": "e6f95e76f5bb73ce10f7e7486140daaeea45711c975fb5a821815ee876f08d2a",
       "mode": "644",
       "from": "plugin/commands/vf-planning.md"
     },
@@ -412,7 +412,7 @@
     },
     {
       "path": "commands/vibeflow.md",
-      "sha256": "3bd56790bc96ff3dce45cf5f5affba34bb063e63e54fc642f8700469e3f02cdb",
+      "sha256": "d0e4b80b5a7fb771706fc2a51d6d233e167ca4000518c3a8d38d3f69aaa27897",
       "mode": "644",
       "from": "plugin/commands/vibeflow.md"
     },
@@ -442,7 +442,7 @@
     },
     {
       "path": "references/conductor-references/team-kernel.md",
-      "sha256": "41b7e8bce25a5505a8adc56815c3218dceb73e505a1045520d18c607189948bd",
+      "sha256": "5f5330cfdebe2b01036ddd1255e680530f462946202e6a54a17114be16c4234a",
       "mode": "644",
       "from": "plugin/conductor/references/team-kernel.md"
     },
@@ -454,25 +454,25 @@
     },
     {
       "path": "references/design-orchestrator-references/DA-INIT.md",
-      "sha256": "15f28e04b63f7d1901e7f5b858a07ca7141d064de1c5b321a6402f5d53bfaffc",
+      "sha256": "123b8d13ef7b44735b936b49e6933942d42fc179d6f1ef6d27284c30c24fc969",
       "mode": "644",
       "from": "plugin/design-orchestrator/references/DA-INIT.md"
     },
     {
       "path": "references/design-orchestrator-references/DESIGN-WORKFLOW.md",
-      "sha256": "46498bf8aeb21e4fe214fd62017dbfda8a1bec2f374762b5deaf5307c815df52",
+      "sha256": "85c06589cb78626b875e592c77cbdae6986c1d7c165ff35d3c280e3cecb9bee0",
       "mode": "644",
       "from": "plugin/design-orchestrator/references/DESIGN-WORKFLOW.md"
     },
     {
       "path": "references/design-orchestrator-references/design-toolchain.md",
-      "sha256": "11ffd387c07a6888d356a82bd1c76be7d324e8df0f12a33cea9b9486b726fb81",
+      "sha256": "661326400d0e82ec6457b843bbe9e4262cc1d2198931e2e596eaea2055474541",
       "mode": "644",
       "from": "plugin/design-orchestrator/references/design-toolchain.md"
     },
     {
       "path": "references/design-orchestrator-references/design-vocabulary-map.md",
-      "sha256": "6930a92ec0e3c0a78363b0bc624f5dd21df579c748defae22c49e6d4f3715326",
+      "sha256": "7b436a1654b5108e07e2e9e0caa9d8c110b7a6c73c474740fc3f3cc8ccde65b2",
       "mode": "644",
       "from": "plugin/design-orchestrator/references/design-vocabulary-map.md"
     },
@@ -490,13 +490,13 @@
     },
     {
       "path": "references/dev-orchestrator-references/GSD-PIPELINE.md",
-      "sha256": "63ec91f63b05a0159c5767f3ee5a9a55d1d548f2f6ef8823c5688a0d2df882ce",
+      "sha256": "c1a62f8a5d4cbe2ebf6ded526049daaf2852f9d9f4fa3e42ddd4d06035d8826c",
       "mode": "644",
       "from": "plugin/dev-orchestrator/references/GSD-PIPELINE.md"
     },
     {
       "path": "references/dev-orchestrator-references/_index.md",
-      "sha256": "5b8c2a3ee0c4abced1b3e5fa0735300e084b0c5dc2698874f3b3861d02126021",
+      "sha256": "06ec0d79df075c60930414b02bbce25c5305750564d5750533a2515b0324ad6d",
       "mode": "644",
       "from": "plugin/dev-orchestrator/references/_index.md"
     },
@@ -508,85 +508,85 @@
     },
     {
       "path": "references/dev-orchestrator-references/docs-flow.md",
-      "sha256": "1ebd5804671a8fad20c3a781015c27943b5f2bdd1bb05964406f20a05bb743fa",
+      "sha256": "dba8a64e51af0c768228f4dafb62e820691b97d00749b71f4ae74ab5e87b8d52",
       "mode": "644",
       "from": "plugin/dev-orchestrator/references/docs-flow.md"
     },
     {
       "path": "references/dev-orchestrator-references/head-governance.md",
-      "sha256": "262525675d9ba72d20757d115aa3a7d2027ca88e76a82a69c6ebe46786ac5851",
+      "sha256": "1c38e561b047b2ac4ff4770cdbac0a3c4423f93e196d817d61b8f18a58ddbb0a",
       "mode": "644",
       "from": "plugin/dev-orchestrator/references/head-governance.md"
     },
     {
       "path": "references/dev-orchestrator-references/ingestion-flow.md",
-      "sha256": "6f0b50ab5bc9ce362017c98df493504e3d50818a7f3ac73186e89e1f171a1584",
+      "sha256": "5485e1f786ff47eeb2a10f83ba13ac4266e23da23726dc8491e37b015ae0888c",
       "mode": "644",
       "from": "plugin/dev-orchestrator/references/ingestion-flow.md"
     },
     {
       "path": "references/dev-orchestrator-references/intent-routing.md",
-      "sha256": "e11cee225b2c01d69d80946a95c160bb16db86709b9348d0d5a1471e130d30c1",
+      "sha256": "e7e1b9181039397e6ca90f38cae215ea58578741218a9cf029d5730db93e48b6",
       "mode": "644",
       "from": "plugin/dev-orchestrator/references/intent-routing.md"
     },
     {
       "path": "references/dev-orchestrator-references/mission-contracts.md",
-      "sha256": "0359a1eba21ec5867ee65db53268545e62f7715e93943a81652de915d14ba95e",
+      "sha256": "2dd59a024fceb4c768d478d22cbf804f02410d617568aaab23931e82ffd94e03",
       "mode": "644",
       "from": "plugin/dev-orchestrator/references/mission-contracts.md"
     },
     {
       "path": "references/dev-orchestrator-references/mission-cross-team.md",
-      "sha256": "a4f39ffac38e14101b952c54b3f73fb8837a664be5afd9a3519ff6dd2818ab73",
+      "sha256": "dafa1e8e36d0370ede783e74d3b024748b3b3e27552ab090e84acc17faae46a0",
       "mode": "644",
       "from": "plugin/dev-orchestrator/references/mission-cross-team.md"
     },
     {
       "path": "references/dev-orchestrator-references/mission-flow.md",
-      "sha256": "48cfa51a39ab7839b0c710a64161786c91b440428bc90d6fb27984ded355014f",
+      "sha256": "1e76e279e452413f9c376c5626f24e288ca74d16d953aede845c26b7219462f9",
       "mode": "644",
       "from": "plugin/dev-orchestrator/references/mission-flow.md"
     },
     {
       "path": "references/dev-orchestrator-references/product-routing.md",
-      "sha256": "c039556394b270d8324989a6af82850f34a0f4feff9e94ee6fe0eebb0d356b96",
+      "sha256": "632b6bd564780a5c96421739445e95ca4c419c256dd2482248375bdd0a27e3a9",
       "mode": "644",
       "from": "plugin/dev-orchestrator/references/product-routing.md"
     },
     {
       "path": "references/dev-orchestrator-references/workstreams.md",
-      "sha256": "2421ba8c9da61696d8cb688062c5ed225138e695fe44570520aee41ea3b64951",
+      "sha256": "164e855d2736cdd6c8e3ce7315e2714326a3029267c55d5a09a95ef12963823a",
       "mode": "644",
       "from": "plugin/dev-orchestrator/references/workstreams.md"
     },
     {
       "path": "references/opencode-roles/design-head.md",
-      "sha256": "67e72ea94f73a0c2646ba42f30391f4a9ce2563ad1011b2c04a1b21a28f7d676",
+      "sha256": "3eb74ecd585c19d223ae2dace5ac6ed5b9694ff24ec474c9e38e7571ea3adcb3",
       "mode": "644",
       "from": "plugin/design-orchestrator/AGENT.md"
     },
     {
       "path": "references/opencode-roles/design-manager.md",
-      "sha256": "2042f901ac1d7bc4520db952bbc0b0b69333ffe806bce416a9b11543797c4547",
+      "sha256": "22672b6360afff458474efb99361a9af51c3adb803983adf33306d5512d2b63c",
       "mode": "644",
       "from": "plugin/design-orchestrator/agents/vf-design-manager.md"
     },
     {
       "path": "references/opencode-roles/dev-manager.md",
-      "sha256": "594cb9803d0b5e65b3192680409ab3cab2444085e40acdce00fd769ec9759b6c",
+      "sha256": "29b9f55407971a36527dd8a79f6f5dba07fb18c5026605b6b3c53195a1005cc6",
       "mode": "644",
       "from": "plugin/dev-orchestrator/agents/vf-dev-manager.md"
     },
     {
       "path": "references/opencode-roles/head.md",
-      "sha256": "1caa04fe637f59c741f46c81cdea472e009ce75357d78756407f7ad29afd2103",
+      "sha256": "9c68a0b1520ce52a18b62ef910f6693be5576875113a4a28117d9fafd0a7a4e4",
       "mode": "644",
       "from": "plugin/dev-orchestrator/AGENT.md"
     },
     {
       "path": "references/software-architecture-rules/doc-research-before-debug.md",
-      "sha256": "3dc5cc299e5d92ff7e64a2e65558b431603ebc4738dc5b644a2be56b06f94ec3",
+      "sha256": "5d9b986d0a7865aac0c6e55b74e0ba2a6abb4770fa942fa5b74f07b49bc80ca1",
       "mode": "644",
       "from": "plugin/software-architecture/rules/doc-research-before-debug.md"
     },
@@ -1258,7 +1258,7 @@
     },
     {
       "path": "skills/skill-creator-workflow/SKILL.md",
-      "sha256": "15d367ff49effc13a837da92df0f0fcda9ab44fca6d89e930d10f759ff63f251",
+      "sha256": "222fb0d004f04880b431db6d576fa398fdddc51ffe957b8e837bfac2aa840ce9",
       "mode": "644",
       "from": "plugin/skill-creator/skills/skill-creator-workflow/SKILL.md"
     },
@@ -1408,7 +1408,7 @@
     },
     {
       "path": "skills/vf-auto/SKILL.md",
-      "sha256": "305315daf8be154937f3aad8a08b107740bfdcb1f5532797f85a164fd8c49af4",
+      "sha256": "172f98b660b2018ecb92172b7984a426a413bcaeb620a81ce244f2032a7035be",
       "mode": "644",
       "from": "plugin/dev-orchestrator/skills/vf-auto/SKILL.md"
     },
@@ -1420,25 +1420,25 @@
     },
     {
       "path": "skills/vf-design/SKILL.md",
-      "sha256": "2a25dceec38b6780ff5dd46d2ba2008b1070fce77376b6581909d46ba3007fab",
+      "sha256": "d1588f975c36c17cbad0e033ad184974fe51290b666236ece0619e33043fdcb3",
       "mode": "644",
       "from": "plugin/design-orchestrator/skills/vf-design/SKILL.md"
     },
     {
       "path": "skills/vf-dev/SKILL.md",
-      "sha256": "f5e093f9d2d8d4a7048caa019b45c1e4967348f15e106bdb9c507075679d5c12",
+      "sha256": "f60434de02b571bff404922eb06e5fc6f1ca5893c9af4bc32483cb5139e7c45c",
       "mode": "644",
       "from": "plugin/dev-orchestrator/skills/vf-dev/SKILL.md"
     },
     {
       "path": "skills/vf-new-lab/SKILL.md",
-      "sha256": "4e182462f89fc9a04ec2af0c96149852de71134c180921e0b41e7d0920b86f81",
+      "sha256": "f3a8731238cdc34cb9e5c000670316e043a698949db161331f158ab56a46d516",
       "mode": "644",
       "from": "plugin/conductor/skills/vf-new-lab/SKILL.md"
     },
     {
       "path": "skills/vf-new-lab/references/agent-command-incarnation.md",
-      "sha256": "600127bbee1f84b53844100b73df0b97a3f4fa7cbbd49b6c07398279d56cbc74",
+      "sha256": "3e45b1c8cd48a03eb25c0962d4fe6f689ec31f516095aca9cd8c5b28570f7e75",
       "mode": "644",
       "from": "plugin/conductor/skills/vf-new-lab/references/agent-command-incarnation.md"
     },
@@ -1474,7 +1474,7 @@
     },
     {
       "path": "skills/vf-new-lab/references/skill-fanout.md",
-      "sha256": "e83ca431c026918d7423c9426883fad4526d37813927ea7ec92d4f6e385d8b6a",
+      "sha256": "4403a43b4bafc9a91993960b42b919993653b7eb8347b45c2504399d8f269718",
       "mode": "644",
       "from": "plugin/conductor/skills/vf-new-lab/references/skill-fanout.md"
     },
@@ -1486,13 +1486,13 @@
     },
     {
       "path": "skills/vf-notify/SKILL.md",
-      "sha256": "5a2b30667475fee494893caae58347c8887e1e13d0b142583d5dc2001e962265",
+      "sha256": "83add3d7d209b8f460f47b0a6bd4eb238f517215e502aa290fd17e977bc9eeab",
       "mode": "644",
       "from": "plugin/conductor/skills/vf-notify/SKILL.md"
     },
     {
       "path": "skills/vf-planning/SKILL.md",
-      "sha256": "5c92d878cd5d23d9ec63302fc8f22067e6a05b12b2716a651c8c3978638839f8",
+      "sha256": "fe10ee08e2469e905205cee9a517c9ce90fa4438f246253dbb526d0959ec4b78",
       "mode": "644",
       "from": "plugin/planning-core/SKILL.md"
     },
@@ -1534,7 +1534,7 @@
     },
     {
       "path": "skills/vf-planning/references/gsd-handoff.md",
-      "sha256": "8178d5df144c254501fe2152343396975d79b1cc3f5cc14797a6fc6e3ff0b753",
+      "sha256": "4fba25c5bfd7d448317153b88c71f5a2941f6509687496e8bdff5338fed9bb48",
       "mode": "644",
       "from": "plugin/planning-core/references/gsd-handoff.md"
     },

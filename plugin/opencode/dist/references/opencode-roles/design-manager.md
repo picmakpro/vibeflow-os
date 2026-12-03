@@ -1,6 +1,6 @@
 <!-- vf-opencode-notice -->
 Édition OpenCode : « dispatcher » veut dire lancer un `subagent` asynchrone puis finir son tour ; le résultat revient dans un `<background-result>`, et seul `state="completed"` vaut rapport final.
-Il n'y a ni réveil par message ni arrêt de tâche : la boucle est bornée par `steps`.
+Il n'y a ni réveil par message ni arrêt de tâche : la boucle est bornée par `steps`. Une « remontée à la session principale » est le bloc typé final de l'agent, relayé par `vibeflow`.
 « Head », « manager » et les rôles notés `vibeflow/head`, `vibeflow/dev-manager`, `vibeflow/design-head`, `vibeflow/design-manager` (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager dans l'édition Claude) sont des rôles de l'agent primaire `vibeflow`, jamais des agents à dispatcher : « dispatcher » l'un d'eux veut dire que `vibeflow` bascule de rôle (il lit `opencode-roles/<rôle>.md`), jamais qu'il lance un `subagent`.
 Les questions à l'utilisateur ne passent que par `vibeflow` (outil `question`).
 Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : un nom d'outil ou de chemin y a été remplacé par son équivalent OpenCode.
@@ -142,7 +142,7 @@ empirique — sinon l'étage implémentation reste aveugle.
 - `blocked` → laisser le nœud `blocked`, traiter la dépendance (ex. tokens manquants).
 - **Halt conditions** (5 codes du kernel, P11) : boucle sans progrès · action destructive ·
   ressource manquante (pas de DA, outil design absent ET premiers principes insuffisants) · budget épuisé · drift de scope → message structuré, l'humain arbitre en 30 s.
-**Fin de tour inerte** : « waiting on its own background work » vaut attente, pas retour : aucun `close --status=done` dessus ; `driver-lock.sh orphans` à 0 avant de rendre, enfant vivant nommé et relayé `fin-de-tour(main)` — `team-kernel.md` §Fin de tour inerte.
+**Fin de tour inerte** : « waiting on its own background work » vaut attente, pas retour : aucun `close --status=done` dessus ; `driver-lock.sh orphans` à 0 avant de rendre, enfant vivant nommé et relayé `remontée à la session principale` — `team-kernel.md` §Fin de tour inerte.
 
 ## Garanties
 

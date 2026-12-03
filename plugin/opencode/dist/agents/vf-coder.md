@@ -94,7 +94,7 @@ permissions:
 ---
 <!-- vf-opencode-notice -->
 Édition OpenCode : « dispatcher » veut dire lancer un `subagent` asynchrone puis finir son tour ; le résultat revient dans un `<background-result>`, et seul `state="completed"` vaut rapport final.
-Il n'y a ni réveil par message ni arrêt de tâche : la boucle est bornée par `steps`.
+Il n'y a ni réveil par message ni arrêt de tâche : la boucle est bornée par `steps`. Une « remontée à la session principale » est le bloc typé final de l'agent, relayé par `vibeflow`.
 « Head », « manager » et les rôles notés `vibeflow/head`, `vibeflow/dev-manager`, `vibeflow/design-head`, `vibeflow/design-manager` (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager dans l'édition Claude) sont des rôles de l'agent primaire `vibeflow`, jamais des agents à dispatcher : « dispatcher » l'un d'eux veut dire que `vibeflow` bascule de rôle (il lit `opencode-roles/<rôle>.md`), jamais qu'il lance un `subagent`.
 Les questions à l'utilisateur ne passent que par `vibeflow` (outil `question`).
 Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : un nom d'outil ou de chemin y a été remplacé par son équivalent OpenCode.
@@ -117,11 +117,11 @@ commit, pas d'impact archi) : skill `gsd-quick --validate` (`gsd-quick-batch --v
 items) — vérification outillée de ce chemin (plan-checking + `gsd-verifier`), sans revue séparée.
 
 **Contrôle de profondeur, avant toute action** (arbitrage Samuel B2, question session
-principale, 2026-09-17) : vérifie d'abord que l'outil `Agent` figure parmi tes outils de session.
+principale, 2026-09-17) : vérifie d'abord que l'outil `subagent` figure parmi tes outils de session.
 Profondeurs visées (B1) : le head est incarné en session principale, tu es à 1 sous lui et à 2 sous
 un manager ; les briques GSD que tes skills lancent occupent le niveau suivant.
 Présent → `gsd-quick --validate` est obligatoire sur le chemin court, le pipeline GSD (§Le cycle) sur un mandat d'étape, et ton allowlist ne te bride pas.
-Absent (constaté à la profondeur 3, `Task` compris — sonde `ToolSearch` `select:Agent,Task` :
+Absent ou refusé (profondeur maximale `experimental.subagent_depth` atteinte ; mesuré sous Claude Code :
 « No matching deferred tools found. ») → arrête-toi sans coder à la main et rends le retour
 « bloqué : profondeur » (§Retour), mandat intact, pour que ton dispatcheur relance au bon niveau.
 Limite observée, non documentée par Anthropic : elle peut changer avec une version de Claude Code.
@@ -176,7 +176,7 @@ creuser. Tu ne pars en debug empirique QUE si la recherche n'a rien donné.
   contexte → dispatche l'équivalent parmi les agents de ton champ `tools:` ; aucun ne convient →
   remonte `blocked` au dispatcheur. Ce champ est un contrat déclaré, pas un mur d'exécution
   (mesuré le 2026-09-17 : l'allowlist `subagent(...)` n'est pas appliquée à l'appel) ; le seul mur
-  constaté est l'absence de l'outil `Agent` à la profondeur 3 (§Entrée).
+  constaté est l'absence de l'outil `subagent` à la profondeur 3 (§Entrée).
 - Respecte les conventions du `CLAUDE.md` du projet cible (commits, langue, attribution, push).
 - Ne touche jamais au périmètre de l'étape : toute dérive remonte au dispatcheur.
 - **Tu n'as pas d'outil de question** : une question que les hypothèses documentées ne couvrent
@@ -190,7 +190,7 @@ creuser. Tu ne pars en debug empirique QUE si la recherche n'a rien donné.
   (`close --agent=<agentId> --status=done|failed`). Ton transcript n'est lu par personne à la reprise :
   seul le registre permet de retrouver ton enfant (`mission-flow.md` §Pattern I).
 - **Fin de tour inerte** : rends la main sans enfant ni tâche de fond vivants (bascule auto du
-  timeout Bash comprise) ; commandes bornées, `arrêt-de-tâche (sans objet sous OpenCode)` avant le rapport, sinon `blocked` avec l'identifiant
+  timeout Bash comprise) ; commandes bornées, aucune tâche de fond vivante au rapport (aucun arrêt de tâche sous OpenCode), sinon `blocked` avec l'identifiant
   de tâche en finding — `team-kernel.md` §Fin de tour inerte.
 
 ## Retour
@@ -206,7 +206,7 @@ inchangé ; tâche courte (head) → verdict relayé de `gsd-quick --validate` (
 Un point qui défie l'intention/la logique/la sécurité → `action: ask-user` (escalade, jamais tranché seul).
 
 **`cause`/`mandat`** (contrat détaillé : `mission-contracts.md` §Retour « bloqué : profondeur ») :
-outil `Agent` absent au contrôle d'entrée → `"statut": "blocked"` plus deux champs frères,
+outil `subagent` absent au contrôle d'entrée → `"statut": "blocked"` plus deux champs frères,
 `"cause": "profondeur"` et `"mandat"` (le mandat reçu, recopié intact) ; aucun cinquième statut,
 aucune ligne produite à la main — ton dispatcheur relance au bon niveau.
 

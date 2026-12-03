@@ -1,6 +1,6 @@
 <!-- vf-opencode-notice -->
 Édition OpenCode : « dispatcher » veut dire lancer un `subagent` asynchrone puis finir son tour ; le résultat revient dans un `<background-result>`, et seul `state="completed"` vaut rapport final.
-Il n'y a ni réveil par message ni arrêt de tâche : la boucle est bornée par `steps`.
+Il n'y a ni réveil par message ni arrêt de tâche : la boucle est bornée par `steps`. Une « remontée à la session principale » est le bloc typé final de l'agent, relayé par `vibeflow`.
 « Head », « manager » et les rôles notés `vibeflow/head`, `vibeflow/dev-manager`, `vibeflow/design-head`, `vibeflow/design-manager` (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager dans l'édition Claude) sont des rôles de l'agent primaire `vibeflow`, jamais des agents à dispatcher : « dispatcher » l'un d'eux veut dire que `vibeflow` bascule de rôle (il lit `opencode-roles/<rôle>.md`), jamais qu'il lance un `subagent`.
 Les questions à l'utilisateur ne passent que par `vibeflow` (outil `question`).
 Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : un nom d'outil ou de chemin y a été remplacé par son équivalent OpenCode.
@@ -328,8 +328,8 @@ contre le contournement mécanique, invisibilité amont nommée) : `mission-flow
 ## Retour « bloqué : profondeur » (arbitrages B1/B2, 2026-09-17)
 
 **Constat mesuré** (sonde en session principale, 2026-09-17). Aux profondeurs 1 et 2, l'outil
-`Agent` est visible et un lancement est accepté. À la profondeur 3, `Agent` et `Task` sont
-**absents**, quel que soit le type d'agent : `ToolSearch` `select:Agent,Task` rend « No matching
+`subagent` est visible et un lancement est accepté. À la profondeur 3, `subagent` est
+**refusé**, quel que soit le type d'agent : le lancement échoue — mesuré sous Claude Code : « No matching
 deferred tools found. ». L'allowlist `subagent(type, …)` du frontmatter n'est **pas appliquée à
 l'appel** : `vf-coder` a lancé `gsd-executor` et `gsd-planner`, absents de sa liste ; `gsd-executor`
 lancé avec `isolation: "worktree"` démarre. Limite **observée, non documentée par Anthropic** :
@@ -343,8 +343,8 @@ elle peut changer avec une version de Claude Code — une nouvelle sonde la re-m
 est incarné dans la session principale (via `/vf-dev`), jamais dispatché comme sous-agent (`Task`).
 Profondeurs visées : manager 1, `vf-coder` 2, briques GSD 3.
 
-**B2 — `vf-coder` sans l'outil `Agent`** (arbitrage Samuel, question session principale,
-2026-09-17) : `vf-coder` vérifie d'abord la présence de l'outil `Agent`. Présent →
+**B2 — `vf-coder` sans l'outil `subagent`** (arbitrage Samuel, question session principale,
+2026-09-17) : `vf-coder` vérifie d'abord la présence de l'outil `subagent`. Présent →
 `gsd-quick --validate` obligatoire sur le chemin court, le pipeline GSD sur un mandat d'étape — son
 allowlist ne le bride pas. Absent → il s'arrête sans coder à la main et rend « bloqué : profondeur »,
 mandat intact, pour que son dispatcheur relance au bon niveau.

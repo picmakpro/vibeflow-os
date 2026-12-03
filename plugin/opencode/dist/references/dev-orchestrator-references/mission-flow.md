@@ -1,6 +1,6 @@
 <!-- vf-opencode-notice -->
 Édition OpenCode : « dispatcher » veut dire lancer un `subagent` asynchrone puis finir son tour ; le résultat revient dans un `<background-result>`, et seul `state="completed"` vaut rapport final.
-Il n'y a ni réveil par message ni arrêt de tâche : la boucle est bornée par `steps`.
+Il n'y a ni réveil par message ni arrêt de tâche : la boucle est bornée par `steps`. Une « remontée à la session principale » est le bloc typé final de l'agent, relayé par `vibeflow`.
 « Head », « manager » et les rôles notés `vibeflow/head`, `vibeflow/dev-manager`, `vibeflow/design-head`, `vibeflow/design-manager` (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager dans l'édition Claude) sont des rôles de l'agent primaire `vibeflow`, jamais des agents à dispatcher : « dispatcher » l'un d'eux veut dire que `vibeflow` bascule de rôle (il lit `opencode-roles/<rôle>.md`), jamais qu'il lance un `subagent`.
 Les questions à l'utilisateur ne passent que par `vibeflow` (outil `question`).
 Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : un nom d'outil ou de chemin y a été remplacé par son équivalent OpenCode.
@@ -564,7 +564,7 @@ d'infrastructure, pas une décision à remonter. Elle entre au rapport de missio
 
 ---
 
-## Pattern H — Jalons GSD vers l'app Claude : relais fin-de-tour(main) (D-33-H)
+## Pattern H — Jalons GSD vers l'app Claude : relais remontée à la session principale (D-33-H)
 
 **Le fait mesuré, pas une supposition.** `notification` n'existe pas côté sous-agent — erreur
 littérale obtenue à l'appel réel : « No such tool available: notification. notification is
@@ -573,7 +573,7 @@ team-kernel sont des sous-agents : **aucun ne peut jamais pousser directement**,
 mandat ou son mode. Ce n'est **pas** un problème de réglage — la configuration utilisateur est déjà
 activée ; c'est une limite structurelle du runtime.
 
-**Le vecteur unique : le relais.** Au jalon, le manager fait `fin-de-tour(to: "main")` avec une
+**Le vecteur unique : le relais.** Au jalon, le manager fait `remontée à la session principale` avec une
 ligne déjà prête à pousser. C'est **la session principale**, jamais un sous-agent, qui appelle
 `notification`. Le manager ne pousse jamais lui-même — il propose une chaîne de caractères, la
 session principale décide et exécute.
@@ -655,7 +655,7 @@ moment du dispatch, `dispatched_at`, `status` (`running`, puis `done`, `failed` 
 ### 2. Consigner à chaque dispatch, fermer à chaque retour (manager ET worker)
 
 Aucun hook ne le fait : c'est une étape obligatoire de l'agent, dans le même tour que le `Task`.
-Le résultat de l'outil `Task` porte l'identifiant de l'agent lancé (`agentId`) ; c'est cette
+Le résultat de l'outil `subagent` porte l'identifiant de l'agent lancé (`agentId`) ; c'est cette
 valeur, telle quelle, qui est consignée.
 
 Manager, juste après chaque `subagent(...)`, avant de terminer son tour :
@@ -704,7 +704,7 @@ orphelins à arrêter, pas à réveiller. Ordre imposé, dans cet ordre exact :
    Le lecteur de statut du verrou (`status`) porte aussi `children_running`, verrou présent ou non.
 3. **Faire arrêter les orphelins, de la feuille vers la racine, avant tout nouveau dispatch.** Un
    manager NE PEUT PAS arrêter un agent enfant : `arrêt-de-tâche (sans objet sous OpenCode)` rend « owned by <enfant> ». L'arrêt passe
-   par la session principale (`fin-de-tour(main)` avec les `agentId`, dans l'ordre rendu) ou par
+   par la session principale (`remontée à la session principale` avec les `agentId`, dans l'ordre rendu) ou par
    l'agent propriétaire réveillé par `fin-de-tour` pour qu'il arrête sa propre tâche. Constat de l'arrêt
    réel (§4) : la liste « Running background agents » d'un `arrêt-de-tâche (sans objet sous OpenCode)` sur identifiant inconnu. Puis :
    ```bash

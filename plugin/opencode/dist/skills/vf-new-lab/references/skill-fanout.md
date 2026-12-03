@@ -20,7 +20,7 @@ manifeste P0 (N capacités)  ──fan-out──►  N agents skill-creator (//)
    CAP-N → skill-creator(CAP-N)  ─┘     puis ESCALADE l'attribution au conductor
 ```
 
-**Mise en œuvre** : spawn des sous-agents `skill-creator` via l'outil **`Task`** (`subagent_type:
+**Mise en œuvre** : spawn des sous-agents `skill-creator` via l'outil **`subagent`** (`subagent_type:
 skill-creator`), **dans un seul message à plusieurs tool-uses** pour qu'ils tournent en concurrence.
 Chaque invocation reçoit **une** entrée du manifeste (nature + justification + critère de succès + nom cible).
 
@@ -31,7 +31,7 @@ Chaque invocation reçoit **une** entrée du manifeste (nature + justification +
   `skill créé → agents suggérés` » — **ne pas** compter sur le placeholder `[ORCHESTRATING_AGENT]`, qui
   n'est résolu qu'à l'installation d'un lab, pas à l'exécution.
 
-> **Disponibilité** : si l'agent porteur n'a pas l'outil `Task` ou si `skill-creator` n'est pas
+> **Disponibilité** : si l'agent porteur n'a pas l'outil `subagent` ou si `skill-creator` n'est pas
 > enregistré comme `subagent_type` → **fallback séquentiel** (invoquer skill-creator l'un après l'autre).
 > Pour un gros manifeste, lancer par **vagues** (5-6) plutôt que 20 d'un coup — voir Proportionnalité.
 

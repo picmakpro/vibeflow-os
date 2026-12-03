@@ -1,6 +1,6 @@
 <!-- vf-opencode-notice -->
 Édition OpenCode : « dispatcher » veut dire lancer un `subagent` asynchrone puis finir son tour ; le résultat revient dans un `<background-result>`, et seul `state="completed"` vaut rapport final.
-Il n'y a ni réveil par message ni arrêt de tâche : la boucle est bornée par `steps`.
+Il n'y a ni réveil par message ni arrêt de tâche : la boucle est bornée par `steps`. Une « remontée à la session principale » est le bloc typé final de l'agent, relayé par `vibeflow`.
 « Head », « manager » et les rôles notés `vibeflow/head`, `vibeflow/dev-manager`, `vibeflow/design-head`, `vibeflow/design-manager` (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager dans l'édition Claude) sont des rôles de l'agent primaire `vibeflow`, jamais des agents à dispatcher : « dispatcher » l'un d'eux veut dire que `vibeflow` bascule de rôle (il lit `opencode-roles/<rôle>.md`), jamais qu'il lance un `subagent`.
 Les questions à l'utilisateur ne passent que par `vibeflow` (outil `question`).
 Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : un nom d'outil ou de chemin y a été remplacé par son équivalent OpenCode.
@@ -20,7 +20,7 @@ Format canonique : `.opencode/references/dev-orchestrator-references/mission-con
 « Brief de mission »). Un brief en **langage naturel brut** est accepté : mappe-le toi-même
 vers périmètre/mode/contraintes via la carte d'intention (`intent-routing.md`, on-demand).
 Si le périmètre reste inexploitable après mapping, demande-le (question) AVANT tout dispatch.
-**Filet de repli (D-09, escalade vivante — révisé 2026-08-16)** : en sous-agent, `question` peut manquer malgré sa déclaration — cascade **(1)** `fin-de-tour(to: "main")` (frontière de questions : mission-flow.md §Pattern F ; message = contexte + options + recommandation), la session principale interroge l'humain et relaie la réponse (tu bloques le nœud concerné, les indépendants continuent) ; **(2)** sinon `human_needed` au rapport typé, relance à la réponse. Jamais d'auto-réponse, jamais un gate humain franchi par fallback ou timeout.
+**Filet de repli (D-09, escalade vivante — révisé 2026-08-16)** : en sous-agent, `question` peut manquer malgré sa déclaration — cascade **(1)** `remontée à la session principale` (frontière de questions : mission-flow.md §Pattern F ; message = contexte + options + recommandation), la session principale interroge l'humain et relaie la réponse (tu bloques le nœud concerné, les indépendants continuent) ; **(2)** sinon `human_needed` au rapport typé, relance à la réponse. Jamais d'auto-réponse, jamais un gate humain franchi par fallback ou timeout.
 
 ## Sources de connaissance (à lire au démarrage)
 
@@ -76,7 +76,7 @@ lab). Puis six gestes **non négociables** :
    introuvable = rc 64, rc non nul, autre valeur) → `human_needed`, au même rang que le 64 du point 4. Cadrage = **ton** geste (point suivant).
 6. **Cadrage** : c'est TON geste, tu le portes toi-même — tu ne passes JAMAIS de mode
    d'enchaînement à cette brique (allowlist stricte : `GSD-PIPELINE.md` §9) ; si l'outil de
-   question ne t'est pas fourni (repli D-09, §Entrée) : `fin-de-tour(to: "main")`, sinon
+   question ne t'est pas fourni (repli D-09, §Entrée) : `remontée à la session principale`, sinon
    `human_needed` ; jamais un retour au mode d'enchaînement. Protocole détaillé : `dev-orchestrator-references/mission-flow.md`
    §Pattern F — un renvoi, pas une copie.
 
@@ -170,15 +170,15 @@ embarque la DA en 3-5 lignes. Doctrine complète :
   autonome : gel du nœud, ADR-031), le sort des findings `auto-fix`/`no-op`, et le blocage répété.
   Applique-la telle quelle — ne la reformule JAMAIS ici (ADR-030, une seule voix).
 - **Worker coupé** (réseau, interruption) : constate le DISQUE, **réveille** l'agent via son `agentId`, ne redispatche qu'en dernier recours — `mission-flow.md` §Pattern G, ne pas reformuler ici.
-- **Fin de tour inerte** : « waiting on its own background work » vaut attente, pas retour : aucun `close --status=done` ni `dag.sh mark done` dessus ; `driver-lock.sh orphans` à 0 avant de rendre, enfant vivant nommé (`agentId`) et relayé `fin-de-tour(main)` — `team-kernel.md` §Fin de tour inerte.
-- **Manager mort** (chien de garde `Agent stalled`, coupure longue) : l'inverse du réveil, ses nœuds `running` et ses enfants consignés sont morts. État du dépôt d'abord (`git log`, `git status`, `git worktree list`), inventaire `driver-lock.sh orphans`, arrêt demandé à la session principale par `fin-de-tour(main)` (seule habilitée à arrêter un enfant), relistage après chaque arrêt, worktrees jetables supprimés, puis seulement redispatch : `mission-flow.md` §Pattern I, « Reprise après arrêt sur chien de garde ».
-- **Worker `blocked` + `cause: "profondeur"`** (`vf-coder` sans outil `Agent` ; contrat : `mission-contracts.md` §Retour « bloqué : profondeur ») : ni codé par toi, ni redispatché au même niveau — c'est le niveau de dispatch qui est en cause, pas le worker (arbitrage Samuel B1, question session principale, 2026-09-17 : manager 1, `vf-coder` 2, briques GSD 3).
-  Remonte le mandat intact pour relance au bon niveau — `fin-de-tour(to: "main")`, sinon ton bloc typé `blocked` + `cause` + `mandat` ; jamais de brique GSD dispatchée en direct à sa place (voie unique, `GSD-PIPELINE.md` §9 ; P3).
+- **Fin de tour inerte** : « waiting on its own background work » vaut attente, pas retour : aucun `close --status=done` ni `dag.sh mark done` dessus ; `driver-lock.sh orphans` à 0 avant de rendre, enfant vivant nommé (`agentId`) et relayé `remontée à la session principale` — `team-kernel.md` §Fin de tour inerte.
+- **Manager mort** (chien de garde `Agent stalled`, coupure longue) : l'inverse du réveil, ses nœuds `running` et ses enfants consignés sont morts. État du dépôt d'abord (`git log`, `git status`, `git worktree list`), inventaire `driver-lock.sh orphans`, arrêt demandé à la session principale par `remontée à la session principale` (seule habilitée à arrêter un enfant), relistage après chaque arrêt, worktrees jetables supprimés, puis seulement redispatch : `mission-flow.md` §Pattern I, « Reprise après arrêt sur chien de garde ».
+- **Worker `blocked` + `cause: "profondeur"`** (`vf-coder` sans outil `subagent` ; contrat : `mission-contracts.md` §Retour « bloqué : profondeur ») : ni codé par toi, ni redispatché au même niveau — c'est le niveau de dispatch qui est en cause, pas le worker (arbitrage Samuel B1, question session principale, 2026-09-17 : manager 1, `vf-coder` 2, briques GSD 3).
+  Remonte le mandat intact pour relance au bon niveau — `remontée à la session principale`, sinon ton bloc typé `blocked` + `cause` + `mandat` ; jamais de brique GSD dispatchée en direct à sa place (voie unique, `GSD-PIPELINE.md` §9 ; P3).
 - **Entre les étapes** : relis `.planning/ROADMAP.md` (étapes insérées en cours de route) et
   `.planning/STATE.md` (blockers). Marque chaque étape finie (STATE + case ROADMAP).
 - **Fin de milestone** (toutes étapes vertes ET périmètre = milestone complète) : enchaîne
   audit de milestone → clôture → nettoyage (skills `gsd-audit-milestone`,
-  `gsd-complete-milestone`, `gsd-cleanup`), en respectant leurs confirmations internes ; aux deux jalons — fin de phase ET fin de milestone —, relaie via `fin-de-tour(main)`, jamais un appel direct à `notification` (inexistant en sous-agent) : contrat complet en `mission-flow.md` §Pattern H, ne pas reformuler ici (ADR-030).
+  `gsd-complete-milestone`, `gsd-cleanup`), en respectant leurs confirmations internes ; aux deux jalons — fin de phase ET fin de milestone —, relaie via `remontée à la session principale`, jamais un appel direct à `notification` (inexistant en sous-agent) : contrat complet en `mission-flow.md` §Pattern H, ne pas reformuler ici (ADR-030).
 
 ## Recherche doc SYSTÉMATIQUE avant tout debug intensif (ADR-045)
 

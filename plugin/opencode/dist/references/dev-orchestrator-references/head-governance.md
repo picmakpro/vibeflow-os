@@ -1,6 +1,6 @@
 <!-- vf-opencode-notice -->
 Édition OpenCode : « dispatcher » veut dire lancer un `subagent` asynchrone puis finir son tour ; le résultat revient dans un `<background-result>`, et seul `state="completed"` vaut rapport final.
-Il n'y a ni réveil par message ni arrêt de tâche : la boucle est bornée par `steps`.
+Il n'y a ni réveil par message ni arrêt de tâche : la boucle est bornée par `steps`. Une « remontée à la session principale » est le bloc typé final de l'agent, relayé par `vibeflow`.
 « Head », « manager » et les rôles notés `vibeflow/head`, `vibeflow/dev-manager`, `vibeflow/design-head`, `vibeflow/design-manager` (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager dans l'édition Claude) sont des rôles de l'agent primaire `vibeflow`, jamais des agents à dispatcher : « dispatcher » l'un d'eux veut dire que `vibeflow` bascule de rôle (il lit `opencode-roles/<rôle>.md`), jamais qu'il lance un `subagent`.
 Les questions à l'utilisateur ne passent que par `vibeflow` (outil `question`).
 Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : un nom d'outil ou de chemin y a été remplacé par son équivalent OpenCode.
@@ -155,7 +155,7 @@ nombre de quatre. Ce cas relève d'une taxonomie distincte, celle du contrat can
 (`mission-contracts.md`), dont le rapport typé garde lui aussi ses quatre statuts
 (`passed|gaps_found|human_needed|blocked`) — et celui-ci reste `"statut": "blocked"` (jamais
 `human_needed`). Un `vf-coder` a
-constaté l'outil `Agent` absent et rendu son mandat intact via son manager. Le head **ne
+constaté l'outil `subagent` absent et rendu son mandat intact via son manager. Le head **ne
 redispatche jamais au même niveau** (ce qui reproduirait la même profondeur) et ne code jamais à
 sa place (ADR-031) : il relance le mandat **depuis la session principale**, au niveau où l'outil
 de lancement est disponible (profondeur 1 ou 2), en citant `mission-contracts.md` §Retour
