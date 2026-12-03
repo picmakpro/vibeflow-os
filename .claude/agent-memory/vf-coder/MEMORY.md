@@ -49,3 +49,4 @@
 - [Un inventaire statique ne voit pas l'exécution](project_inventaire-statique-ne-voit-pas-l-execution.md) — vert F2 mais anglais visible : contrôle navigateur obligatoire ; traduire avant le glossaire.
 - [Suites navigateur du cockpit sous charge](project_suites-navigateur-cockpit-sous-charge.md) — 16 yes pour reproduire ; socle chrome-session ; page = window.VibeFlow ; assert vide-contre-vide.
 - [Borne longue : deux formes, pas une](project_borne-longue-reduction-deux-formes.md) — normpath seul régresse (`..` sous lien) ; résolveur physique linéaire + différentiel 3 versions.
+- [Gate-Touche : un chemin par trailer](project_gate-touche-un-chemin-par-trailer.md) — motif à virgule = sans-marqueur au contrôle par commit ; lecture neuve = ligne de RECENSEMENT_LECTURE.
