@@ -95,6 +95,7 @@
 - [Autorisation relayée jamais gravée](feedback_autorisation-relayee-jamais-gravee-dans-un-plan.md) — agir hors worktree s'autorise au moment d'agir ; l'inscrire dans un plan = commit refusé (Instruction Poisoning)
 - [TaskCompleted absent par défaut](project_taskcompleted-absent-modeles-recents.md) — outils Task retirés des modèles récents (2.1.268) : gate posé dessus = absent ; G2′ de la 47 à ré-accrocher
 - [NFC : forme en NFC, I/O sur le nom brut](project_nfc-forme-io-nom-brut.md) — APFS masque le défaut ; 3 tours en 46, seule la CI ext4 ou un shim sensible le montre
+- [Relais main : attente non bornée](project_relais-main-attente-non-bornee.md) — question relayée à main sans retour pendant 5 h : la persister dans le DISCUSSION-LOG, puis rendre human_needed
 - [`git log` via rtk masque les merges](project_rtk-git-log-masque-les-merges.md) — pointe d'origin/main lue fausse (2aa307df au lieu du merge 0c14757b) : SHA de base par `git rev-parse`
 - [Attendre un worker : sleep bloqué](project_attendre-un-worker-sleep-bloque.md) — `until … sleep` rend instantanément ; `python3 time.sleep` en tranches ≤ 170 s (au-delà : bascule en fond)
 - [Rapport de mission = fichier versionné](feedback_rapport-de-mission-passe-les-gates.md) — un chemin absolu dans le bloc E6 a rougi gates+tests après une livraison verte : `check-machine-paths` avant push
