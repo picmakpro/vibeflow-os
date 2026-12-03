@@ -1,0 +1,80 @@
+{
+  "nodes": [
+    {
+      "id": "rech-opencode",
+      "step": "recherche: mécanismes d'extension OpenCode + canal d'install",
+      "stage": "",
+      "deps": [],
+      "scope": [
+        ".planning/workstreams/opencode/research/OPENCODE-EXTENSION.md"
+      ],
+      "status": "done"
+    },
+    {
+      "id": "rech-inventaire",
+      "step": "recherche: inventaire des primitives Claude Code dont VibeFlow dépend + acquis 37/38",
+      "stage": "",
+      "deps": [],
+      "scope": [
+        ".planning/workstreams/opencode/research/VIBEFLOW-DEPENDANCES.md"
+      ],
+      "status": "done"
+    },
+    {
+      "id": "rech-providers",
+      "step": "recherche: Venice/OpenRouter/directs dans OpenCode, catalogue exact",
+      "stage": "",
+      "deps": [],
+      "scope": [
+        ".planning/workstreams/opencode/research/PROVIDERS.md"
+      ],
+      "status": "done"
+    },
+    {
+      "id": "rech-modeles",
+      "step": "recherche: répartition des modèles par rôle, tool calling, coûts",
+      "stage": "",
+      "deps": [],
+      "scope": [
+        ".planning/workstreams/opencode/research/MODELES-PAR-ROLE.md"
+      ],
+      "status": "done"
+    },
+    {
+      "id": "synthese",
+      "step": "synthèse + matrice de faisabilité",
+      "stage": "",
+      "deps": [
+        "rech-opencode",
+        "rech-inventaire",
+        "rech-providers",
+        "rech-modeles"
+      ],
+      "scope": [
+        ".planning/workstreams/opencode/research/SUMMARY.md"
+      ],
+      "status": "ready"
+    },
+    {
+      "id": "cadrage",
+      "step": "cadrage manager: décisions OC-D-*, panel zones grises",
+      "stage": "",
+      "deps": [
+        "synthese"
+      ],
+      "scope": [],
+      "status": "blocked"
+    },
+    {
+      "id": "roadmap",
+      "step": "jalon opencode: PROJECT/REQUIREMENTS/ROADMAP du compartiment",
+      "stage": "",
+      "deps": [
+        "cadrage"
+      ],
+      "scope": [],
+      "status": "blocked"
+    }
+  ],
+  "ws": "opencode"
+}
