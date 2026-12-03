@@ -1,13 +1,14 @@
 // verify.mjs — gate de forme de dist/ (P90-D-13) : composition des contrôleurs des bibliothèques en refus nommés
 // `{ code, path, detail }`. Pure : reçoit l'arbre généré (Map), le manifeste et la configuration.
 // Codes : task model mode primaire primaire-lignes agent-lignes steps hidden contrat-fin profondeur skill-lignes
-// skill-nom residu exception-perimee source-sans-cible cle-api.
+// skill-nom permission-effet residu exception-perimee source-sans-cible cle-api.
 
 import { splitFrontmatter, fieldValue } from './frontmatter.mjs';
 import { checkAgentForm, planAgents } from './agents.mjs';
 import { buildDispatchGraph, checkDispatchDepth } from './dispatch-graph.mjs';
 import { checkSkillForm } from './skills.mjs';
 import { checkExceptions } from './rewrite.mjs';
+import { checkPermissionEffect } from './permission-effect.mjs';
 
 function cmp(a, b) {
   return a < b ? -1 : a > b ? 1 : 0;
@@ -52,6 +53,16 @@ export function verifyDist({ distFiles, manifest, topology, perimeter, rules, ex
       }
     } catch (e) {
       add('mode', p, e.message);
+    }
+  }
+  // effet final des permissions (S3) : évalué sur le texte de dist/, comparé à l'effet attendu depuis la source
+  const plannedAgents = planAgents(snapshot, perimeter, topology);
+  for (const g of plannedAgents.generated) {
+    const dist = distFiles.get(`agents/${g.id}.md`);
+    const src = snapshot.get(g.source);
+    if (!dist || !src) continue; // l'absence est déjà un refus source-sans-cible
+    for (const r of checkPermissionEffect(g.id, text(dist), Buffer.from(src.bytes).toString('utf8'), topology)) {
+      add(r.code, `agents/${g.id}.md`, r.detail);
     }
   }
   const primaryPath = `agents/${perimeter.primary}.md`;

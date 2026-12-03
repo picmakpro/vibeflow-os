@@ -79,9 +79,13 @@ gate de dérive rougit sinon.
 - `bash plugin/opencode/scripts/check-opencode-drift.sh` (`npm --prefix plugin/opencode run check:drift`) : la sortie du
   générateur égale `dist/`, octet et mode ; codes 0 vert, 1 dérive (`DERIVE <chemin>`), 2 usage, 3 indéterminé.
 - `bash plugin/opencode/scripts/check-opencode-dist.sh` (`npm --prefix plugin/opencode run check:dist`) : forme de `dist/` ;
-  14 refus nommés (`task`, `model`, `primaire`, `primaire-lignes`, `agent-lignes`, `steps`, `hidden`, `contrat-fin`,
-  `profondeur`, `skill-lignes`, `residu`, `exception-perimee`, `source-sans-cible`, `cle-api`), lignes
-  `REFUS <code> <chemin> — <détail>` ; mêmes codes de sortie.
+  15 refus nommés (`task`, `model`, `primaire`, `primaire-lignes`, `agent-lignes`, `steps`, `hidden`, `contrat-fin`,
+  `profondeur`, `skill-lignes`, `permission-effet`, `residu`, `exception-perimee`, `source-sans-cible`, `cle-api`),
+  lignes `REFUS <code> <chemin> — <détail>` ; mêmes codes de sortie. `permission-effet` relit les permissions écrites
+  dans `dist/agents/*.md`, évalue leur **effet final** (dernière règle gagnante) sur un univers d'actions et de
+  ressources et le compare à l'effet attendu depuis la source : un juge (`disallowedTools: Write, Edit`) refuse
+  `edit` partout, l'autorise sur son seul dossier mémoire `.claude/agent-memory/<id>/**` et le refuse sur celui d'un
+  autre agent.
 - `bash plugin/conductor/scripts/check-artifact-fidelity.sh --target opencode <artefact.md>` : verdict par champ sur la
   conversion réelle ; exit 1 `description DIVERGENTE` si la description source diffère de son homologue de `dist/`, exit 3
   si l'artefact est hors périmètre ou composé.
