@@ -242,8 +242,8 @@ toutes advisory, elles ne bloquent rien, ADR-031).
 ## 6. Ce qui reste à la polarité gouvernance
 
 Les **22 entrées gouvernance** (conductor 6 — les entrées n°1 à n°6 —, consolidator 7,
-infrastructure-audit 1, planning-core 8) restent à Willy. Le module `conductor` compte bien 10
-entrées (§5), mais quatre d'entre elles relèvent de la polarité dev : `guard-driver-lock.sh` (#27,
+infrastructure-audit 1, planning-core 8) restent à Willy. Le module `conductor` compte bien 11
+entrées (§5), dont la n°32, hors polarités (voir plus bas) ; sur les dix autres, quatre relèvent de la polarité dev : `guard-driver-lock.sh` (#27,
 plan `32-03`), `check-guard-health.sh` (#28, plan `32-05`) et les deux entrées de
 `guard-fin-de-geste.sh` (#30 et #31, plan `41.3-04`), nées en forme exec. Les 11 entrées de
 la polarité dev sont donc conductor 4, dev-orchestrator 6 et software-architecture 1 ; 22 + 11 = 33,
