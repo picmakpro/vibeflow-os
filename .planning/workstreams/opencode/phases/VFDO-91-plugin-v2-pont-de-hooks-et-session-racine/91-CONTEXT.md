@@ -164,8 +164,8 @@ aucune ne vaut arbitrage humain. Chacune porte son motif et la mesure qui la fon
 - **P91-D-12 — Mémoire d'agent : 200 lignes, perte déclarée.** À chaque `context`, pour l'`agent` de la requête, le plugin
   lit `<projet>/.claude/agent-memory/<id>/MEMORY.md` (chemin de `check-method-budget.sh`, jamais déplacé) et pousse les
   **200 premières lignes** ; au-delà, une ligne `[… N lignes non injectées — limite de 200 lignes, D-37-2]` est ajoutée
-  au bloc (le dépassement n'est jamais silencieux). Le primaire `vibeflow` compose `vibeflow-head` et `vf-dev-manager`
-  (OCED-06) : sa mémoire est l'union des deux dossiers (200 lignes **chacun**, chacun sous un en-tête), table d'alias
+  au bloc (le dépassement n'est jamais silencieux). Le primaire `vibeflow` compose **quatre** rôles (P90-D-02/03 : `vibeflow-head`, `vf-dev-manager`,
+  `vibeflow-design`, `vf-design-manager`) : sa mémoire est l'union des quatre dossiers (200 lignes **chacun**, chacun sous un en-tête), table d'alias
   `lib/memory.js` surchargeable par `ctx.options.memoryAliases`. Fichier absent ou illisible : rien, sans bruit (un agent
   sans mémoire est normal). Id d'agent validé `^[A-Za-z0-9._-]+$` avant tout accès disque (pas de `..`).
   *Hypothèse de contrat Phase 90* : l'agent primaire s'appelle `vibeflow` (OCED-06).
@@ -211,6 +211,16 @@ aucune ne vaut arbitrage humain. Chacune porte son motif et la mesure qui la fon
   plugin/conductor/scripts/tests/test-driver-lock-opencode.sh — <raison>` (idem pour l'autre suite) ; le commit qui change
   `driver-lock.sh` (hors surface G-2, mais script de garde) porte le même trailer par prudence. Le texte du trailer est écrit
   dans les tâches des plans.
+
+- **P91-D-17 — Variables d'environnement des shells : le plugin pose aussi `VF_OPENCODE_ROOT`, `VF_PLUGIN_ROOT` et
+  `VF_RUNTIME`.** La Phase 90 (P90-D-16, règle R5) réécrit `${CLAUDE_PLUGIN_ROOT}/<m>/scripts` en
+  `${VF_OPENCODE_ROOT}/dist/scripts` et reporte l'injection à la 91 ; la Phase 92 (hypothèse I-91-a) attend `VF_PLUGIN_ROOT`
+  et `VF_RUNTIME`. `shell.hook("create.before")` ajoute donc, avec `VF_SESSIONS_DIR` : `VF_OPENCODE_ROOT` = dossier du
+  module (`dirname` de `index.js`, via `import.meta.url`), `VF_PLUGIN_ROOT` = même valeur, `VF_RUNTIME=opencode`. Aucune
+  matérialisation de `dist/` sous `.opencode/` : les chemins pointent le module installé. Les scripts lancés par le pont
+  reçoivent les mêmes variables. Écart R13 (Phase 90 réécrit `CLAUDE_CODE_SESSION_ID` en `VF_SESSION_ID` dans les textes) :
+  `VF_SESSION_ID` n'est **pas** posé par le plugin (P91-D-06) ; `driver-lock.sh` le lit s'il existe, sinon passe par
+  `OPENCODE_SESSION_ID` — déclaré au README (« limites »), à trancher côté Phase 90 si la règle R13 doit changer.
 
 ### Contrat attendu de la Phase 90 (à respecter, raffinable sans contradiction)
 
