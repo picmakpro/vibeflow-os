@@ -4,7 +4,7 @@
 
 > Rafraîchissement du 2026-10-02 (HEAD `8fb37832`, branche `gouvernance/phase-45-execution`, VERSION
 > racine `v2.67.1`, 17 modules, 98 suites découvertes par `.github/workflows/ci.yml:218`,
-> `planning-core` `v2.9.0` non publié). Chaque entrée de l'analyse précédente a été revérifiée dans le
+> `planning-core` `v2.11.0` non publié). Chaque entrée de l'analyse précédente a été revérifiée dans le
 > code : ce qui a changé est regroupé dans « Résolu ou périmé » ; ce qui reste vrai est condensé ; la
 > Phase 45 (hook central et gates d'écriture) ouvre une famille de limites déclarées, citées **par
 > lettre et par thème** — la source de vérité est la section « Hook central et gates d'écriture
@@ -374,4 +374,4 @@ O(n²) de `plugin/consolidator/scripts/detect-duplicates.sh` restent sans impact
 
 ---
 
-*Concerns audit: 2026-10-02 — v2.67.1, 17 modules, 98 suites CI, planning-core v2.9.0 (Phase 45 armée)*
+*Concerns audit: 2026-10-02 — v2.67.1, 17 modules, 98 suites CI, planning-core v2.11.0 (Phase 45 armée)*
