@@ -1215,5 +1215,49 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+# O1-O8 — cible opencode (OCED-09, P90-D-14) : conversion réelle du générateur, ligne description: comparée à celle de
+# l'homologue committé (exit 1 « description DIVERGENTE » sur écart). Bloc ajouté en fin de suite : T1-T23 inchangés.
+# O1 vf-coder (agent) · O2 planning-core (skill renommé) · O3 vf-audit (commande) · O4 source composée → 3
+# O5 description altérée dans une copie de dist/ → 1 · O6 témoin sur copie intacte → 0 · O7 mutant (comparaison neutralisée)
+# tué · O8 --opencode-dist avec --target codex → 2.
+# ---------------------------------------------------------------------------
+if ! command -v node >/dev/null 2>&1 || [ ! -f "$REPO/plugin/opencode/generator/cli.mjs" ]; then
+  skip "O1-O8 : node ou générateur OpenCode absent (cible opencode non mesurable ici)"
+else
+  O1_OUT="$(cd "$REPO" && bash "$GATE" --target opencode plugin/dev-orchestrator/agents/vf-coder.md 2>"$WORK/o1.err")"; O1_RC=$?
+  case "$O1_OUT" in
+    *"MODE=opencode-generator"*"PRESERVED={name,description}"*|*"PRESERVED={name,description}"*"MODE=opencode-generator"*)
+      if [ "$O1_RC" -eq 0 ] && printf '%s' "$O1_OUT" | grep -q 'MAPPED={[^}]*tools(' && printf '%s' "$O1_OUT" | grep -q 'MAPPED={[^}]*vf-internal(' && printf '%s' "$O1_OUT" | grep -q 'DEGRADED={[^}]*memory' && printf '%s' "$O1_OUT" | grep -q 'LOST={[^}]*model'; then
+        ok "O1 vf-coder : rc 0, MODE=opencode-generator, PRESERVED name+description, MAPPED tools et vf-internal, DEGRADED memory, LOST model"
+      else ko "O1 : rc $O1_RC, sortie [$O1_OUT]"; fi ;;
+    *) ko "O1 : rc $O1_RC, sortie [$O1_OUT]" ;;
+  esac
+  O2_OUT="$(cd "$REPO" && bash "$GATE" --target opencode plugin/planning-core/SKILL.md 2>/dev/null)"; O2_RC=$?
+  if [ "$O2_RC" -eq 0 ] && printf '%s' "$O2_OUT" | grep -q 'PRESERVED={name,description}'; then ok "O2 planning-core : rc 0, PRESERVED name+description"; else ko "O2 : rc $O2_RC [$O2_OUT]"; fi
+  cd "$REPO" && bash "$GATE" --target opencode plugin/commands/vf-audit.md >/dev/null 2>&1; O3_RC=$?
+  if [ "$O3_RC" -eq 0 ]; then ok "O3 vf-audit (commande) : rc 0"; else ko "O3 : rc $O3_RC"; fi
+  O4_OUT="$(cd "$REPO" && bash "$GATE" --target opencode plugin/dev-orchestrator/AGENT.md 2>"$WORK/o4.err")"; O4_RC=$?
+  if [ "$O4_RC" -eq 3 ] && [ -z "$O4_OUT" ] && grep -q "non mesuré" "$WORK/o4.err"; then ok "O4 source composée : rc 3, stdout vide, non mesuré"; else ko "O4 : rc $O4_RC out [$O4_OUT]"; fi
+  # O5 / O6 : copie de dist/ avec description altérée
+  rm -rf "$WORK/o-dist"; cp -Rp "$REPO/plugin/opencode/dist" "$WORK/o-dist"
+  O6_OUT="$(cd "$REPO" && bash "$GATE" --target opencode --opencode-dist "$WORK/o-dist" plugin/dev-orchestrator/agents/vf-coder.md 2>/dev/null)"; O6_RC=$?
+  if [ "$O6_RC" -eq 0 ]; then ok "O6 témoin sur copie intacte : rc 0"; else ko "O6 : rc $O6_RC"; fi
+  awk '{ if (!done && $0 ~ /^description:/) { print "description: \"altérée\""; done=1 } else print }' "$WORK/o-dist/agents/vf-coder.md" > "$WORK/o-dist/agents/vf-coder.md.tmp" && mv "$WORK/o-dist/agents/vf-coder.md.tmp" "$WORK/o-dist/agents/vf-coder.md"
+  O5_OUT="$(cd "$REPO" && bash "$GATE" --target opencode --opencode-dist "$WORK/o-dist" plugin/dev-orchestrator/agents/vf-coder.md 2>"$WORK/o5.err")"; O5_RC=$?
+  if [ "$O5_RC" -eq 1 ] && [ -z "$O5_OUT" ] && grep -q "description DIVERGENTE" "$WORK/o5.err"; then ok "O5 description altérée : rc 1, stdout vide, description DIVERGENTE"; else ko "O5 : rc $O5_RC out [$O5_OUT]"; fi
+  # O7 : mutant dont la comparaison cmp -s des descriptions est neutralisée
+  mkdir -p "$WORK/mutrepo/conductor/scripts"; ln -s "$REPO/plugin/opencode" "$WORK/mutrepo/opencode"
+  awk '{ if (index($0, "if ! cmp -s \"$TMPDIR_GATE/desc-src\"")) print "  if ! true; then"; else print }' "$GATE" > "$WORK/mutrepo/conductor/scripts/check-artifact-fidelity.sh"
+  if cmp -s "$GATE" "$WORK/mutrepo/conductor/scripts/check-artifact-fidelity.sh"; then
+    ko "O7 : la substitution du mutant n'a pas pris"
+  else
+    (cd "$REPO" && bash "$WORK/mutrepo/conductor/scripts/check-artifact-fidelity.sh" --target opencode --opencode-dist "$WORK/o-dist" plugin/dev-orchestrator/agents/vf-coder.md >/dev/null 2>&1); O7_RC=$?
+    if [ "$O7_RC" -eq 0 ] && [ "$O5_RC" -eq 1 ]; then ok "O7 mutant TUE : rc_mutant=0, rc_original=1 (la comparaison de description mord)"; else ko "O7 : mutant rc $O7_RC, original rc $O5_RC"; fi
+  fi
+  cd "$REPO" && bash "$GATE" --target codex --opencode-dist "$WORK/o-dist" plugin/dev-orchestrator/agents/vf-coder.md >/dev/null 2>&1; O8_RC=$?
+  if [ "$O8_RC" -eq 2 ]; then ok "O8 --opencode-dist avec --target codex : rc 2"; else ko "O8 : rc $O8_RC"; fi
+fi
+
+# ---------------------------------------------------------------------------
 echo "== résultat : $pass OK / $fail KO / $skipped SKIP =="
 [ "$fail" -eq 0 ]

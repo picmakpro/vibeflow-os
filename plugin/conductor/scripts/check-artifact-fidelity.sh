@@ -44,7 +44,7 @@
 # (même patron D-38-O que role_confinement pour codex).
 #
 # Usage:
-#   check-artifact-fidelity.sh [--target codex|kimi] [--json] <artefact.md>
+#   check-artifact-fidelity.sh [--target codex|kimi|opencode] [--opencode-dist <dir>] [--json] <artefact.md>
 #   check-artifact-fidelity.sh --check-judge-command <fichier>
 #   check-artifact-fidelity.sh -h|--help
 #
@@ -64,16 +64,20 @@
 #   0 = la mesure a pu s'exécuter (MÊME si des champs sont LOST, ou multi_agent_v2/trust_level
 #       défavorables — une perte déclarée n'est pas un échec du gate, c'est son objet). Avec
 #       --check-judge-command : les quatre éléments sont présents.
-#   1 = --check-judge-command uniquement : au moins un des quatre éléments manque.
+#   1 = --check-judge-command : au moins un des quatre éléments manque ; OU --target opencode : la ligne
+#       description: de l'artefact source DIVERGE de celle de son homologue committé dans dist/
+#       (stdout vide, stderr « description DIVERGENTE »). Premier code 1 hors --check-judge-command.
 #   2 = erreur d'usage (argument inconnu, artefact manquant en argument).
 #   3 = INDÉTERMINÉ — ni l'adaptateur Codex (agent-to-codex.mjs) ni gsd-core (mode de repli) ne
 #       sont disponibles sur ce poste, artefact source introuvable sur disque, cible inconnue
 #       (non mesurée sur ce poste), ou (--check-judge-command) commande de juge pas encore posée
-#       sur disque. stdout VIDE dans ces cas — jamais un rapport qui mentirait par absence de
+#       sur disque ; --target opencode : générateur ou node introuvable, artefact hors manifeste ou
+#       source composée dans le primaire, conversion en échec. stdout VIDE dans ces cas — jamais un rapport qui mentirait par absence de
 #       mesure.
 set -uo pipefail
 
 TARGET="codex"
+OC_DIST=""
 JSON_MODE=0
 ARTIFACT=""
 JUDGE_CMD_FILE=""
@@ -190,6 +194,10 @@ while [ "$#" -gt 0 ]; do
   case "$1" in
     --target)
       TARGET="${2:-}"
+      shift 2
+      ;;
+    --opencode-dist)
+      OC_DIST="${2:-}"
       shift 2
       ;;
     --json)
@@ -340,10 +348,16 @@ if [ -z "$ARTIFACT" ]; then
   exit 2
 fi
 
+if [ -n "$OC_DIST" ] && [ "$TARGET" != "opencode" ]; then
+  echo "[check-artifact-fidelity] --opencode-dist n'est admis qu'avec --target opencode" >&2
+  exit 2
+fi
+
 case "$TARGET" in
   codex|kimi) ;;
+  opencode) ;;
   *)
-    echo "[check-artifact-fidelity] cible '$TARGET' : non mesuré sur ce poste (seules --target codex et --target kimi sont mesurées au 2026-08-30)" >&2
+    echo "[check-artifact-fidelity] cible '$TARGET' : non mesuré sur ce poste (seules --target codex, kimi et opencode sont mesurées au 2026-12-03)" >&2
     exit 3
     ;;
 esac
@@ -375,6 +389,19 @@ find_codex_adapter() {
   echo ""
 }
 ADAPTER_MJS="$(find_codex_adapter)"
+
+# Générateur OpenCode (cible opencode) : même patron relatif que l'adaptateur Codex ; introuvable → non mesuré.
+find_opencode_generator() {
+  local here c
+  here="$(cd "$(dirname "$0")" && pwd)"
+  c="$here/../../opencode/generator/cli.mjs"
+  if [ -f "$c" ]; then
+    printf '%s/cli.mjs' "$(cd "$(dirname "$c")" && pwd)"
+    return 0
+  fi
+  echo ""
+}
+OC_CLI="$(find_opencode_generator)"
 
 # --- Extraction de frontmatter (bash pur, indépendante de la boîte noire qu'elle mesure — le
 # DIFF reste auditable sans dépendre de l'adaptateur ni de gsd-core). ---
@@ -508,6 +535,66 @@ if [ "$TARGET" = "kimi" ]; then
   # Aucune conversion n'est écrite sur disque pour kimi (le corps markdown est chargé verbatim)
   # -> les marqueurs morts ne sont, PAR CONSTRUCTION, jamais réécrits : CONV_MARKERS = SRC_MARKERS.
   DEAD_MARKERS_LABEL="$SRC_MARKERS (non réécrits — kimi charge le corps markdown verbatim, aucune conversion n'est écrite sur disque)"
+elif [ "$TARGET" = "opencode" ]; then
+  # --- MODE opencode (MODE=opencode-generator) : la conversion réelle du générateur (cli.mjs convert) ; le digest
+  # par champ sort sur stderr (SEULE source de vérité), la ligne description: est comparée à celle de l'homologue
+  # committé dans dist/ (A-17) : écart = exit 1 avant tout verdict, stdout vide.
+  MEASURE_MODE="opencode-generator"
+  if [ -z "$OC_CLI" ] || ! command -v node >/dev/null 2>&1; then
+    echo "[check-artifact-fidelity] générateur OpenCode ou node introuvable — non mesuré" >&2
+    exit 3
+  fi
+  OC_DIST_DIR="${OC_DIST:-$(cd "$(dirname "$OC_CLI")/.." && pwd)/dist}"
+  NODE_ERR="$TMPDIR_GATE/oc-err.log"
+  node "$OC_CLI" convert "$ARTIFACT" --dist "$OC_DIST_DIR" 2>"$NODE_ERR" >"$TMPDIR_GATE/oc-body.md"
+  NODE_RC=$?
+  if [ "$NODE_RC" -eq 3 ]; then
+    cat "$NODE_ERR" >&2
+    exit 3
+  fi
+  if [ "$NODE_RC" -ne 0 ]; then
+    echo "[check-artifact-fidelity] échec de la conversion OpenCode (cli.mjs convert, node exit $NODE_RC) : $(cat "$NODE_ERR") — non mesuré" >&2
+    exit 3
+  fi
+  DIGEST_TEXT="$(cat "$NODE_ERR")"
+  OC_HOMOLOGUE="$(printf '%s\n' "$DIGEST_TEXT" | sed -n 's/^homologue: //p' | head -1)"
+  oc_description_line() {
+    awk 'NR==1 && $0 != "---" {exit} NR>1 && $0 == "---" {exit} NR>1 && /^description:/ {print; exit}' "$1"
+  }
+  oc_description_line "$ARTIFACT" > "$TMPDIR_GATE/desc-src"
+  oc_description_line "$OC_DIST_DIR/$OC_HOMOLOGUE" > "$TMPDIR_GATE/desc-dist"
+  if ! cmp -s "$TMPDIR_GATE/desc-src" "$TMPDIR_GATE/desc-dist"; then
+    echo "[check-artifact-fidelity] description DIVERGENTE : $ARTIFACT <-> $OC_HOMOLOGUE" >&2
+    exit 1
+  fi
+  oc_digest_status() { printf '%s\n' "$DIGEST_TEXT" | grep -E "^${1}: " | head -1 | sed -E 's/^[^:]+: ([A-Z_]+).*/\1/'; }
+  oc_digest_note() { printf '%s\n' "$DIGEST_TEXT" | grep -E "^${1}: " | head -1 | sed -E 's/^[^:]+: [A-Z_]+( — )?//'; }
+  oc_map_and_add() {
+    local field="$1" src_value="$2" status note src_v tgt_v
+    [ -n "$src_value" ] || return 0
+    status="$(oc_digest_status "$field")"
+    case "$status" in
+      PRESERVED|PRESERVED_BY_OMISSION) add_verdict PRESERVED "$field" ;;
+      MAPPED)
+        note="$(oc_digest_note "$field")"
+        src_v="$(printf '%s' "$note" | sed -nE 's/.*source "([^"]*)".*/\1/p')"
+        tgt_v="$(printf '%s' "$note" | sed -nE 's/.*cible [A-Za-z]+ "([^"]*)".*/\1/p')"
+        add_verdict MAPPED "${field}(${src_v:-?}->${tgt_v:-?})"
+        ;;
+      DEGRADED) add_verdict DEGRADED "$field" ;;
+      *) add_verdict LOST "$field" ;;
+    esac
+  }
+  oc_map_and_add name "$SRC_NAME"
+  oc_map_and_add description "$SRC_DESCRIPTION"
+  oc_map_and_add model "$SRC_MODEL"
+  oc_map_and_add memory "$SRC_MEMORY"
+  oc_map_and_add disallowedTools "$SRC_DISALLOWEDTOOLS"
+  oc_map_and_add vf-internal "$SRC_VF_INTERNAL"
+  oc_map_and_add tools "$SRC_TOOLS"
+  CONV_BODY="$(extract_body "$TMPDIR_GATE/oc-body.md")"
+  CONV_MARKERS=$(count_markers "$CONV_BODY")
+  DEAD_MARKERS_LABEL="$CONV_MARKERS (source=$SRC_MARKERS, réécriture mesurée par le générateur OpenCode)"
 elif [ -n "$ADAPTER_MJS" ] && command -v node >/dev/null 2>&1; then
   # --- MODE RÉEL (MODE=adapter) : invoque la MÊME conversion que register-codex-agent.sh (lot
   # 5) — celle qui écrit réellement le .toml posé sur disque à l'install. Le digest per-champ
@@ -697,6 +784,10 @@ if [ "$TARGET" = "codex" ]; then
   else
     compute_fidelity_recette
   fi
+elif [ "$TARGET" = "opencode" ]; then
+  MULTI_AGENT_V2="n/a (fait codex, non mesuré pour target=opencode)"
+  TRUST_LEVEL="n/a (fait codex, non mesuré pour target=opencode)"
+  ROLE_CONFINEMENT="n/a (fait codex, non mesuré pour target=opencode)"
 else
   MULTI_AGENT_V2="n/a (fait codex, non mesuré pour target=kimi)"
   TRUST_LEVEL="n/a (fait codex, non mesuré pour target=kimi)"

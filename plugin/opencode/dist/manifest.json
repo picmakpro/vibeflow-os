@@ -652,7 +652,7 @@
     },
     {
       "path": "scripts/check-artifact-fidelity.sh",
-      "sha256": "38f5194ee8a8e4a3ce31847bad59cde330d2aef9672d4c40294f3a383aad5f38",
+      "sha256": "1f668279207ab22c9fc76f3ef5336ddf87775fbde01701bb7b524050d52fc2b5",
       "mode": "755",
       "from": "plugin/conductor/scripts/check-artifact-fidelity.sh"
     },
