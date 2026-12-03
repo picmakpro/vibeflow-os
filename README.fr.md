@@ -17,7 +17,7 @@ vérifient. Rien n'est fait sans preuve, rien n'est mergé sans toi.
 
 [![Version](https://img.shields.io/badge/version-2.76.0-2563eb)](./VERSION)
 [![Runtimes](https://img.shields.io/badge/runtimes-Claude%20Code%20%7C%20Codex%20%7C%20kimi--code-7c3aed)](#autres-runtimes)
-[![Modules](https://img.shields.io/badge/modules-19-16a34a)](#modules)
+[![Modules](https://img.shields.io/badge/modules-20-16a34a)](#modules)
 [![License](https://img.shields.io/badge/license-source--available-64748b)](./LICENSE)
 
 [Le cycle](#comment-ça-marche) · [La preuve](#fait--prouvé) · [L'équipe](#une-équipe-pas-un-chatbot) · [La mémoire](#la-mémoire-qui-tient) · [Les labs](#un-lab-pour-chaque-métier) · [Installation](#installation) · [Manuel](./manual/README.md)
@@ -113,7 +113,7 @@ avec une boucle d'évals.
 
 ## Modules
 
-19 modules, chacun versionné avec son `CHANGELOG.md`. `conductor` est le socle obligatoire ;
+20 modules, chacun versionné avec son `CHANGELOG.md`. `conductor` est le socle obligatoire ;
 ensuite tu choisis un lab de dev parmi des presets (`dev`, `dev-mobile`, `dev-audite`, les
 dépendances résolues pour toi) ou un lab métier sur mesure. Le README de chaque module est sa
 documentation complète, avec la même structure partout. Le module `cockpit` a deux surfaces sur le même socle en lecture seule :
