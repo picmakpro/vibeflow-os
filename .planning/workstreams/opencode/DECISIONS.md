@@ -131,6 +131,26 @@ TQ = tel quel · RÉ = réimplémenté · IMP = impossible (parade = repli dégr
   (OCED-06). Le contenu du rôle manager (head + manager) est chargé à la demande depuis des références, pour tenir le
   plafond de 300 lignes de l'agent primaire (sources : 216 + 250 lignes).
 
+- **OC-D-16 — Révision d'OC-D-05 après mesure (spike, R17 partiel) : l'id de session ne passe pas par
+  `shell.hook("create.before")`** (l'événement ne porte aucun `sessionID`). Règle retenue : les gardes et le verrou de
+  driver voient l'id de la **session racine** ; OpenCode pose nativement `OPENCODE_SESSION_ID` (id de la session courante,
+  enfant compris) dans le shell ; le plugin, qui voit chaque `execute.before` avec son `sessionID`, remonte `parentID`
+  jusqu'à la racine et publie la correspondance (index fichier par session sous le dossier commun git, ou réécriture de la
+  commande shell dans `execute.before` — choix au plan 91, sur mesure). Ordre de lecture dans `driver-lock.sh` et
+  `guard-driver-lock.sh` : id OpenCode résolu en racine **avant** `CLAUDE_CODE_SESSION_ID` (hérité quand OpenCode est
+  lancé depuis Claude Code, mesuré). Aucune dégradation silencieuse : id introuvable → refus.
+- **OC-D-17 — Permissions : `subagent`, jamais `task`.** Dans le format V2, `action: task` est une action littérale
+  ignorée (mesuré : un `task * deny` n'a rien bloqué). Le convertisseur n'émet que `subagent` ; le gate de génération
+  refuse toute règle `task`.
+- **OC-D-18 — Contrat de rapport : seul `<background-result … state="completed">` vaut rapport final.** Le parent reçoit
+  aussi des résultats intermédiaires `state="running"` (et `metadata.state` dit `completed` à tort, mesuré) : le prompt
+  du primaire lit l'attribut de la balise et ignore tout `report:` hors `completed`.
+- **Mesures précoces (OpenCode 2.4.4, modèle gratuit `opencode/deepseek-v4.1-flash-free`, une passe chacune) :** R2
+  profondeur 2 OK (1 refuse le petit-enfant) · R4 rapport à l'octet, reprise seule · R6 hooks dans les sessions enfants OK
+  · R7 blocage par `throw` OK · R8 frontmatter `model` l'emporte sur le JSON (OC-D-08 confirmé) · R10 `question` d'un
+  enfant annulée sans blocage sous `opencode run` (TUI non mesuré) · R15 gsd-core 1.24.0 `--opencode` chargé sous V2 · R16
+  dispatch nommé OK · R21 deux enfants en parallèle. Détail : `research/MESURES-PRECOCES.md`.
+
 ## 5. Profils de modèles (relevé du 2026-12-03, ids vérifiés sur l'API Venice, OpenRouter et models.dev)
 
 | Rôle | `venice` (défaut) | `openrouter` | `direct` |
