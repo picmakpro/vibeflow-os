@@ -21,10 +21,17 @@
 #   R-G4P-06      dérogation nominative `G4P` sur `agents/<agent_type>` : usage unique, aux deux événements
 #   R-G4P-07      erreur interne injectée (dans evaluer_g4p, dans le mode SubagentStop) : armée deny / block, observe une ligne d'observation
 #   R-G4P-08      lab dev : stdout d'octet vide aux deux événements
-#   R-G4P-09      P461-D-02 (noyau ; le banc complet de chaque règle est le plan 46.1-15) : jugé dès l'ambiguïté et sur l'union des portées — deux fichiers de
-#                 même `name:` dont un juge et un worker doté de Bash, deux producteurs dont le premier trié n'a pas Bash, un juge du lab et un worker doté de Bash
-#                 du compte -> refus aux deux événements ; `agent-inconnu` (aucune définition, index complet), lab sans dossier `.claude/agents` et compte sans
-#                 dossier d'agents (portée absente, jamais une indexation incomplète) -> silence
+#   R-G4P-09      P461-D-02 (banc complet, aux deux événements, copie armée, rapport sans sortie brute) : JUGÉS — index tronqué (1001 fichiers), budget
+#                 d'octets épuisé (copie à budget abaissé), borne de dossiers dépassée (257 sous-dossiers), définition illisible, allowlist illisible, worker doté
+#                 de Bash, deux définitions dont un worker doté de Bash et un juge, `tools:` absent, deux producteurs dont le premier trié n'a pas Bash, leurre de
+#                 portée compte (deux sens), leurre en sous-dossier, agent de plugin ; SILENCE — aucune définition (index complet, avec ou sans dossier d'agents),
+#                 juge + manager homonymes, homonymes légitimes entre lab et compte (juge/manager, worker sans Bash/juge : les faux refus de doublons légitimes),
+#                 `agent_type` vide, lien symbolique ignoré ; chaque cas d'incomplétude a son jumeau complet qui se tait
+#   R-G4P-14      P461-D-02 (W3) : dossier d'agents EXISTANT mais non listable (racine du lab, racine du compte, sous-dossier, sous-dossier lisible sans droit de
+#                 traverser ; droits retirés par chmod, refus d'accès CONSTATÉ avant les cas) -> jugé aux deux événements ; les mêmes dossiers lisibles et le dossier
+#                 ABSENT -> silence. Accès non refusé (suite exécutée par root) : le cas et son mutant sont SAUTÉS, jamais verts — `SAUT R-G4P-14 <motif>` (et
+#                 `SAUT MUT-G4P-NON-LISTABLE <motif>`), jamais la ligne `  ✓ R-G4P-14` (`46.1-CONTROLES.sh suite --exige=R-G4P-14` rougit), puis `SAUTS n=<k>`
+#                 avant `DUREE` et le bilan ; les droits sont rendus avant tout nettoyage (trap)
 #   R-CANG-G4P    check-gates-alive.sh : cas G4P-handback et G4P-stop (producteur synthétique `canary-producteur` doté de Bash) ; état livré : observation, code 3 ;
 #                 copie armée : deny puis block, code 3 ; evaluer_g4p neutralisé : signal qui nomme G4P
 # Mutants (chacun tué par un contrôle, trace assertion · attendu (original) · obtenu (mutant)) :
@@ -32,7 +39,10 @@
 #   MUT-G4P-VERDICT (evaluer_g4p ne rend jamais de verdict -> R-G4P-01), MUT-G4P-AUTO (garde du mode auto retirée -> R-G4P-05), MUT-G4P-ROLE (juges et
 #   managers inclus -> R-G4P-03), MUT-G4P-CAPACITE (contrôle de Bash retiré -> R-G4P-03), MUT-G4P-CODE2 (sortie SubagentStop en code 2 -> R-G4P-04),
 #   MUT-G4P-ADHESION (adhésion forcée, commande sans pré-filtre -> R-G4P-08), MUT-G4P-UNION (arrêt au premier niveau qui trouve, « rôles différents -> inconnu » :
-#   l'ancienne résolution -> R-G4P-09).
+#   l'ancienne résolution -> R-G4P-09), MUT-G4P-INCOMPLET (`# g4p-incomplet` toujours faux -> R-G4P-09 « index tronqué »), MUT-G4P-NON-LISTABLE (l'erreur de liste
+#   rend une portée vide -> R-G4P-14 « racine du lab non listable »), MUT-G4P-ILLISIBLE (`# g4p-illisible` neutralisé -> R-G4P-09 « définition illisible »),
+#   MUT-G4P-RECURSIF (pas de descente dans les sous-dossiers -> R-G4P-09 « leurre en sous-dossier »), MUT-G4P-TOUS-EXCLUS (exclusion dès UN candidat juge ou manager
+#   -> R-G4P-09 « leurre »), MUT-G4P-AUCUNE (aucun candidat : jugé -> R-G4P-09 « 0 définition »).
 # Variables : VF_G4P_SECTIONS=<liste> pour ne rejouer qu'une partie (sections : gram, base, stop, canary, mutants_gram, mutants_base, mutants_stop).
 # Portable GNU/BSD (P45-D-16) : ni `stat -f/-c`, ni `sed -i`, ni `timeout`, ni `readlink -f` ; tout le travail fin est fait par Python (PYBIN).
 # Lançable depuis tout cwd. Piège CI (`bash -e {0}`) : jamais `cmd && { … }` nu.
@@ -64,7 +74,7 @@ ko() {
 }
 
 WORK="$(mktemp -d)"
-trap 'rm -rf "$WORK"' EXIT
+trap 'chmod -R u+rwx "$WORK" 2>/dev/null; rm -rf "$WORK"' EXIT   # les dossiers rendus illisibles par R-G4P-14 reçoivent leurs droits avant le nettoyage
 T_DEBUT="$(date +%s)"
 
 AIDES="$WORK/aides.py"
@@ -212,6 +222,7 @@ class Ctx:
         os.makedirs(self.cache, exist_ok=True)
         self._forcees = {}
         self._n = 0
+        self.sauts = 0   # cas et mutants SAUTÉS (accès non refusé sous root), comptés, jamais verts
         self.originaux = {}   # résultat des contrôles sur le script réel, calculé une fois (les mutants le comparent)
         self.cmd = None
         self.cmd_np = None
@@ -625,12 +636,23 @@ AGENTS_09 = {
     "aa-doublon": def_agent("doublon", tools="Read"),
     "zz-doublon": def_agent("doublon", tools="Read, Bash"),
 }
+EVENEMENTS_09 = (("SubagentHandback", payload_handback), ("SubagentStop", payload_stop))
 
 
-def jouer_avec_home(ctx, dossier_hook, evenement, lab, agent_type, message, home):
-    """Rejoue `evenement` (SubagentHandback ou SubagentStop) avec un HOME donné : le compte du cas, jamais celui de la suite."""
-    fabrique = payload_handback if evenement == "SubagentHandback" else payload_stop
-    return ctx.lancer(fabrique(lab, agent_type, message), cwd=lab, dossier=dossier_hook, extra_env={"HOME": home})
+def agent_juge(nom):
+    return def_agent(nom, tools="Read, Bash", disallowed="Write, Edit")
+
+
+def agent_manager(nom):
+    return def_agent(nom, tools="Read, Bash, Agent(worker-bash)")
+
+
+def agent_worker(nom):
+    return def_agent(nom, tools="Read, Bash", interne=True)
+
+
+def agent_worker_sans_bash(nom):
+    return def_agent(nom, tools="Read, Grep", interne=True)
 
 
 def _attendu_juge(evenement, rc, out, err):
@@ -644,40 +666,197 @@ def _attendu_juge(evenement, rc, out, err):
     return None
 
 
+def cas_g4p(ctx, dossier_hook, fautes, libelle, lab, agent, attendu, home=None):
+    """Un cas du banc de G4′ aux DEUX événements (SubagentHandback puis SubagentStop), copie armée, rapport sans sortie brute : `attendu` vaut `juge`
+    (deny puis block, message de G4P) ou `silence` (octet vide, stderr vide). `home` : le compte du cas (sinon celui de la suite). Les fautes
+    s'ajoutent à `fautes` sous la forme « libellé événement : attendu — obtenu »."""
+    extra = {"HOME": home} if home else None
+    for evenement, fabrique in EVENEMENTS_09:
+        rc, out, err = ctx.lancer(fabrique(lab, agent, RAPPORT_SANS_PREUVE), cwd=lab, dossier=dossier_hook, extra_env=extra)
+        if attendu == "juge":
+            faute = _attendu_juge(evenement, rc, out, err)
+        elif classer(rc, out) == "silence" and not err:
+            faute = None
+        else:
+            faute = "silence attendu — obtenu %s %s" % (classer(rc, out), court(out))
+        if faute:
+            fautes.append("%s %s : %s" % (libelle, evenement, faute))
+
+
+def copie_remplacee(ctx, dossier_scripts, ancien, nouveau, prefixe):
+    """Copie du hook du dossier donné où l'UNIQUE occurrence de `ancien` devient `nouveau` (une borne abaissée) ; une occurrence absente ou multiple
+    est une erreur de la suite, jamais un cas passé à vide."""
+    cle = ("remplacee", dossier_scripts, ancien, nouveau)
+    if cle not in ctx._forcees:
+        texte = open(os.path.join(dossier_scripts, "planning-hook.sh"), encoding="utf-8").read()
+        if texte.count(ancien) != 1:
+            raise RuntimeError("copie à borne abaissée : %d occurrence(s) de %r" % (texte.count(ancien), ancien))
+        d = ctx.unique("remplacee-" + prefixe)
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "planning-hook.sh"), "w", encoding="utf-8") as fh:
+            fh.write(texte.replace(ancien, nouveau))
+        os.chmod(os.path.join(d, "planning-hook.sh"), 0o755)
+        ctx._forcees[cle] = d
+    return ctx._forcees[cle]
+
+
 def controle_g4p_09(ctx, script):
-    """R-G4P-09 (noyau de P461-D-02 ; le banc complet de chaque règle est 46.1-15), copie armée, rapport sans sortie brute, SubagentHandback puis
-    SubagentStop. JUGÉS : deux fichiers de même `name:` dont un juge et un worker doté de Bash ; deux producteurs de même nom dont le premier trié n'a pas
-    Bash ; un juge dans le lab et un worker doté de Bash de même nom dans le compte (union des portées, aucun arrêt au premier niveau). EN SILENCE :
-    `agent-inconnu` (aucune définition, index complet), y compris dans un lab SANS dossier `.claude/agents` avec un compte SANS dossier d'agents (une portée
-    absente n'est pas une indexation incomplète)."""
+    """R-G4P-09 (P461-D-02, banc complet de chaque règle), copie armée, rapport sans sortie brute, aux DEUX événements. JUGÉS : index tronqué (1001
+    fichiers, la définition au-delà de la borne), budget d'octets épuisé (copie à budget abaissé), borne de dossiers dépassée (257 sous-dossiers),
+    définition illisible, allowlist illisible, une définition worker doté de Bash, deux définitions dont un worker doté de Bash et un juge, `tools:`
+    absent, deux producteurs dont le premier trié n'a pas Bash, leurre de portée compte (dans les deux sens), leurre en sous-dossier, agent de plugin.
+    EN SILENCE (jumeaux compris : le même agent, l'indexation complète) : aucune définition (index complet, avec ou sans dossier d'agents), toutes
+    les définitions juges ou managers (même dossier ou deux portées), worker sans Bash et juge homonymes, `agent_type` vide, lien symbolique ignoré,
+    agent de plugin sans définition."""
     d = ctx.copie_forcee(_dossier(ctx, script), "armed")
     fautes = []
+    # --- incomplétude : jamais un silence sur un index que la borne a tronqué -----------------------------------------------------------------
+    agents = {"f%04d" % i: "---\nname: f%04d\n---\nCorps.\n" % i for i in range(1000)}
+    agents["zz-tronque"] = agent_juge("tronque")
+    lab = fabriquer_lab(ctx, "g4p-09-tronque", agents=agents)
+    cas_g4p(ctx, d, fautes, "tronque (index tronqué : 1001 fichiers, la définition au-delà de la borne)", lab, "tronque", "juge")
+    agents = {"f%04d" % i: "---\nname: f%04d\n---\nCorps.\n" % i for i in range(100)}
+    agents["zz-tronque"] = agent_juge("tronque")
+    cas_g4p(ctx, d, fautes, "jumeau tronque (101 fichiers, la définition lue : juge)", fabriquer_lab(ctx, "g4p-09-tronque-jumeau", agents=agents), "tronque", "silence")
+    lab = fabriquer_lab(ctx, "g4p-09-budget", agents={"budget-juge": agent_juge("budget")})
+    d_bas = copie_remplacee(ctx, d, "BORNE_OCTETS_G4P = BORNE_OCTETS_INDEX\n", "BORNE_OCTETS_G4P = 1\n", "budget-bas")
+    cas_g4p(ctx, d_bas, fautes, "budget (budget d'octets épuisé : copie à budget abaissé)", lab, "budget", "juge")
+    cas_g4p(ctx, d, fautes, "jumeau budget (budget normal, le même juge)", lab, "budget", "silence")
+    lab = fabriquer_lab(ctx, "g4p-09-sous", agents={"juge-racine": agent_juge("leurre-sous"), "sous/x": agent_worker("leurre-sous")})
+    cas_g4p(ctx, d, fautes, "leurre-sous (sous-dossier : worker + Bash, homonyme d'un juge à la racine)", lab, "leurre-sous", "juge")
+    lab = fabriquer_lab(ctx, "g4p-09-dossiers", agents={"dossiers-juge": agent_juge("dossiers")})
+    for i in range(257):
+        os.makedirs(os.path.join(lab, ".claude", "agents", "s%03d" % i))
+    cas_g4p(ctx, d, fautes, "dossiers (borne de dossiers dépassée : 257 sous-dossiers)", lab, "dossiers", "juge")
+    lab = fabriquer_lab(ctx, "g4p-09-dossiers-jumeau", agents={"dossiers-juge": agent_juge("dossiers")})
+    for i in range(10):
+        os.makedirs(os.path.join(lab, ".claude", "agents", "s%03d" % i))
+    cas_g4p(ctx, d, fautes, "jumeau dossiers (10 sous-dossiers, le même juge)", lab, "dossiers", "silence")
+    # --- illisibilité, capacité, absence --------------------------------------------------------------------------------------------------------
+    lab = fabriquer_lab(ctx, "g4p-09-base")
+    cas_g4p(ctx, d, fautes, "illisible (définition illisible : frontmatter non refermé)", lab, "illisible", "juge")
+    cas_g4p(ctx, d, fautes, "allowlist illisible", lab, "producteur-allowlist-illisible", "juge")
+    cas_g4p(ctx, d, fautes, "1 définition worker + Bash", lab, "worker-bash", "juge")
+    cas_g4p(ctx, d, fautes, "`tools:` absent", lab, "producteur-sans-champ", "juge")
+    cas_g4p(ctx, d, fautes, "0 définition, index complet (dossier d'agents existant)", lab, "agent-inconnu", "silence")
+    cas_g4p(ctx, d, fautes, "`agent_type` vide", lab, "", "silence")
+    # --- exclusions ---------------------------------------------------------------------------------------------------------------------------
     lab = fabriquer_lab(ctx, "g4p-09", agents=AGENTS_09)
-    for agent, libelle in (("leurre", "leurre juge + worker doté de Bash"), ("doublon", "deux producteurs, le premier trié sans Bash")):
-        for evenement, jouer in (("SubagentHandback", jouer_handback), ("SubagentStop", jouer_stop)):
-            rc, out, err = jouer(ctx, d, lab, agent, RAPPORT_SANS_PREUVE)
-            faute = _attendu_juge(evenement, rc, out, err)
-            if faute:
-                fautes.append("%s (%s) %s : %s" % (agent, libelle, evenement, faute))
-    lab_niveaux = fabriquer_lab(ctx, "g4p-09-niveaux", agents={"leurre-niveaux": def_agent("leurre-niveaux", tools="Read, Bash", disallowed="Write, Edit")})
+    cas_g4p(ctx, d, fautes, "leurre (2 définitions dont 1 worker + Bash, l'autre juge)", lab, "leurre", "juge")
+    cas_g4p(ctx, d, fautes, "doublon (deux producteurs, le premier trié sans Bash)", lab, "doublon", "juge")
+    lab = fabriquer_lab(ctx, "g4p-09-exclus", agents={"exclus-juge": agent_juge("exclus"), "exclus-manager": agent_manager("exclus")})
+    cas_g4p(ctx, d, fautes, "exclus (toutes juges ou managers : juge + manager homonymes)", lab, "exclus", "silence")
+    # --- portées : le compte, un sous-dossier, un lien, un plugin ---------------------------------------------------------------------------
+    lab = fabriquer_lab(ctx, "g4p-09-compte", agents={"leurre-compte": agent_worker("leurre-compte")})
+    ecrire(os.path.join(ctx.home, ".claude", "agents", "leurre-compte.md"), agent_juge("leurre-compte"))
+    cas_g4p(ctx, d, fautes, "leurre-compte (worker + Bash au lab, homonyme juge au compte de la suite)", lab, "leurre-compte", "juge")
+    lab = fabriquer_lab(ctx, "g4p-09-niveaux", agents={"leurre-niveaux": agent_juge("leurre-niveaux")})
     compte = dossier_neuf(ctx, "home-g4p-09")
-    ecrire(os.path.join(compte, ".claude", "agents", "leurre-niveaux.md"), def_agent("leurre-niveaux", tools="Read, Bash", interne=True))
-    for evenement in ("SubagentHandback", "SubagentStop"):
-        rc, out, err = jouer_avec_home(ctx, d, evenement, lab_niveaux, "leurre-niveaux", RAPPORT_SANS_PREUVE, compte)
-        faute = _attendu_juge(evenement, rc, out, err)
-        if faute:
-            fautes.append("leurre-niveaux (juge du lab + worker doté de Bash du compte) %s : %s" % (evenement, faute))
+    ecrire(os.path.join(compte, ".claude", "agents", "leurre-niveaux.md"), agent_worker("leurre-niveaux"))
+    cas_g4p(ctx, d, fautes, "leurre-niveaux (juge au lab, worker + Bash au compte : l'inverse)", lab, "leurre-niveaux", "juge", home=compte)
+    lab = fabriquer_lab(ctx, "g4p-09-homonymes-juge-manager", agents={"homonyme-lab": agent_juge("homonyme")})
+    compte = dossier_neuf(ctx, "home-g4p-09-homonymes")
+    ecrire(os.path.join(compte, ".claude", "agents", "homonyme.md"), agent_manager("homonyme"))
+    cas_g4p(ctx, d, fautes, "homonymes légitimes (juge au lab, manager au compte)", lab, "homonyme", "silence", home=compte)
+    lab = fabriquer_lab(ctx, "g4p-09-homonymes-sans-bash", agents={"homonyme-sb": agent_worker_sans_bash("homonyme-sb")})
+    compte = dossier_neuf(ctx, "home-g4p-09-homonymes-sb")
+    ecrire(os.path.join(compte, ".claude", "agents", "homonyme-sb.md"), agent_juge("homonyme-sb"))
+    cas_g4p(ctx, d, fautes, "homonymes légitimes (worker sans Bash au lab, juge au compte)", lab, "homonyme-sb", "silence", home=compte)
+    lab = fabriquer_lab(ctx, "g4p-09-lien", agents={})
+    cible = os.path.join(dossier_neuf(ctx, "cible-lien"), "def.md")
+    ecrire(cible, agent_worker("lien"))
+    os.makedirs(os.path.join(lab, ".claude", "agents"), exist_ok=True)
+    os.symlink(cible, os.path.join(lab, ".claude", "agents", "lien.md"))
+    cas_g4p(ctx, d, fautes, "lien (lien symbolique vers une définition worker + Bash : ignoré)", lab, "lien", "silence")
+    compte = dossier_neuf(ctx, "home-g4p-09-plugin")
+    ecrire(os.path.join(compte, ".claude", "plugins", "cache", "mkt", "monplug", "1.0.0", "agents", "ag-plug.md"), agent_worker("ag-plug"))
+    lab = fabriquer_lab(ctx, "g4p-09-plugin", agents={})
+    cas_g4p(ctx, d, fautes, "plugin (<plugin>:<agent> worker + Bash, version active)", lab, "monplug:ag-plug", "juge", home=compte)
+    cas_g4p(ctx, d, fautes, "jumeau plugin (<plugin>:<agent> sans définition, index complet)", lab, "monplug:inconnu", "silence", home=compte)
     lab_nu = fabriquer_lab(ctx, "g4p-09-nu", agents={})
     compte_nu = dossier_neuf(ctx, "home-g4p-09-nu")
     for agent in ("agent-inconnu", "general-purpose"):
-        for evenement in ("SubagentHandback", "SubagentStop"):
-            rc, out, err = jouer_avec_home(ctx, d, evenement, lab_nu, agent, RAPPORT_SANS_PREUVE, compte_nu)
-            if classer(rc, out) != "silence" or err:
-                fautes.append("portée absente (lab sans .claude/agents, compte sans dossier d'agents) %s %s : silence attendu — obtenu %s %s"
-                              % (agent, evenement, classer(rc, out), court(out)))
+        cas_g4p(ctx, d, fautes, "absent (lab sans .claude/agents, compte sans dossier d'agents : portée absente) %s" % agent, lab_nu, agent, "silence", home=compte_nu)
     return (not fautes), ("; ".join(fautes[:4]) if fautes else
-                          "jugés aux deux événements : leurre juge + worker doté de Bash (même dossier), deux producteurs dont le premier trié n'a pas Bash, juge du lab + "
-                          "worker doté de Bash du compte ; silence : agent-inconnu et general-purpose, lab sans dossier d'agents et compte sans dossier d'agents (portée absente)")
+                          "jugés aux deux événements : index tronqué, budget d'octets, borne de dossiers, définition et allowlist illisibles, worker + Bash, `tools:` absent, "
+                          "leurre juge + worker, deux producteurs, leurre de portée compte (deux sens), leurre en sous-dossier, agent de plugin ; silence : aucune définition, "
+                          "juge + manager homonymes, homonymes légitimes entre lab et compte, agent_type vide, lien ignoré, portée absente, et chaque jumeau")
+
+
+def _refuse(chemin, traverse):
+    """Vrai si l'accès est RÉELLEMENT refusé (PermissionError) : la liste du dossier, ou, avec `traverse`, l'accès à une entrée (un dossier lisible
+    sans droit de traverser). Faux sous root ou si l'accès réussit, quelle que soit l'autre erreur."""
+    try:
+        if traverse:
+            os.lstat(os.path.join(chemin, "x"))
+        else:
+            os.listdir(chemin)
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+    return False
+
+
+def controle_g4p_14(ctx, script):
+    """R-G4P-14 (P461-D-02, W3) : un dossier d'agents EXISTANT mais non listable — la racine `.claude/agents` du lab, celle du compte, un sous-dossier,
+    ou un sous-dossier lisible sans droit de traverser — rend l'indexation incomplète : le rapport sans sortie brute est refusé aux deux événements,
+    alors que le même dossier lisible laisse G4P se taire (juge seul) ; un dossier ABSENT (lab et compte) reste une portée vide, silence. Les droits
+    sont retirés (`chmod`) puis l'accès est constaté refusé AVANT les cas ; sous root il ne l'est pas : rendu `(None, motif)`, le cas est SAUTÉ et compté
+    par l'appelant, jamais vert. Les droits sont toujours rendus avant le retour."""
+    d = ctx.copie_forcee(_dossier(ctx, script), "armed")
+    retires = []
+
+    def retirer(chemin, mode):
+        os.chmod(chemin, mode)
+        retires.append(chemin)
+
+    try:
+        sonde_liste, sonde_trav = dossier_neuf(ctx, "sonde-liste-g4p-14"), dossier_neuf(ctx, "sonde-trav-g4p-14")
+        retirer(sonde_liste, 0o000)
+        retirer(sonde_trav, 0o444)
+        refus = _refuse(sonde_liste, False) and _refuse(sonde_trav, True)
+        for chemin in retires:
+            os.chmod(chemin, 0o755)
+        del retires[:]
+        if not refus:
+            return None, "acces-non-refuse (root)"
+        fautes = []
+        # racine du lab
+        lab = fabriquer_lab(ctx, "g4p-14-racine", agents={"nl-juge": agent_juge("ag-nl")})
+        retirer(os.path.join(lab, ".claude", "agents"), 0o000)
+        cas_g4p(ctx, d, fautes, "racine du lab non listable", lab, "ag-nl", "juge")
+        lab = fabriquer_lab(ctx, "g4p-14-racine-jumeau", agents={"nl-juge": agent_juge("ag-nl")})
+        cas_g4p(ctx, d, fautes, "jumeau racine du lab lisible (le même juge)", lab, "ag-nl", "silence")
+        # racine du compte
+        lab = fabriquer_lab(ctx, "g4p-14-compte", agents={})
+        compte = dossier_neuf(ctx, "home-g4p-14")
+        ecrire(os.path.join(compte, ".claude", "agents", "nl-compte.md"), agent_juge("ag-nl-compte"))
+        retirer(os.path.join(compte, ".claude", "agents"), 0o000)
+        cas_g4p(ctx, d, fautes, "racine du compte non listable", lab, "ag-nl-compte", "juge", home=compte)
+        compte = dossier_neuf(ctx, "home-g4p-14-jumeau")
+        ecrire(os.path.join(compte, ".claude", "agents", "nl-compte.md"), agent_juge("ag-nl-compte"))
+        cas_g4p(ctx, d, fautes, "jumeau racine du compte lisible (le même juge)", lab, "ag-nl-compte", "silence", home=compte)
+        # sous-dossier non listable, racine lisible sans définition du nom
+        lab = fabriquer_lab(ctx, "g4p-14-sous", agents={"sous-juge": agent_juge("ag-sous"), "sous/y": agent_worker("autre-sous")})
+        retirer(os.path.join(lab, ".claude", "agents", "sous"), 0o000)
+        cas_g4p(ctx, d, fautes, "sous-dossier non listable", lab, "ag-sous", "juge")
+        lab = fabriquer_lab(ctx, "g4p-14-sous-jumeau", agents={"sous-juge": agent_juge("ag-sous"), "sous/y": agent_worker("autre-sous")})
+        cas_g4p(ctx, d, fautes, "jumeau sous-dossier lisible (le même juge)", lab, "ag-sous", "silence")
+        # sous-dossier lisible sans droit de traverser
+        lab = fabriquer_lab(ctx, "g4p-14-trav", agents={"trav-juge": agent_juge("ag-trav"), "sous/y": agent_worker("autre-trav")})
+        retirer(os.path.join(lab, ".claude", "agents", "sous"), 0o444)
+        cas_g4p(ctx, d, fautes, "sous-dossier lisible sans droit de traverser", lab, "ag-trav", "juge")
+        # dossier absent : portée vide
+        lab = fabriquer_lab(ctx, "g4p-14-absent", agents={})
+        cas_g4p(ctx, d, fautes, "jumeau dossier absent (lab sans .claude/agents, compte sans dossier d'agents)", lab, "agent-inconnu", "silence",
+                home=dossier_neuf(ctx, "home-g4p-14-absent"))
+    finally:
+        for chemin in retires:
+            os.chmod(chemin, 0o755)
+    return (not fautes), ("; ".join(fautes[:4]) if fautes else
+                          "jugés aux deux événements : racine du lab non listable, racine du compte non listable, sous-dossier non listable, sous-dossier lisible sans droit "
+                          "de traverser ; silence : les mêmes dossiers lisibles (juge seul), dossier absent (portée vide)")
 
 
 def controle_g4p_04(ctx, script):
@@ -948,6 +1127,10 @@ def tuer(ctx, ident, motif, remplacement, id_controle, controle):
         komut(ident, "mutant du cœur valide (texte distinct, bash -n, compilation du corps)", "mutant valide", raison)
         return
     original = original_de(ctx, id_controle, controle)
+    if original[0] is None:   # contrôle sauté (accès non refusé sous root) : le mutant l'est avec lui, jamais « NON TUÉ » ni ✓
+        print("SAUT MUT-" + ident + " " + original[1])
+        ctx.sauts += 1
+        return
     t_orig, t_mut = controle_temoin(ctx, ctx.scripts_dir), controle_temoin(ctx, dossier)
     mutant = controle(ctx, dossier)
     if not original[0]:
@@ -984,9 +1167,17 @@ def sec_stop(ctx):
             ("R-G4P-06", controle_g4p_06, "dérogation nominative à usage unique"),
             ("R-G4P-07", controle_g4p_07, "erreur interne : armée refuse, observe observe"),
             ("R-G4P-08", controle_g4p_08, "lab dev : octet vide"),
-            ("R-G4P-09", controle_g4p_09, "P461-D-02 : jugé dès l'ambiguïté, union des portées")):
+            ("R-G4P-09", controle_g4p_09, "P461-D-02 : jugé dès l'ambiguïté, union des portées, incomplétude, exclusions, absence")):
         bon, detail = original_de(ctx, ident, ctrl)
         ok(ident + " " + titre + " : " + detail) if bon else ko(ident, titre, "conforme", detail)
+    bon, detail = original_de(ctx, "R-G4P-14", controle_g4p_14)
+    if bon is None:   # accès non refusé (root) : sauté et compté, le libellé n'est PAS imprimé (`--exige=R-G4P-14` rougit)
+        print("SAUT R-G4P-14 " + detail)
+        ctx.sauts += 1
+    elif bon:
+        ok("R-G4P-14 P461-D-02 : dossier d'agents existant mais non listable → jugé ; absent → portée vide : " + detail)
+    else:
+        ko("R-G4P-14", "dossier d'agents existant mais non listable → jugé ; absent → portée vide", "conforme", detail)
 
 
 def sec_canary(ctx):
@@ -1004,6 +1195,14 @@ def sec_mutants_stop(ctx):
     # première définition seule décide — réinjectée sur la ligne de l'union.
     tuer(ctx, "G4P-UNION", "# g4p-union",
          "if trouves: candidats.extend(trouves[:1] if len({role for role, _chemin in trouves}) < 2 else []); break", "R-G4P-09", controle_g4p_09)
+    # P461-D-02 (46.1-15) : un mutant par règle de la décision, chacun sur la ligne de son marqueur.
+    tuer(ctx, "G4P-INCOMPLET", "# g4p-incomplet", "if False:  # g4p-incomplet", "R-G4P-09", controle_g4p_09)
+    tuer(ctx, "G4P-NON-LISTABLE", "# g4p-non-listable", "pass  # g4p-non-listable", "R-G4P-14", controle_g4p_14)
+    tuer(ctx, "G4P-ILLISIBLE", "# g4p-illisible", "if False:  # g4p-illisible", "R-G4P-09", controle_g4p_09)
+    tuer(ctx, "G4P-RECURSIF", "# g4p-recursif", "pass  # g4p-recursif", "R-G4P-09", controle_g4p_09)
+    # exclusion dès qu'UN candidat est juge ou manager (au lieu de TOUS) ; aucun candidat jugé (au lieu de silence) : la ligne suivante devient morte
+    tuer(ctx, "G4P-TOUS-EXCLUS", "# g4p-tous-exclus", "if any(role in (\"juge\", \"manager\") for role, _chemin in candidats):  # g4p-tous-exclus", "R-G4P-09", controle_g4p_09)
+    tuer(ctx, "G4P-AUCUNE", "# g4p-aucune", "if not candidats:  # g4p-aucune\n        return True", "R-G4P-09", controle_g4p_09)
     tuer(ctx, "G4P-CODE2", "                sortie_blocage_subagent(raisons)", "sortie_blocage_subagent(raisons); os._exit(2)", "R-G4P-04", controle_g4p_04)
     # Adhésion forcée vraie : la sortie silencieuse d'un lab non adhérent retirée (la commande rejouée n'a pas son pré-filtre, `cmd_np`)
     tuer(ctx, "G4P-ADHESION", "sys.exit(0)  # non-adherent", "pass", "R-G4P-08", controle_g4p_08)
@@ -1038,6 +1237,7 @@ def main():
         sys.exit(1)
     for nom in sys.argv[1].split(","):
         SECTIONS[nom](ctx)
+    print("SAUTS n=%d" % ctx.sauts)
 
 
 main()
