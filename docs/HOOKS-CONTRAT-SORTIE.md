@@ -106,7 +106,7 @@ groupe du module `conductor` (un seul script par groupe : aucune collision d'ide
 Rendue le 2026-10-16 : `32` — l'entrée n°32, `check-role-consistency.sh` (`SessionStart` sans matcher,
 groupe propre), posée par le plan `58-04` (RLPO-03/08/09, P58-D-09/P58-D-10) ; numéro tenu par `main`
 (n°32), la pile gouvernance étant renumérotée autour de lui à la resynchronisation 2026-12-03 : n°33 et n°34
-pour la Phase 45.
+pour la Phase 45, n°35 à n°38 pour la Phase 46.
 Rendue le 2026-12-03 : `34` — les entrées n°33 et n°34 de `planning-core`, nées sur la Phase 45 sous
 les numéros 30 et 31, renumérotées une première fois à l'intégration de `main` du 2026-10-02 en n°32 et
 n°33 (les numéros 30 et 31 y étaient déjà pris par `guard-fin-de-geste.sh`), puis une seconde fois à la
