@@ -53,6 +53,8 @@ function protectedPaths(pluginRoot, perimeter) {
   return p;
 }
 
+function modeDiffers(a, b) { return a.executable !== b.executable; }
+
 function usageExit(msg) {
   console.error(`${msg ? `${msg}\n` : ''}${USAGE}`);
   return 2;
@@ -95,7 +97,7 @@ function cmdCheckDrift(argv) {
     for (const p of all) {
       const x = fresh.get(p);
       const y = committed.get(p);
-      if (!x || !y || !Buffer.from(x.bytes).equals(y.bytes) || x.executable !== y.executable) diff.push(p);
+      if (!x || !y || !Buffer.from(x.bytes).equals(y.bytes) || modeDiffers(x, y)) diff.push(p);
     }
     for (const p of diff) console.log(`DERIVE ${p}`);
     return diff.length > 0 ? 1 : 0;
