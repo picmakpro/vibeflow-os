@@ -19,3 +19,15 @@ décision du jalon (`CLAUDE.md`, « Quand publier »).
 - Gates `check-opencode-drift.sh` et `check-opencode-dist.sh` avec leurs suites à mutations ; cible `opencode` de
   `check-artifact-fidelity.sh`.
 - Règle R13 : `CLAUDE_CODE_SESSION_ID` devient `OPENCODE_SESSION_ID` (OC-D-19).
+- Corrections de la revue de la Phase 90 (nœud fix-90) :
+  - S3 : le gate de forme évalue l'effet final des permissions de `dist/agents/*.md` contre la source (refus
+    `permission-effet`) ;
+  - S1 et S5 : un rôle composé se bascule, il ne se dispatche pas (règles `R7-<rôle>`, refus `dispatch-role`) ; `R14`
+    éclatée en quatre notations distinctes (`vibeflow/head`, `vibeflow/dev-manager`, `vibeflow/design-head`,
+    `vibeflow/design-manager`) ; note de modèle renvoyée au profil (OC-D-08) ;
+  - S2 et S7 : le contrôle de profondeur porte sur l'outil `subagent`, plus de sonde `ToolSearch`, de « outil `Agent` »
+    ni d'ordre d'arrêt de tâche ; `remontée à la session principale` remplace le faux appel `fin-de-tour(main)` ;
+  - S6 : le contrat de fin générique renvoie au bloc typé du contrat propre de l'agent, champs additionnels inclus ;
+  - S4 (OC-D-21) : actifs par `${VF_OPENCODE_ROOT}/dist/…`, données du lab inchangées, refus `chemin-actif` et
+    `chemin-donnee` ; douze exceptions résiduelles (la règle `.claude/` → `.opencode/` a disparu) ;
+  - S10 : limites déclarées (`shell allow` contourne `edit deny` ; normalisation des chemins non mesurée).

@@ -74,6 +74,13 @@ remplace l'identifiant de session Claude dans les textes ; `experimental.subagen
   runtime en Phases 91 et 92, jamais réécrits à l'aveugle.
 - `question` est refusée à tout sous-agent ; `argument-hint` est retiré des commandes ; `memory` est transférée au plugin ;
   `effort`, `omitClaudeMd` et `model` sont perdus (profil de modèle) ; les `steps` sont des réglages à étalonner en Phase 93.
+- **`shell allow` contourne `edit deny`** : un juge garde `shell` (nécessaire à la délégation de la revue) ; une redirection
+  (`> fichier`, `tee`, `sed -i`) écrit donc malgré `edit "*" deny`. Limite identique à l'édition Claude (le refus
+  `disallowedTools: Write, Edit` ne couvre pas `Bash`), reproduite sans l'aggraver. Le gate `permission-effet` garantit
+  l'effet des règles écrites, pas l'étanchéité du shell.
+- **Normalisation des chemins non mesurée** : le glob mémoire `.claude/agent-memory/<id>/**` est évalué par le gate sur la
+  chaîne telle qu'écrite ; la normalisation des chemins par OpenCode (chemins relatifs, `..`, liens symboliques, casse)
+  avant comparaison au glob n'est pas mesurée — à mesurer en Phase 93.
 - Les index `gsd-skills-index.md` et `gsd-capabilities-index.md` ne sont pas générés (OC-D-20).
 
 ## Régénération obligatoire
