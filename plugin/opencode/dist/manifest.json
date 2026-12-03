@@ -286,49 +286,49 @@
   "files": [
     {
       "path": "agents/skill-creator.md",
-      "sha256": "35278eee9bc2c13e04117d4ccb801679c1fe4cfb1862bc8c5931c18ee433b38c",
+      "sha256": "d5c908922f4e713b5f7da29c2eca41c2e9aa54aadaffe1bcd6b5b34c25b02f81",
       "mode": "644",
       "from": "plugin/skill-creator/AGENT.md"
     },
     {
       "path": "agents/vf-auditer.md",
-      "sha256": "0d08396d139e3291d712484889b655960e6c6465cb34ea8e68bccf2f923c6699",
+      "sha256": "8e005cdff6a3db45dd00263e88902d963291b9f0c245db1ae7c73f8de6fbebbc",
       "mode": "644",
       "from": "plugin/dev-orchestrator/agents/vf-auditer.md"
     },
     {
       "path": "agents/vf-coder.md",
-      "sha256": "6384466f19d5ef7f5e5cd9f095b1e707eb9af4868420e0268ff50a8fd8e8ebde",
+      "sha256": "ce96851d6b9e3758668706dd0bb868ef4c7f49ea6ecdbe5f77f0e8aad10d1641",
       "mode": "644",
       "from": "plugin/dev-orchestrator/agents/vf-coder.md"
     },
     {
       "path": "agents/vf-crafter.md",
-      "sha256": "a13d5d7764897128ef801343b9e0420a03e2c1adee8884b2aae2702832035cc9",
+      "sha256": "f770d4626e9787760a164d80be7539f2b2e1afc00ff11e48fe9f69f152b6eb61",
       "mode": "644",
       "from": "plugin/design-orchestrator/agents/vf-crafter.md"
     },
     {
       "path": "agents/vf-design-judge.md",
-      "sha256": "c05c784c94b57da14394699bc02d1058fa7a9a4f61a206fede8c3ff132f8c1d8",
+      "sha256": "081a1b7a4093127436435bc650acde9c6e433493d506e7535fc9b97c164097c1",
       "mode": "644",
       "from": "plugin/design-orchestrator/agents/vf-design-judge.md"
     },
     {
       "path": "agents/vf-reviewer.md",
-      "sha256": "846bd3880f051a9caa63da429f2c7a48db9ab5a6ff86aa81e0181959185c028b",
+      "sha256": "e9f474583542b7c7d81cd364aba7bac67457799647af3987fede4414691435f9",
       "mode": "644",
       "from": "plugin/dev-orchestrator/agents/vf-reviewer.md"
     },
     {
       "path": "agents/vibeflow-conductor.md",
-      "sha256": "66b3e26aee22b0dbd1b96df9835990d02a0b2f124b3b79694ab64634dbe82c54",
+      "sha256": "778df20a74574a14beecbd86fbbf08c48b00ece5dcbfe46dfd63cab84ec82f39",
       "mode": "644",
       "from": "plugin/conductor/AGENT.md"
     },
     {
       "path": "agents/vibeflow-validator.md",
-      "sha256": "5a33efb78f9fc61a9ec857ab8a06e0bab8aa551c4b16d4c363e3f6a0c7868ffe",
+      "sha256": "bdfe30aecf868d92d72bdd7683adbc2f51f90ab1c53d27767ed8ba6ec0d1e6f1",
       "mode": "644",
       "from": "plugin/validator/AGENT.md"
     },
