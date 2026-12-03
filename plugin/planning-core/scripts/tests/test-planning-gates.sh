@@ -895,6 +895,7 @@ RECENSEMENT_READDIR = {
     "_a_un_agent": "neutre",              # suffixe .md, prédicat littéral de P45-D-14
     "_a_une_memoire": "neutre",           # aucun test de nom
     "definitions_dossier": "neutre",      # vérificateur : JUGE_RE ASCII ; identité du rôle : P45-D-09 (REM-5)
+    "_lister_g4p": "neutre",              # P461-D-02 (46.1-06) : liste PROPRE à G4′ de chaque dossier d'agents (absent ≠ illisible) ; tests de forme ASCII (`.md`, `.`), identité par `name:` (P45-D-09)
     "_sous_dossiers_reels": "hors-lab",   # cache des plugins sous HOME
     "dossiers_agents_version": "hors-lab",
 }

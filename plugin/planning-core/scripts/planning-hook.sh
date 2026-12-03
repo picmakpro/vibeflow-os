@@ -2662,10 +2662,13 @@ def evaluer_role(contexte):
 # Le rapport d'un sous-agent de rôle worker ou producteur d'un lab adhérent, qui a Bash, est jugé là où il est rendu : `tool_input.message` au
 # PreToolUse de SubagentHandback, `last_assistant_message` au repli SubagentStop hors mode auto. Il doit porter au moins un bloc de code délimité
 # dont la première ligne non vide est une commande (`$ <commande>`) suivie d'au moins une ligne de sortie. Le gate « bloque le silence, pas la
-# falsification » (spec §5) : une sortie inventée passe (limite (au)). Juges, managers, fil principal (agent_id ou agent_type absent ou vide),
-# agent inconnu, ambigu ou illisible, et agent sans Bash sont hors périmètre : sans Bash le refus ne pourrait pas être levé (P46-D-02b, Willy,
-# AskUserQuestion session principale, 2026-10-03, Q9 = a) ; un agent sans champ `tools:` hérite des outils de la session, Bash compris, et reste dans
-# le périmètre (limite (av)).
+# falsification » (spec §5) : une sortie inventée passe (limite (au)). Juges, managers (si TOUTES les définitions du nom le déclarent), fil
+# principal (agent_id ou agent_type absent ou vide), agent sans AUCUNE définition (index complet) et agent sans Bash sont hors périmètre : sans
+# Bash le refus ne pourrait pas être levé (P46-D-02b, Willy, AskUserQuestion session principale, 2026-10-03, Q9 = a). Un agent AMBIGU (au moins une
+# définition candidate de ce nom est un worker ou un producteur doté de Bash), ILLISIBLE (définition abîmée, allowlist illisible) ou dont l'index est
+# INCOMPLET est JUGÉ : renversement partiel de P46-D-02b (P461-D-02, Willy, AskUserQuestion session principale, 2026-10-07, « (a) Juger dès
+# l'ambiguïté (Recommandé) »), sur l'union de toutes les portées (P461-D-02a), par des fonctions propres à G4′ (P461-D-02b) ; un agent sans champ
+# `tools:` hérite des outils de la session, Bash compris, et reste dans le périmètre (limites (av) et (bv)).
 RAISON_G4P = ("rapport de %s sans sortie de commande brute — rejouez la commande qui prouve le travail et collez-la avec sa sortie dans un bloc "
               "(première ligne « $ <commande> », puis la sortie) ; dérogation nominative : deroger-gate.sh --gate=G4P --chemin=agents/%s")
 OUTIL_HANDBACK = "SubagentHandback"
@@ -2738,10 +2741,122 @@ def agent_a_bash(texte):
     return True
 
 
+# P461-D-02, P461-D-02a, P461-D-02b : les candidats de G4′ sont l'UNION de toutes les portées que le hook connaît, sans s'arrêter au premier niveau
+# qui trouve ; la décision de périmètre est propre à G4′ et laisse intacte la résolution du hook par rôle (`resoudre_agent`, jamais appelée ici).
+# Bornes propres de la descente : au plus BORNE_DOSSIERS_G4P dossiers parcourus (toutes portées confondues) et BORNE_OCTETS_G4P octets de définitions
+# candidates cumulés (plafond de lecture d'une définition compris) ; au-delà, l'index est INCOMPLET et G4′ juge.
+BORNE_DOSSIERS_G4P = 256
+BORNE_OCTETS_G4P = BORNE_OCTETS_INDEX
+
+
+def _lister_g4p(dossier, racine_de_portee):
+    """([(nom, mode lstat, taille)] triés, état) de l'énumération PROPRE à G4′ d'un dossier : jamais un lien suivi (lstat par entrée). État `ok` ;
+    `tronque` (plus de BORNE_AGENTS_PAR_DOSSIER entrées : seules les premières sont rendues) ; `absent` — ENOENT ou ENOTDIR sur la RACINE d'une portée,
+    portée vide légitime, jamais une indexation incomplète ; `non-listable` — toute autre OSError sur la racine, TOUTE OSError sur un sous-dossier
+    (il vient d'être listé : même ENOENT) ou sur le lstat d'une entrée (un dossier lisible sans droit de traverser ne montre aucun fichier)."""
+    try:
+        noms = sorted(os.listdir(dossier))
+    except (FileNotFoundError, NotADirectoryError):
+        return [], ("absent" if racine_de_portee else "non-listable")
+    except OSError:
+        return [], "non-listable"
+    entrees = []
+    for nom in noms[:BORNE_AGENTS_PAR_DOSSIER]:
+        try:
+            infos = os.lstat(os.path.join(dossier, nom))
+        except OSError:
+            return [], "non-listable"
+        entrees.append((nom, infos.st_mode, infos.st_size))
+    return entrees, ("tronque" if len(noms) > BORNE_AGENTS_PAR_DOSSIER else "ok")
+
+
+def _collecter_g4p(racine_de_portee, cible, signaux, etat, recursif):
+    """[(rôle, chemin)] des définitions de nom `cible` d'UNE portée : la racine puis, si `recursif`, tous ses sous-dossiers (lien jamais suivi), chaque
+    dossier listé par `_lister_g4p` AVANT d'être confié à `definitions_dossier` (inchangée : elle rend {} sur toute OSError, absent et illisible
+    confondus). `etat` ({"dossiers", "octets", "incomplet"}) est partagé par toutes les portées d'un appel."""
+    trouves, pile = [], [(racine_de_portee, True)]
+    while pile:
+        dossier, est_racine = pile.pop()
+        etat["dossiers"] += 1
+        if etat["dossiers"] > BORNE_DOSSIERS_G4P:
+            etat["incomplet"] = True
+            break
+        entrees, lecture = _lister_g4p(dossier, est_racine)
+        if lecture == "absent":
+            continue
+        if lecture == "non-listable":
+            etat["incomplet"] = True  # g4p-non-listable
+            continue
+        if lecture == "tronque":
+            etat["incomplet"] = True
+        sous = []
+        for nom, mode, taille in entrees:
+            chemin = os.path.join(dossier, nom)
+            if stat.S_ISDIR(mode):
+                sous.append(chemin)
+            elif stat.S_ISREG(mode) and nom.endswith(".md") and not nom.startswith(".") and candidat_definition(chemin, nom, cible):
+                etat["octets"] += min(taille, BORNE_LECTURE_DEFINITION + 1)
+        if etat["octets"] > BORNE_OCTETS_G4P:
+            etat["incomplet"] = True
+            break
+        hors_index = []
+        trouves.extend(definitions_dossier(dossier, cible, signaux, hors_index).get(cible, []))
+        if hors_index:
+            etat["incomplet"] = True
+        if recursif:
+            pile.extend((chemin, False) for chemin in reversed(sous))  # g4p-recursif
+    return trouves
+
+
+def candidats_g4p(agent_type, racines, home, signaux):
+    """(candidats, incomplet) : `candidats` liste les (rôle, chemin) de TOUTES les définitions candidates de `agent_type` — `.claude/agents/` de chaque
+    racine de lab et `<home>/.claude/agents/` du compte, parcourus récursivement, puis, pour un nom `<plugin>:<agent>`, les dossiers `agents/` de la
+    version active du plugin — ; `incomplet` vaut vrai si une portée n'a pas pu être entièrement lue (bornes, dossier existant mais non listable,
+    entrées au-delà de la borne, budget d'octets). Hors d'atteinte, limite nommée (P461-D-02a, P461-D-08) : définitions passées par `--agents`,
+    règle « le plus proche du répertoire de travail », rechargement à chaud, dossier rendu illisible entre sa liste et sa lecture."""
+    cible = normaliser(agent_type)
+    etat = {"dossiers": 0, "octets": 0, "incomplet": False}
+    portees = [(os.path.join(racine, ".claude", "agents"), cible, True) for racine in racines]
+    if isinstance(home, str) and home.startswith("/"):
+        portees.append((os.path.join(home, ".claude", "agents"), cible, True))
+        plugin, separateur, agent = agent_type.partition(":")
+        if separateur and plugin and agent:
+            for version in versions_actives(os.path.join(home, ".claude", "plugins"), normaliser(plugin)):
+                portees.extend((dossier, normaliser(agent), False) for dossier in dossiers_agents_version(version))
+    candidats = []
+    for dossier, cible_portee, recursif in portees:
+        trouves = _collecter_g4p(dossier, cible_portee, signaux, etat, recursif)
+        candidats.extend(trouves)  # g4p-union
+    return candidats, etat["incomplet"]
+
+
+def perimetre_g4p(candidats, incomplet):
+    """Vrai si G4′ juge le rapport de l'agent (P461-D-02) : l'index est incomplet, OU une définition candidate est illisible, OU au moins une
+    définition candidate est un worker ou un producteur doté de Bash (capacité illisible comprise). Faux : aucune définition (index complet),
+    ou TOUTES les définitions sont des juges ou des managers, ou aucun candidat worker ou producteur n'a Bash."""
+    if incomplet:  # g4p-incomplet
+        return True
+    if not candidats:  # g4p-aucune
+        return False
+    if any(role == "illisible" for role, _chemin in candidats):  # g4p-illisible
+        return True
+    if all(role in ("juge", "manager") for role, _chemin in candidats):  # g4p-tous-exclus
+        return False
+    for role, chemin in candidats:
+        if role not in ("worker", "producteur"):
+            continue
+        texte = lire_definition_bornee(chemin)
+        a_bash = None if texte is None else agent_a_bash(texte)
+        if a_bash is None or a_bash:  # g4p-capacite
+            return True
+    return False
+
+
 def evaluer_g4p(contexte):
     """G4′ : voir l'en-tête de section. Verdict `G4P` sur le chemin `agents/<agent_type>` (dérogation nominative sur ce chemin). Deux entrées :
     outil `SubagentHandback` (PreToolUse, `tool_input.message`) et outil `SubagentStop` (repli, `last_assistant_message`, posé par
-    `mode_subagent_stop`) ; tout autre outil : aucun verdict. Identité et rôle comme `evaluer_role` (même `resoudre_agent`)."""
+    `mode_subagent_stop`) ; tout autre outil : aucun verdict. Identité comme `evaluer_role` ; le périmètre n'est PAS celui du hook par rôle
+    (`resoudre_agent`, jamais appelée ici) : `candidats_g4p` puis `perimetre_g4p` (P461-D-02, P461-D-02a, P461-D-02b)."""
     outil = contexte["outil"]
     payload = contexte["payload"]
     if outil == OUTIL_HANDBACK:
@@ -2755,14 +2870,10 @@ def evaluer_g4p(contexte):
     if not (isinstance(agent_id, str) and agent_id != "" and isinstance(agent_type, str) and agent_type != ""):
         return []
     signaux = []
-    role, definition = resoudre_agent(agent_type, contexte["racine"], contexte.get("arg_home"), signaux)
+    candidats, incomplet = candidats_g4p(agent_type, [contexte["racine"]], contexte.get("arg_home"), signaux)
     for signal in signaux:
         observer(Verdict("G4P", None, signal), contexte)
-    if role not in ("worker", "producteur") or definition is None:  # g4p-perimetre
-        return []
-    texte = lire_definition_bornee(definition)
-    a_bash = None if texte is None else agent_a_bash(texte)
-    if not a_bash:  # g4p-capacite
+    if not perimetre_g4p(candidats, incomplet):  # g4p-perimetre
         return []
     if sortie_brute_presente(message):
         return []

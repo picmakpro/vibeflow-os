@@ -13,21 +13,26 @@
 #                 chaîne) ; de bout en bout : un rapport non conforme est refusé sur copie armée
 #   R-G4P-01      copie observe, lab adhérent, producteur doté de Bash, SubagentHandback sans sortie brute : silence, UNE ligne gate=G4P ; avec : aucune
 #   R-G4P-02      copie armée, même cas : UN deny `[planning-core] G4P :` qui nomme l'agent et la marche à suivre ; avec sortie brute : passage
-#   R-G4P-03      périmètre (copie armée, rapport sans sortie brute) : juge et manager qui ont Bash, worker et producteur sans Bash, allowlist ou définition
-#                 illisible, agent inconnu, fil principal, agent_type vide, agent_id absent ou vide -> aucun refus ; worker doté de Bash, producteur sans champ
-#                 `tools:`, formes `Bash(…)`, liste en ligne et en puces -> refus, aux deux événements
+#   R-G4P-03      périmètre (copie armée, rapport sans sortie brute) : juge et manager qui ont Bash, worker et producteur sans Bash, agent inconnu, fil
+#                 principal, agent_type vide, agent_id absent ou vide -> aucun refus ; worker doté de Bash, producteur sans champ `tools:`, formes
+#                 `Bash(…)`, liste en ligne et en puces, définition illisible et allowlist illisible (jugées, P461-D-02) -> refus, aux deux événements
 #   R-G4P-04      SubagentStop hors mode auto : UN objet `decision: block` + `reason`, code 0, stderr vide, jamais le code 2 ; avec sortie brute : silence
 #   R-G4P-05      SubagentStop en mode auto : silence, aucune ligne de journal (le rapport a déjà passé le PreToolUse)
 #   R-G4P-06      dérogation nominative `G4P` sur `agents/<agent_type>` : usage unique, aux deux événements
 #   R-G4P-07      erreur interne injectée (dans evaluer_g4p, dans le mode SubagentStop) : armée deny / block, observe une ligne d'observation
 #   R-G4P-08      lab dev : stdout d'octet vide aux deux événements
+#   R-G4P-09      P461-D-02 (noyau ; le banc complet de chaque règle est le plan 46.1-15) : jugé dès l'ambiguïté et sur l'union des portées — deux fichiers de
+#                 même `name:` dont un juge et un worker doté de Bash, deux producteurs dont le premier trié n'a pas Bash, un juge du lab et un worker doté de Bash
+#                 du compte -> refus aux deux événements ; `agent-inconnu` (aucune définition, index complet), lab sans dossier `.claude/agents` et compte sans
+#                 dossier d'agents (portée absente, jamais une indexation incomplète) -> silence
 #   R-CANG-G4P    check-gates-alive.sh : cas G4P-handback et G4P-stop (producteur synthétique `canary-producteur` doté de Bash) ; état livré : observation, code 3 ;
 #                 copie armée : deny puis block, code 3 ; evaluer_g4p neutralisé : signal qui nomme G4P
 # Mutants (chacun tué par un contrôle, trace assertion · attendu (original) · obtenu (mutant)) :
 #   MUT-G4P-GRAMMAIRE (la ligne qui suit la commande n'est plus jugée -> R-G4P-GRAM-02), MUT-G4P-FERMETURE (un bloc non fermé compte -> R-G4P-GRAM-02),
 #   MUT-G4P-VERDICT (evaluer_g4p ne rend jamais de verdict -> R-G4P-01), MUT-G4P-AUTO (garde du mode auto retirée -> R-G4P-05), MUT-G4P-ROLE (juges et
 #   managers inclus -> R-G4P-03), MUT-G4P-CAPACITE (contrôle de Bash retiré -> R-G4P-03), MUT-G4P-CODE2 (sortie SubagentStop en code 2 -> R-G4P-04),
-#   MUT-G4P-ADHESION (adhésion forcée, commande sans pré-filtre -> R-G4P-08).
+#   MUT-G4P-ADHESION (adhésion forcée, commande sans pré-filtre -> R-G4P-08), MUT-G4P-UNION (arrêt au premier niveau qui trouve, « rôles différents -> inconnu » :
+#   l'ancienne résolution -> R-G4P-09).
 # Variables : VF_G4P_SECTIONS=<liste> pour ne rejouer qu'une partie (sections : gram, base, stop, canary, mutants_gram, mutants_base, mutants_stop).
 # Portable GNU/BSD (P45-D-16) : ni `stat -f/-c`, ni `sed -i`, ni `timeout`, ni `readlink -f` ; tout le travail fin est fait par Python (PYBIN).
 # Lançable depuis tout cwd. Piège CI (`bash -e {0}`) : jamais `cmd && { … }` nu.
@@ -353,7 +358,7 @@ AGENTS = {
     "producteur-bash-forme": def_agent("producteur-bash-forme", tools="Read, Bash(git status)"),
     "producteur-flux": def_agent("producteur-flux", tools="[Read, Bash]"),
     "producteur-puces": "---\nname: producteur-puces\ndescription: agent synthétique d'un cas de test, jamais exécuté\ntools:\n  - Read\n  - Bash\n---\nCorps.\n",
-    # Hors périmètre : un juge ou un manager qui a Bash, un agent sans Bash, une définition illisible
+    # Hors périmètre : un juge ou un manager qui a Bash, un agent sans Bash ; jugées (P461-D-02) : une allowlist ou une définition illisible
     "juge-bash": def_agent("juge-bash", tools="Read, Bash", disallowed="Write, Edit"),
     "manager-bash": def_agent("manager-bash", tools="Read, Bash, Agent(worker-bash)"),
     "worker-sans-bash": def_agent("worker-sans-bash", tools="Read, Grep", interne=True),
@@ -363,9 +368,12 @@ AGENTS = {
     "producteur-allowlist-illisible": def_agent("producteur-allowlist-illisible", tools="Read, Bash("),
     "illisible": "---\nname: illisible\ndescription: frontmatter jamais refermé\ntools: Read, Bash\n",
 }
+# P461-D-02 : une définition illisible (frontmatter jamais refermé) et une allowlist illisible sont JUGÉES (l'indétermination ne fait plus taire G4′) ;
+# un nom sans aucune définition (index complet) reste hors périmètre.
 HORS_PERIMETRE = ("juge-bash", "manager-bash", "worker-sans-bash", "producteur-sans-bash", "producteur-interdit-bash", "producteur-sans-champ-interdit",
-                  "producteur-allowlist-illisible", "illisible", "agent-inconnu")
-DANS_PERIMETRE = ("producteur-bash", "worker-bash", "producteur-sans-champ", "producteur-bash-forme", "producteur-flux", "producteur-puces")
+                  "agent-inconnu")
+DANS_PERIMETRE = ("producteur-bash", "worker-bash", "producteur-sans-champ", "producteur-bash-forme", "producteur-flux", "producteur-puces",
+                  "illisible", "producteur-allowlist-illisible")
 
 
 def fabriquer_lab(ctx, nom, adherent=True, agents=None):
@@ -580,9 +588,9 @@ def raison_block(out):
 
 def controle_g4p_03(ctx, script):
     """Périmètre (copie armée, rapport sans sortie brute) : juge et manager qui ont Bash, worker et producteur sans Bash (champ `tools:` sans Bash, ou
-    Bash dans `disallowedTools`), allowlist illisible, définition illisible, agent inconnu, fil principal, `agent_type` vide, `agent_id` absent ou vide ->
-    aucun refus de G4P (PreToolUse et SubagentStop) ; worker doté de Bash, producteur sans champ `tools:`, formes `Bash(…)`, liste en ligne et en puces
-    -> refus."""
+    Bash dans `disallowedTools`), agent inconnu, fil principal, `agent_type` vide, `agent_id` absent ou vide -> aucun refus de G4P (PreToolUse et
+    SubagentStop) ; worker doté de Bash, producteur sans champ `tools:`, formes `Bash(…)`, liste en ligne et en puces, allowlist illisible et définition
+    illisible (P461-D-02 : l'indétermination est jugée) -> refus."""
     d = ctx.copie_forcee(_dossier(ctx, script), "armed")
     lab = fabriquer_lab(ctx, "g4p-03")
     fautes = []
@@ -608,6 +616,68 @@ def controle_g4p_03(ctx, script):
     return (not fautes), ("; ".join(fautes[:4]) if fautes else
                           "hors périmètre, aucun refus aux deux événements : %s ; fil principal, agent_type vide, agent_id absent ou vide ; dans le périmètre, refus aux deux "
                           "événements : %s" % (", ".join(HORS_PERIMETRE), ", ".join(DANS_PERIMETRE)))
+
+
+AGENTS_09 = {
+    # Deux définitions de même `name:` dans le même dossier : un juge et un worker doté de Bash (le leurre) ; deux producteurs dont le premier trié n'a pas Bash
+    "leurre-juge": def_agent("leurre", tools="Read, Bash", disallowed="Write, Edit"),
+    "leurre-worker": def_agent("leurre", tools="Read, Bash", interne=True),
+    "aa-doublon": def_agent("doublon", tools="Read"),
+    "zz-doublon": def_agent("doublon", tools="Read, Bash"),
+}
+
+
+def jouer_avec_home(ctx, dossier_hook, evenement, lab, agent_type, message, home):
+    """Rejoue `evenement` (SubagentHandback ou SubagentStop) avec un HOME donné : le compte du cas, jamais celui de la suite."""
+    fabrique = payload_handback if evenement == "SubagentHandback" else payload_stop
+    return ctx.lancer(fabrique(lab, agent_type, message), cwd=lab, dossier=dossier_hook, extra_env={"HOME": home})
+
+
+def _attendu_juge(evenement, rc, out, err):
+    """Faute (texte) si le rapport sans preuve n'est pas refusé par G4P à cet événement, None sinon."""
+    verdict = classer(rc, out)
+    if evenement == "SubagentHandback":
+        if verdict != "deny" or err or not raison_de(out).startswith("[planning-core] G4P :"):
+            return "deny G4P attendu — obtenu %s %s" % ("silence" if verdict == "silence" else verdict, court(out))
+    elif verdict != "block" or err or not raison_block(out).startswith("[planning-core] G4P :"):
+        return "block G4P attendu — obtenu %s %s" % ("silence" if verdict == "silence" else verdict, court(out))
+    return None
+
+
+def controle_g4p_09(ctx, script):
+    """R-G4P-09 (noyau de P461-D-02 ; le banc complet de chaque règle est 46.1-15), copie armée, rapport sans sortie brute, SubagentHandback puis
+    SubagentStop. JUGÉS : deux fichiers de même `name:` dont un juge et un worker doté de Bash ; deux producteurs de même nom dont le premier trié n'a pas
+    Bash ; un juge dans le lab et un worker doté de Bash de même nom dans le compte (union des portées, aucun arrêt au premier niveau). EN SILENCE :
+    `agent-inconnu` (aucune définition, index complet), y compris dans un lab SANS dossier `.claude/agents` avec un compte SANS dossier d'agents (une portée
+    absente n'est pas une indexation incomplète)."""
+    d = ctx.copie_forcee(_dossier(ctx, script), "armed")
+    fautes = []
+    lab = fabriquer_lab(ctx, "g4p-09", agents=AGENTS_09)
+    for agent, libelle in (("leurre", "leurre juge + worker doté de Bash"), ("doublon", "deux producteurs, le premier trié sans Bash")):
+        for evenement, jouer in (("SubagentHandback", jouer_handback), ("SubagentStop", jouer_stop)):
+            rc, out, err = jouer(ctx, d, lab, agent, RAPPORT_SANS_PREUVE)
+            faute = _attendu_juge(evenement, rc, out, err)
+            if faute:
+                fautes.append("%s (%s) %s : %s" % (agent, libelle, evenement, faute))
+    lab_niveaux = fabriquer_lab(ctx, "g4p-09-niveaux", agents={"leurre-niveaux": def_agent("leurre-niveaux", tools="Read, Bash", disallowed="Write, Edit")})
+    compte = dossier_neuf(ctx, "home-g4p-09")
+    ecrire(os.path.join(compte, ".claude", "agents", "leurre-niveaux.md"), def_agent("leurre-niveaux", tools="Read, Bash", interne=True))
+    for evenement in ("SubagentHandback", "SubagentStop"):
+        rc, out, err = jouer_avec_home(ctx, d, evenement, lab_niveaux, "leurre-niveaux", RAPPORT_SANS_PREUVE, compte)
+        faute = _attendu_juge(evenement, rc, out, err)
+        if faute:
+            fautes.append("leurre-niveaux (juge du lab + worker doté de Bash du compte) %s : %s" % (evenement, faute))
+    lab_nu = fabriquer_lab(ctx, "g4p-09-nu", agents={})
+    compte_nu = dossier_neuf(ctx, "home-g4p-09-nu")
+    for agent in ("agent-inconnu", "general-purpose"):
+        for evenement in ("SubagentHandback", "SubagentStop"):
+            rc, out, err = jouer_avec_home(ctx, d, evenement, lab_nu, agent, RAPPORT_SANS_PREUVE, compte_nu)
+            if classer(rc, out) != "silence" or err:
+                fautes.append("portée absente (lab sans .claude/agents, compte sans dossier d'agents) %s %s : silence attendu — obtenu %s %s"
+                              % (agent, evenement, classer(rc, out), court(out)))
+    return (not fautes), ("; ".join(fautes[:4]) if fautes else
+                          "jugés aux deux événements : leurre juge + worker doté de Bash (même dossier), deux producteurs dont le premier trié n'a pas Bash, juge du lab + "
+                          "worker doté de Bash du compte ; silence : agent-inconnu et general-purpose, lab sans dossier d'agents et compte sans dossier d'agents (portée absente)")
 
 
 def controle_g4p_04(ctx, script):
@@ -908,12 +978,13 @@ def sec_base(ctx):
 
 def sec_stop(ctx):
     for ident, ctrl, titre in (
-            ("R-G4P-03", controle_g4p_03, "périmètre : juges, managers, agents sans Bash, fil principal, agent inconnu ou illisible exclus"),
+            ("R-G4P-03", controle_g4p_03, "périmètre : juges, managers, agents sans Bash, fil principal, agent inconnu exclus ; illisible jugé"),
             ("R-G4P-04", controle_g4p_04, "SubagentStop hors mode auto : decision block, code 0, jamais le code 2"),
             ("R-G4P-05", controle_g4p_05, "mode auto : SubagentStop n'évalue rien"),
             ("R-G4P-06", controle_g4p_06, "dérogation nominative à usage unique"),
             ("R-G4P-07", controle_g4p_07, "erreur interne : armée refuse, observe observe"),
-            ("R-G4P-08", controle_g4p_08, "lab dev : octet vide")):
+            ("R-G4P-08", controle_g4p_08, "lab dev : octet vide"),
+            ("R-G4P-09", controle_g4p_09, "P461-D-02 : jugé dès l'ambiguïté, union des portées")):
         bon, detail = original_de(ctx, ident, ctrl)
         ok(ident + " " + titre + " : " + detail) if bon else ko(ident, titre, "conforme", detail)
 
@@ -925,8 +996,14 @@ def sec_canary(ctx):
 
 def sec_mutants_stop(ctx):
     tuer(ctx, "G4P-AUTO", "# g4p-auto", "if False:  # g4p-auto", "R-G4P-05", controle_g4p_05)
-    tuer(ctx, "G4P-ROLE", "# g4p-perimetre", "if definition is None:  # g4p-perimetre", "R-G4P-03", controle_g4p_03)
+    # Re-ciblés par 46.1-06 : la ligne du périmètre appelle désormais `perimetre_g4p` ; le mutant juge tout agent qui a une définition (juges, managers et
+    # agents sans Bash compris), ce que R-G4P-03 refuse.
+    tuer(ctx, "G4P-ROLE", "# g4p-perimetre", "if not candidats:  # g4p-perimetre", "R-G4P-03", controle_g4p_03)
     tuer(ctx, "G4P-CAPACITE", "# g4p-capacite", "if False:  # g4p-capacite", "R-G4P-03", controle_g4p_03)
+    # MUT-G4P-UNION : l'ancienne résolution — le premier niveau qui trouve gagne, deux définitions de rôles différents se contredisent (« inconnu »), la
+    # première définition seule décide — réinjectée sur la ligne de l'union.
+    tuer(ctx, "G4P-UNION", "# g4p-union",
+         "if trouves: candidats.extend(trouves[:1] if len({role for role, _chemin in trouves}) < 2 else []); break", "R-G4P-09", controle_g4p_09)
     tuer(ctx, "G4P-CODE2", "                sortie_blocage_subagent(raisons)", "sortie_blocage_subagent(raisons); os._exit(2)", "R-G4P-04", controle_g4p_04)
     # Adhésion forcée vraie : la sortie silencieuse d'un lab non adhérent retirée (la commande rejouée n'a pas son pré-filtre, `cmd_np`)
     tuer(ctx, "G4P-ADHESION", "sys.exit(0)  # non-adherent", "pass", "R-G4P-08", controle_g4p_08)
