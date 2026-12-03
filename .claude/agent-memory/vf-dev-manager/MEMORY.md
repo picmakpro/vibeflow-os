@@ -127,3 +127,4 @@
 - [cwd des workers = celui du manager](project_cwd-des-workers-herite-du-manager.md) — un worker part du cwd du manager, pas du worktree du mandat : imposer `cd <abs> &&`, vérifier `branch --contains`
 - [Coût d'une correction ciblée prouvée](project_cout-correction-ciblee-vf-coder.md) — 4 arbitrages + témoins + mutants = 203k tokens ; un budget de 300k ne loge pas aussi la revue
 - [TaskStop : propriétaire seul](project_taskstop-proprietaire-seul.md) — un parent ne stoppe pas son enfant ; « waiting on its own background work » ≠ retour, jamais close done dessus
+- [CI « fail » en 2 s, push picmakpro](project_ci-fail-2s-facturation-et-push-picmakpro.md) — jobs non démarrés (facturation) ≠ rouge ; push par jeton picmakpro sans switch, `${sha}` sous zsh
