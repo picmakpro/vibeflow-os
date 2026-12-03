@@ -172,7 +172,7 @@
         "exec-90"
       ],
       "scope": [],
-      "status": "running"
+      "status": "failed"
     },
     {
       "id": "exec-91",
@@ -280,7 +280,29 @@
         "exec-90"
       ],
       "scope": [],
-      "status": "running"
+      "status": "done"
+    },
+    {
+      "id": "fix-90",
+      "step": "correction ciblée revue-90 (S1-S7, S10, OC-D-21)",
+      "stage": "",
+      "deps": [
+        "exec-90"
+      ],
+      "scope": [
+        "plugin/opencode"
+      ],
+      "status": "ready"
+    },
+    {
+      "id": "rerevue-90",
+      "step": "re-revue ciblée Phase 90",
+      "stage": "",
+      "deps": [
+        "fix-90"
+      ],
+      "scope": [],
+      "status": "blocked"
     }
   ],
   "ws": "opencode"

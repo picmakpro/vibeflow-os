@@ -161,6 +161,17 @@ TQ = tel quel · RÉ = réimplémenté · IMP = impossible (parade = repli dégr
   `build-gsd-capabilities-index.sh` ; `vf-coder` lit les skills `gsd-*` directement. Limite déclarée au README, à
   mesurer en recette (Phase 93) ; réouverture si une mission bute dessus.
 
+- **OC-D-21 — Chemins dans un lab OpenCode : actifs du plugin par racine, données du lab là où les scripts les lisent**
+  (arbitrage manager du finding S4 de `revue-90`). Aucune matérialisation de `dist/` sous `.opencode/` (P91-D-17
+  confirmé). Les textes générés désignent les **actifs du plugin** (scripts, références, gabarits) par
+  `$VF_OPENCODE_ROOT/dist/scripts/…` et `$VF_OPENCODE_ROOT/dist/references/…` (variable posée par le plugin dans les
+  shells ; le hook `context` donne la racine absolue aux lectures d'agent). Les **données du lab** (`.claude/memory`,
+  `.claude/agent-memory`, listes de protection comme `archive.allowlist`, etc.) gardent le chemin que lisent les
+  scripts copiés octet pour octet : le générateur ne réécrit `.claude/` → `.opencode/` que pour les chemins d'actifs.
+  Propriété vérifiée par gate : aucun texte généré ne cite `.opencode/scripts`, `.opencode/references` ni
+  `.opencode/memory`, et tout chemin de donnée cité par un texte est celui qu'un script lit. Motif : 88 scripts
+  copiés tels quels (OC-D-06), un seul jeu de chemins pour textes et scripts, pas d'état dupliqué à désinstaller.
+
 ## 5. Profils de modèles (relevé du 2026-12-03, ids vérifiés sur l'API Venice, OpenRouter et models.dev)
 
 | Rôle | `venice` (défaut) | `openrouter` | `direct` |
