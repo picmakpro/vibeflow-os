@@ -166,7 +166,7 @@ AskUserQuestion session principale : F10, F7a, F8, A3, F6, F7b, F9 = f9-allowlis
 Q-G6 = (b), G6 protège les scripts du hook (2026-10-01). Rejeu réel final de l'étape 4
 (`45-REJEU-FINAL.md`, 708debcb) : 0 faux refus, 0 faux accept, empreintes identiques. Armement en
 cascade : G6+G5 (3d06e503), G1 (bf6cfa87), G7 (b6609fa6), rôle (239df76d) ; G2 avertit.
-`planning-core` v2.9.0 sans release. Vérification (`45-VERIFICATION.md`) : 15/15 — GATE-15 (suites
+`planning-core` v2.9.0 (renumérotée v2.11.0 à la resynchronisation sur origin/main du 2026-12-03) sans release. Vérification (`45-VERIFICATION.md`) : 15/15 — GATE-15 (suites
 en CI Linux sur l'état armé) prouvé par la CI de la PR #124 et validé par Willy (message en session
 principale, 2026-10-01 : « clore ») ; GATE-09 au texte amendé F9 (allowlist).
 
@@ -212,7 +212,7 @@ Plans:
 
 **Wave 8** *(blocked on Wave 7 completion)*
 
-- [x] 45-10-PLAN.md — clôture : référence du modèle (limites (a) à (j)), coût de migration, `planning-core` v2.9.0 sans release, rejeu des gates (GATE-15, 03, 07, 08, 09, 11, 13)
+- [x] 45-10-PLAN.md — clôture : référence du modèle (limites (a) à (j)), coût de migration, `planning-core` v2.9.0 (renumérotée v2.11.0 à la resynchronisation sur origin/main du 2026-12-03) sans release, rejeu des gates (GATE-15, 03, 07, 08, 09, 11, 13)
 
 ### Phase 46: Moteur — gates de clôture et verdicts hachés
 
@@ -281,7 +281,7 @@ Plans:
 
 **Wave 9** *(blocked on Wave 8 completion)*
 
-- [x] 46-12-PLAN.md — étape 6 : porte de G4′, rejeu, armement, référence et limites, `planning-core` v2.10.0 sans release (CLOT-10, 12)
+- [x] 46-12-PLAN.md — étape 6 : porte de G4′, rejeu, armement, référence et limites, `planning-core` v2.10.0 (renumérotée v2.12.0 à la resynchronisation sur origin/main du 2026-12-03) sans release (CLOT-10, 12)
 
 ### Phase 46.1: Armement de G4 et G4′ (INSERTED)
 

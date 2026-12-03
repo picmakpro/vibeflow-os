@@ -1,0 +1,108 @@
+{
+  "nodes": [
+    {
+      "id": "exec-m45",
+      "step": "merge origin/main → phase-45-execution, renumérotation, PYX, suites, push",
+      "stage": "",
+      "deps": [],
+      "scope": [
+        ".claude/worktrees/gouvernance-45/**"
+      ],
+      "status": "done"
+    },
+    {
+      "id": "revue-m45",
+      "step": "revue de la résolution 45",
+      "stage": "",
+      "deps": [
+        "exec-m45"
+      ],
+      "scope": [],
+      "status": "done"
+    },
+    {
+      "id": "exec-m46",
+      "step": "merge 45 → 46-cadrage puis → 46-execution, renumérotation, suites, push",
+      "stage": "",
+      "deps": [
+        "exec-m45"
+      ],
+      "scope": [
+        ".claude/worktrees/gouvernance-46/**"
+      ],
+      "status": "done"
+    },
+    {
+      "id": "revue-m46",
+      "step": "revue de la résolution 46",
+      "stage": "",
+      "deps": [
+        "exec-m46"
+      ],
+      "scope": [],
+      "status": "done"
+    },
+    {
+      "id": "exec-m461",
+      "step": "merge 46 → 46.1-cadrage puis → 46.1-execution, PYX, suites moteur, gates compartiment, push",
+      "stage": "",
+      "deps": [
+        "exec-m46"
+      ],
+      "scope": [
+        ".claude/worktrees/gouvernance-46-1/**"
+      ],
+      "status": "done"
+    },
+    {
+      "id": "revue-m461",
+      "step": "revue de la résolution 46.1",
+      "stage": "",
+      "deps": [
+        "exec-m461"
+      ],
+      "scope": [],
+      "status": "done"
+    },
+    {
+      "id": "ci",
+      "step": "CI verte sur #124 #133 #136 #146 #147",
+      "stage": "",
+      "deps": [
+        "revue-m45",
+        "revue-m46",
+        "revue-m461"
+      ],
+      "scope": [],
+      "status": "failed"
+    },
+    {
+      "id": "docs",
+      "step": "STATE gouvernance, descriptions #124/#136, rapport",
+      "stage": "",
+      "deps": [
+        "ci"
+      ],
+      "scope": [],
+      "status": "blocked"
+    },
+    {
+      "id": "manif-recherche",
+      "step": "sous-mission: revérifier check-agents-manifest.json contre les sources primaires",
+      "stage": "",
+      "deps": [],
+      "scope": [],
+      "status": "done"
+    },
+    {
+      "id": "manif-exec",
+      "step": "sous-mission: branche fix/manifeste, correction, PR",
+      "stage": "",
+      "deps": [
+        "manif-recherche"
+      ],
+      "scope": [],
+      "status": "done"
+    }
+  ]
+}

@@ -7,16 +7,16 @@ current_phase: 46.1
 current_phase_name: Armement de G4 et G4′
 status: "Phase 46.1 en exécution : 6/18 plans livrés (14, 17, 01, 02, 03, 18) + 46.1-04 Tâche 1, jalon 1 vert ; checkpoint 5b en attente de Willy ; G3 armé, G4 et G4′ en observation"
 created: 2026-09-23
-last_updated: "2026-10-14T00:00:00.000Z"
-last_activity: 2026-10-14
+last_updated: "2026-12-03T00:00:00.000Z"
+last_activity: 2026-12-03
 last_activity_desc: >-
-  Exécution de la Phase 46.1 (mission vf-dev-manager-p461-exec, feu vert Willy 2026-10-13) :
-  plans 14, 17, 01, 02, 03, 18 livrés, lots quick 261013-owa et 261013-t18, revue PASS, audit
-  sans HIGH, plans restants re-validés et corrigés, jalon 1 vert, 46.1-04 Tâche 1 livrée.
+  Resynchronisation de la pile 45 → 46 → 46.1 sur origin/main v2.76.0 par merge (mission
+  vf-dev-manager-resync-gouv) : planning-core renuméroté v2.11.0 (45) et v2.12.0 (46), entrées de
+  hooks #33-#38, $PYX propagé, PR #262 (manifeste check-agents) intégrée ; 46.1 non reprise.
 stopped_at: >-
-  Phase 46.1 : plan 46.1-04 livré (rejeu 5b joué, relevé armable G3/G4 0/0) ; checkpoint
-  d'armement de G4 (plan 46.1-05) en attente de Willy ; rien armé. Rapport :
-  .planning/missions/2026-10-13-gouvernance-46-1-exec.md.
+  Pile resynchronisée et poussée le 2026-12-03 (46.1-execution 6f5bd294) ; reprise de la 46.1 au
+  rejeu du jalon 1 (nœud jalon1-r2 de la mission p461-exec), avant tout armement de G4. Rapport :
+  .planning/missions/2026-12-03-resync-gouvernance.md.
 progress:
   total_phases: 10
   completed_phases: 4
@@ -32,7 +32,7 @@ progress:
 Phase: 46.1 (Armement de G4 et G4′, INSERTED) — cadrée et planifiée le 2026-10-12 (mission `vf-dev-manager-p461-cadrage`, rapport `.planning/missions/2026-10-07-gouvernance-46-1-cadrage.md`) : `46.1-CONTEXT.md` (P461-D-01..17 ; P461-D-02 renverse en partie P46-D-02b), exigences ARMG-01..10, 18 plans (une vague par plan, ordre 14, 17, 01, 02, 03, 18, 04, 05, 06, 15, 07, 08, 09, 16, 10, 11, 12, 13), plan-check frais PASSED au tour 4 ; non exécutée. Arbitrages : Willy, AskUserQuestion session principale, 2026-10-07 (Q1-Q4) et 2026-10-12 (Q5).
 
 Phase précédente : 46 (Moteur — gates de clôture et verdicts hachés) — cadrée et planifiée le 2026-10-03 (mission `vf-dev-manager-p46-cadrage`, rapport `.planning/missions/2026-10-03-gouvernance-46-plan.md`) : `46-CONTEXT.md` (P46-D-01..19, plus 02a, 02b, 03a, 03b, 06a, 07a, 10a), exigences CLOT-01..12, 12 plans en 9 vagues, plan-check frais PASSED au tour 2 ; non exécutée. G3/G4 en `PreToolUse` sur `CLOTURE.md`/`SUMMARY.md` (pas de `TaskCompleted`, absent par défaut sur les modèles récents), G4′ sur `SubagentHandback` pour les workers et producteurs qui ont Bash, deux empreintes dans `VERDICT.md`, état `à clore`, plafond de 3 tentatives, canary de juge C-16, D1 = `FileChanged` + réconciliation par hash.
-Phase précédente : 45 (Moteur — hook central par rôle et gates d'écriture) — exécutée du 2026-09-30 au 2026-10-01 (10/10 plans), cinq gates ARMÉS en cascade le 2026-10-01 (G6+G5 `3d06e503`, G1 `bf6cfa87`, G7 `b6609fa6`, rôle `239df76d` ; G2 avertit), rejeu réel final 0 faux refus / 0 faux accept (`45-REJEU-FINAL.md`, `708debcb`), `planning-core` v2.9.0 sans release ; audit de sécurité final SECURED (4 tours, limites (z) à (al)) ; vérifiée 15/15 (GATE-15 validé par Willy sur la CI Linux de la PR #124) ; CLOSE le 2026-10-02, PR #124 ouverte, non mergée. Phase 44 : exécutée (5/5 plans), vérifiée PASSED (18/18 MOTR-01..18, `44-VERIFICATION.md`), corrigée en 8 lots après revue et audit, CLOSE dans le ROADMAP le 2026-09-28 (PR vers main ouverte, non mergée). Phases 42 et 43 : exécutées, vérifiées et CLÔTURÉES dans le planning (PR #108 et PR #111 mergées sur main le 2026-09-27). Revue code owner de Samuel toujours en attente sur les deux PR (contournement D-02bis).
+Phase précédente : 45 (Moteur — hook central par rôle et gates d'écriture) — exécutée du 2026-09-30 au 2026-10-01 (10/10 plans), cinq gates ARMÉS en cascade le 2026-10-01 (G6+G5 `3d06e503`, G1 `bf6cfa87`, G7 `b6609fa6`, rôle `239df76d` ; G2 avertit), rejeu réel final 0 faux refus / 0 faux accept (`45-REJEU-FINAL.md`, `708debcb`), `planning-core` v2.9.0 (renumérotée v2.11.0 à la resynchronisation sur origin/main du 2026-12-03) sans release ; audit de sécurité final SECURED (4 tours, limites (z) à (al)) ; vérifiée 15/15 (GATE-15 validé par Willy sur la CI Linux de la PR #124) ; CLOSE le 2026-10-02, PR #124 ouverte, non mergée. Phase 44 : exécutée (5/5 plans), vérifiée PASSED (18/18 MOTR-01..18, `44-VERIFICATION.md`), corrigée en 8 lots après revue et audit, CLOSE dans le ROADMAP le 2026-09-28 (PR vers main ouverte, non mergée). Phases 42 et 43 : exécutées, vérifiées et CLÔTURÉES dans le planning (PR #108 et PR #111 mergées sur main le 2026-09-27). Revue code owner de Samuel toujours en attente sur les deux PR (contournement D-02bis).
 **Last Activity:** 2026-10-03
 **Last Activity Description:** Cadrage et planification de la Phase 46 (mission `vf-dev-manager-p46-cadrage`) — arbitrages de Willy Q1 à Q9, AskUserQuestion session principale, 2026-10-03. Précédent : Exécution, armement, audit final et clôture de la Phase 45 (mission `vf-dev-manager-p45-exec`). Plus tôt : cadrage et planification de la Phase 45 (mission `vf-dev-manager-g45-20260929`) — voir `last_activity_desc` en frontmatter. Précédent : clôture de la Phase 44 (mission `mgr-44-reprise`). Dernier lot : correction de CLASSE lot 8 (quick 260928-vk9, CORRECTION MINIMALE, aucun nouveau tour de juges, gsd-verifier PASSED), commit `0c284e3`.
 
@@ -51,7 +51,7 @@ Précédent : correction ciblée lots 1+2 (quick task `260928-b4c`) : gardes F3/
 
 ## Session Continuity
 
-**Stopped At:** Phase 46.1 en exécution (mission `vf-dev-manager-p461-exec`), arrêtée au checkpoint 5b du plan 46.1-04 (rejeu réel 5b, repos de ~/BusinessFlow-Lab) en attente de Willy ; Phase 46 exécutée et vérifiée, non close (PR #136 non mergée).
+**Stopped At (2026-12-03) :** pile resynchronisée sur origin/main (rapport `.planning/missions/2026-12-03-resync-gouvernance.md`) ; reprise de la 46.1 au rejeu du jalon 1, avant l'armement de G4. Avant la resynchronisation : Phase 46.1 en exécution (mission `vf-dev-manager-p461-exec`), arrêtée au checkpoint 5b du plan 46.1-04 (rejeu réel 5b, repos de ~/BusinessFlow-Lab) en attente de Willy ; Phase 46 exécutée et vérifiée, non close (PR #136 non mergée).
 **Resume File (Phase 46.1) :** `.planning/missions/2026-10-13-gouvernance-46-1-exec.md` (exécution) ; cadrage : `.planning/missions/2026-10-07-gouvernance-46-1-cadrage.md`
 **Resume File (Phase 46) :** `.planning/missions/2026-10-03-gouvernance-46-plan.md`
 **Resume File (Phase 45) :** `.planning/missions/2026-09-30-gouvernance-45-exec.md`
@@ -125,6 +125,21 @@ est ton compartiment, rejoue le gate toi-même avec `--file .planning/workstream
 explicitement ; n'attends rien de la CI sur ce point.
 
 ### Decisions
+
+- **2026-12-03 — resynchronisation de la pile sur origin/main (mission vf-dev-manager-resync-gouv)**.
+  Arbitrages : Willy, AskUserQuestion session principale, 2026-12-03 (« Resync d'abord »), puis
+  autonomie complète, Willy, /vf-auto session principale, 2026-12-03. (1) **Merge, jamais rebase**,
+  sur le précédent consigné (ROADMAP l.79, arbitrage Willy, session principale, 2026-09-27) et les deux
+  merges déjà présents dans la 45. (2) **Renumérotation** (ROADMAP l.38, « jamais l'inverse ») :
+  `planning-core` Phase 45 v2.9.0 → **v2.11.0**, Phase 46 v2.10.0 → **v2.12.0** (main a publié ses
+  propres v2.9.0 et v2.10.0) ; entrées de `HOOKS-CONTRAT-SORTIE.md` : main garde #32, Phase 45 #33-#34,
+  Phase 46 #35-#38 ; artefacts historiques de phase non réécrits, correspondance dans les CHANGELOG.
+  (3) **`$PYX` propagé** aux 7 sites gouvernance (gate `check-python-isolation.sh` de main, hotfix H-1).
+  (4) **PR #262** (manifeste `check-agents` relu le 2026-12-03) intégrée dans la pile, décision head
+  sur délégation Willy, /vf-auto session principale, 2026-12-03. (5) Pushs en fast-forward avec le
+  compte picmakpro sans changer le compte gh actif (même décision). **À reprendre par la 46.1** :
+  `46.1-BASE.txt` a été mesurée avant la resynchronisation et n'admet aucune remesure (outil gelé)
+  — à trancher avant le rejeu du jalon 1 (voir le rapport de mission).
 
 - **2026-10-14 — décisions du manager de la mission d'exécution de la Phase 46.1
   (vf-dev-manager-p461-exec), renversables par Willy** : base de non-régression gardée malgré
@@ -222,7 +237,7 @@ explicitement ; n'attends rien de la CI sur ce point.
 
 ### Dette / à rafraîchir
 
-- **Manifeste daté de `check-agents` périmé le 2026-10-24** (`verifie_le` 2026-09-23 sur les six
+- **[RÉSOLU 2026-12-03 par la PR #262, intégrée dans la pile]** **Manifeste daté de `check-agents` périmé le 2026-10-24** (`verifie_le` 2026-09-23 sur les six
   listes, `valide_jours` 30 : frais jusqu'au 2026-10-23 inclus). La CI passe
   `--manifest-freshness=strict` : sans rafraîchissement des six listes (sources officielles relues,
   `verifie_le` redaté), les étapes `check-agents` de la CI rendront INDÉTERMINÉ (rc=3, étape rouge)

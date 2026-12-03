@@ -237,7 +237,7 @@
 - [x] **CLOT-12**: la spec moteur est amendée (§3.1, §5, §5.1, §10) avec date et canal ;
   `modele-cycles.md` porte les nouveaux gates, l'état `à clore`, les empreintes et les limites
   déclarées (P46-D-08) ; les suites tournent en CI Linux avec une mutation rouge tracée par garde ;
-  `planning-core` passe en v2.10.0 sans release ; `HOOKS-CONTRAT-SORTIE.md` et l'inventaire des
+  `planning-core` passe en v2.10.0 (renumérotée v2.12.0 à la resynchronisation sur origin/main du 2026-12-03) sans release ; `HOOKS-CONTRAT-SORTIE.md` et l'inventaire des
   hooks suivent (P46-D-08, P46-D-14, P46-D-17, P46-D-18).
 
 ### Moteur — armement de G4 et G4′ (Phase 46.1)
