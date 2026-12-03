@@ -1,0 +1,166 @@
+{
+  "doc": "Règles de réécriture R1-R14 (P90-D-06). Ordre = priorité : à chaque position, la première règle qui correspond gagne, balayage unique de gauche à droite. pattern = source de RegExp JavaScript sans drapeau ni référence arrière ; replace cite les captures par $1. Variables du module : VF_OPENCODE_ROOT (+ alias VF_PLUGIN_ROOT), VF_RUNTIME=opencode. R13 : OC-D-19 (OPENCODE_SESSION_ID, posé par OpenCode).",
+  "rules": [
+    {
+      "id": "R1",
+      "pattern": "\\.claude/agents/([a-z0-9-]+)-references/",
+      "replace": ".opencode/references/$1-references/",
+      "doc": "Références de module : un .md sous agents/ deviendrait un agent."
+    },
+    {
+      "id": "R2",
+      "pattern": "\\.claude/agent-memory/",
+      "replace": ".claude/agent-memory/",
+      "doc": "Mémoire d'agent conservée (OC-D-12, lue par check-method-budget.sh)."
+    },
+    {
+      "id": "R3a",
+      "pattern": "\\$\\{CLAUDE_CONFIG_DIR:-\\$HOME/\\.claude\\}",
+      "replace": "${OPENCODE_CONFIG_DIR:-$HOME/.config/opencode}",
+      "doc": "Dossier de configuration, forme à repli."
+    },
+    {
+      "id": "R3b",
+      "pattern": "\\$HOME/\\.claude/",
+      "replace": "$HOME/.config/opencode/",
+      "doc": "Dossier de configuration, forme $HOME."
+    },
+    {
+      "id": "R3c",
+      "pattern": "~/\\.claude/",
+      "replace": "~/.config/opencode/",
+      "doc": "Dossier de configuration, forme tilde."
+    },
+    {
+      "id": "R4",
+      "pattern": "\\.claude/",
+      "replace": ".opencode/",
+      "doc": "Dossier de lab ou de projet."
+    },
+    {
+      "id": "R5a",
+      "pattern": "\\$\\{CLAUDE_PLUGIN_ROOT(?::-[^}]*)?\\}/[a-z0-9-]+/scripts",
+      "replace": "${VF_OPENCODE_ROOT}/dist/scripts",
+      "doc": "Scripts d'un module : tous à plat sous dist/scripts."
+    },
+    {
+      "id": "R5b",
+      "pattern": "\\$\\{CLAUDE_PLUGIN_ROOT(?::-[^}]*)?\\}/([a-z0-9-]+)/references",
+      "replace": "${VF_OPENCODE_ROOT}/dist/references/$1-references",
+      "doc": "Références d'un module."
+    },
+    {
+      "id": "R5c",
+      "pattern": "\\$\\{CLAUDE_PLUGIN_ROOT:-",
+      "replace": "${VF_OPENCODE_ROOT:-",
+      "doc": "Racine du plugin, forme à repli."
+    },
+    {
+      "id": "R5d",
+      "pattern": "\\$\\{CLAUDE_PLUGIN_ROOT\\}",
+      "replace": "${VF_OPENCODE_ROOT}",
+      "doc": "Racine du plugin, forme accolades."
+    },
+    {
+      "id": "R5e",
+      "pattern": "\\$CLAUDE_PLUGIN_ROOT(?![A-Za-z0-9_])",
+      "replace": "$VF_OPENCODE_ROOT",
+      "doc": "Racine du plugin, forme nue."
+    },
+    {
+      "id": "R6",
+      "pattern": "AskUserQuestion",
+      "replace": "question",
+      "doc": "Outil de question."
+    },
+    {
+      "id": "R7a",
+      "pattern": "(?<![A-Za-z])Task\\(",
+      "replace": "subagent(",
+      "doc": "Appel de dispatch."
+    },
+    {
+      "id": "R7b",
+      "pattern": "outil Task",
+      "replace": "outil subagent",
+      "doc": "Prose : l'outil de dispatch."
+    },
+    {
+      "id": "R7c",
+      "pattern": "via Task",
+      "replace": "via subagent",
+      "doc": "Prose : via le dispatch."
+    },
+    {
+      "id": "R8",
+      "pattern": "(?<![A-Za-z])Agent\\(",
+      "replace": "subagent(",
+      "doc": "Appel de dispatch (prose)."
+    },
+    {
+      "id": "R9",
+      "pattern": "SendMessage",
+      "replace": "fin-de-tour",
+      "doc": "Pas de réveil par message sous OpenCode."
+    },
+    {
+      "id": "R10",
+      "pattern": "TaskStop",
+      "replace": "arrêt-de-tâche (sans objet sous OpenCode)",
+      "doc": "Pas d'arrêt de tâche sous OpenCode."
+    },
+    {
+      "id": "R11",
+      "pattern": "PushNotification",
+      "replace": "notification",
+      "doc": "Notification."
+    },
+    {
+      "id": "R12",
+      "pattern": "claude -p",
+      "replace": "opencode run",
+      "doc": "Exécution non interactive."
+    },
+    {
+      "id": "R13",
+      "pattern": "CLAUDE_CODE_SESSION_ID",
+      "replace": "OPENCODE_SESSION_ID",
+      "doc": "Identifiant de session (OC-D-19) : posé nativement par OpenCode."
+    },
+    {
+      "id": "R14",
+      "pattern": "(?<![A-Za-z0-9_-])(?:vibeflow-head|vf-dev-manager|vibeflow-design|vf-design-manager)(?![A-Za-z0-9_-])",
+      "replace": "vibeflow",
+      "doc": "Rôles composés dans l'agent primaire vibeflow (OC-D-04, OC-D-15)."
+    }
+  ],
+  "noticeTriggers": [
+    "Task(",
+    "outil Task",
+    "via Task",
+    "Agent(",
+    "SendMessage",
+    "TaskStop",
+    "PushNotification",
+    "vibeflow-head",
+    "vf-dev-manager",
+    "vibeflow-design",
+    "vf-design-manager"
+  ],
+  "residualTokens": [
+    ".claude/",
+    "~/.claude",
+    "$HOME/.claude",
+    "CLAUDE_PLUGIN_ROOT",
+    "CLAUDE_CONFIG_DIR",
+    "CLAUDE_PROJECT_DIR",
+    "CLAUDE_CODE_SESSION_ID",
+    "AskUserQuestion",
+    "Task(",
+    "Agent(",
+    "SendMessage",
+    "TaskStop",
+    "PushNotification",
+    "claude -p"
+  ]
+}
