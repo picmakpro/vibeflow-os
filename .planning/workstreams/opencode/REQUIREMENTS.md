@@ -15,45 +15,45 @@ par défaut, et aucune clé ne passe par le dépôt.
 
 ### Générateur d'artefacts OpenCode (Phase 90)
 
-- [ ] **OCED-01**: Un module autonome `plugin/opencode/` existe et suit les conventions du dépôt (`VERSION`,
+- [x] **OCED-01**: Un module autonome `plugin/opencode/` existe et suit les conventions du dépôt (`VERSION`,
   `module.json`, `CHANGELOG.md`, `README.md`). Tout ce que l'installation par `::path:plugin/opencode` doit livrer
   y vit, puisque ce canal ne livre que le sous-dossier. Les gates du dépôt qui énumèrent les modules l'acceptent
   sans exception ad hoc (OC-D-03).
-- [ ] **OCED-02**: Un convertisseur Node, sur le modèle de `plugin/_internal/runtime-adapter/agent-to-codex.mjs`,
+- [x] **OCED-02**: Un convertisseur Node, sur le modèle de `plugin/_internal/runtime-adapter/agent-to-codex.mjs`,
   génère sous `plugin/opencode/` les 12 agents, les 17 skills et les commandes `/vf-*` du preset `dev-audite`.
   Il ne génère rien hors périmètre (cockpit, bundles métier, statusline). La sortie est déterministe : deux
   exécutions donnent des fichiers identiques octet pour octet. L'ID de chaque skill est le nom de son dossier : tout
   dossier dont le nom diffère du `name` source est renommé à la génération (au minimum `planning-core` →
   `vf-planning` et `installer` → `vibeflow-install`), sans collision entre IDs générés (OC-D-06, OC-D-11).
-- [ ] **OCED-03**: Le frontmatter généré est en V2 natif. L'agent primaire porte `mode: primary`. Chaque agent
+- [x] **OCED-03**: Le frontmatter généré est en V2 natif. L'agent primaire porte `mode: primary`. Chaque agent
   `vf-internal: true` porte `mode: subagent` et `hidden: true`. Chaque agent a un `steps` borné. Aucun agent
   généré ne porte de `model` en dur : le choix du modèle appartient au profil (OC-D-06, OC-D-08, OC-D-04).
-- [ ] **OCED-04**: Les `permissions` de chaque agent généré sont ordonnées (la dernière règle gagne) et dérivées
+- [x] **OCED-04**: Les `permissions` de chaque agent généré sont ordonnées (la dernière règle gagne) et dérivées
   de ses `tools`, `disallowedTools` et `Agent(...)` d'origine. On trouve `subagent * deny` puis des `allow` ciblés
   pour les agents qui dispatchent, `subagent * deny` sans exception sur les feuilles, et `edit deny` sur les juges,
   suivi d'un seul `edit allow` sur leur dossier `.claude/agent-memory/<id>/`. Un test évalue l'effet final des
   règles pour chaque agent et le compare aux outils source (OC-D-06, OC-D-04, OC-D-12).
-- [ ] **OCED-05**: Le corps des agents, skills et commandes est réécrit : `.claude/` devient `.opencode/` (sauf
+- [x] **OCED-05**: Le corps des agents, skills et commandes est réécrit : `.claude/` devient `.opencode/` (sauf
   `.claude/agent-memory/`, conservé), AskUserQuestion devient `question`, Task/Agent devient `subagent`,
   SendMessage devient « finir son tour », et `CLAUDE_PLUGIN_ROOT` devient l'emplacement du plugin. Un comptage
   sur la sortie rend 0 occurrence propre à Claude Code hors d'une liste d'exceptions déclarée et justifiée ligne
   à ligne (OC-D-06, OC-D-12).
-- [ ] **OCED-06**: Un agent primaire `vibeflow` compose les rôles de `vibeflow-head` et `vf-dev-manager`. Il tient
+- [x] **OCED-06**: Un agent primaire `vibeflow` compose les rôles de `vibeflow-head` et `vf-dev-manager`. Il tient
   en 300 lignes au plus (ADR-029) et ne peut dispatcher que `vf-coder`, `vf-reviewer`, `vf-auditer` et les autres
   sous-agents explicitement autorisés. Un test calcule le graphe de dispatch depuis les permissions générées et
   exige une profondeur maximale de 2 pour tous les agents, chaîne design (`vibeflow-design` → `vf-design-manager`
   → `vf-crafter` / `vf-design-judge`) comprise. La forme aplatie de cette chaîne est tranchée au cadrage de la
   Phase 90 (OC-D-04).
-- [ ] **OCED-07**: Le corps de chaque sous-agent généré se termine par le contrat de fin : rapport typé en
+- [x] **OCED-07**: Le corps de chaque sous-agent généré se termine par le contrat de fin : rapport typé en
   **texte final**, aucun appel d'outil après le bloc typé, escalade par un rapport `blocked` en fin de tour. Un
   test vérifie sa présence sur chaque sous-agent et sa position finale (OC-D-04).
-- [ ] **OCED-08**: Les artefacts générés sont committés. Un gate de dérive régénère dans un dossier temporaire,
+- [x] **OCED-08**: Les artefacts générés sont committés. Un gate de dérive régénère dans un dossier temporaire,
   compare au contenu committé, puis sort en erreur en nommant chaque fichier divergent. Il est vert sur l'état
   committé, et rouge sur une retouche à la main comme sur une source modifiée sans régénération (OC-D-03).
-- [ ] **OCED-09**: `check-artifact-fidelity.sh` accepte une cible `opencode` en plus de `codex` et `kimi`. Il
+- [x] **OCED-09**: `check-artifact-fidelity.sh` accepte une cible `opencode` en plus de `codex` et `kimi`. Il
   vérifie la fidélité des descriptions des agents et skills générés à leur source et rougit sur une description
   altérée. Ses cas existants sont inchangés et restent verts (OC-D-06).
-- [ ] **OCED-10**: Le convertisseur a ses suites `node --test` et le gate de dérive sa suite bash. Toutes tournent
+- [x] **OCED-10**: Le convertisseur a ses suites `node --test` et le gate de dérive sa suite bash. Toutes tournent
   en CI Linux, sans dépendance GNU/BSD, et chaque garde est prouvée par une mutation rouge. Les sources Claude du
   périmètre sont lues, jamais écrites (empreinte avant/après identique), et les suites existantes de l'édition
   Claude restent vertes (OC-D-03, OC-D-06).
@@ -182,16 +182,16 @@ par défaut, et aucune clé ne passe par le dépôt.
 
 | Requirement | Phase | Décision | Status |
 |-------------|-------|----------|--------|
-| OCED-01 | Phase 90 | OC-D-03 | Pending |
-| OCED-02 | Phase 90 | OC-D-06, OC-D-11 | Pending |
-| OCED-03 | Phase 90 | OC-D-06, OC-D-08, OC-D-04 | Pending |
-| OCED-04 | Phase 90 | OC-D-06, OC-D-04, OC-D-12 | Pending |
-| OCED-05 | Phase 90 | OC-D-06, OC-D-12 | Pending |
-| OCED-06 | Phase 90 | OC-D-04 | Pending |
-| OCED-07 | Phase 90 | OC-D-04 | Pending |
-| OCED-08 | Phase 90 | OC-D-03 | Pending |
-| OCED-09 | Phase 90 | OC-D-06 | Pending |
-| OCED-10 | Phase 90 | OC-D-03, OC-D-06 | Pending |
+| OCED-01 | Phase 90 | OC-D-03 | Complete |
+| OCED-02 | Phase 90 | OC-D-06, OC-D-11 | Complete |
+| OCED-03 | Phase 90 | OC-D-06, OC-D-08, OC-D-04 | Complete |
+| OCED-04 | Phase 90 | OC-D-06, OC-D-04, OC-D-12 | Complete |
+| OCED-05 | Phase 90 | OC-D-06, OC-D-12 | Complete |
+| OCED-06 | Phase 90 | OC-D-04 | Complete |
+| OCED-07 | Phase 90 | OC-D-04 | Complete |
+| OCED-08 | Phase 90 | OC-D-03 | Complete |
+| OCED-09 | Phase 90 | OC-D-06 | Complete |
+| OCED-10 | Phase 90 | OC-D-03, OC-D-06 | Complete |
 | OCED-11 | Phase 91 | OC-D-03, OC-D-05 | Pending |
 | OCED-12 | Phase 91 | OC-D-01 | Pending |
 | OCED-13 | Phase 91 | OC-D-05 | Pending |

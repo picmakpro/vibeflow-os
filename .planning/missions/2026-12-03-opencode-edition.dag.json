@@ -162,7 +162,7 @@
       "scope": [
         "plugin/opencode"
       ],
-      "status": "ready"
+      "status": "done"
     },
     {
       "id": "revue-90",
@@ -172,7 +172,7 @@
         "exec-90"
       ],
       "scope": [],
-      "status": "blocked"
+      "status": "running"
     },
     {
       "id": "exec-91",
@@ -271,6 +271,16 @@
       ],
       "scope": [],
       "status": "blocked"
+    },
+    {
+      "id": "plancheck-91",
+      "step": "re-validation plans 91 après exec-90",
+      "stage": "",
+      "deps": [
+        "exec-90"
+      ],
+      "scope": [],
+      "status": "running"
     }
   ],
   "ws": "opencode"

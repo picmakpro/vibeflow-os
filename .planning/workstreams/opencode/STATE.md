@@ -5,7 +5,7 @@ milestone: opencode-v1.0
 milestone_name: « VibeFlow édition OpenCode : gouvernance souveraine, multi-fournisseurs »
 current_phase: 90
 current_phase_name: Générateur d'artefacts OpenCode
-status: "Phases 90, 91, 92 cadrées et planifiées (5 + 8 + 9 plans, plan-check PASSED), exécution de la 90 à lancer"
+status: "Phase 90 exécutée (5/5 plans, VERIFICATION passed), revue en cours ; 91 et 92 planifiées"
 created: 2026-12-03
 last_updated: "2026-12-03T00:00:00.000Z"
 last_activity: 2026-12-03
@@ -22,7 +22,7 @@ progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 22
-  completed_plans: 0
+  completed_plans: 5
   percent: 0
 ---
 
