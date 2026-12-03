@@ -172,6 +172,18 @@ TQ = tel quel · RÉ = réimplémenté · IMP = impossible (parade = repli dégr
   `.opencode/memory`, et tout chemin de donnée cité par un texte est celui qu'un script lit. Motif : 88 scripts
   copiés tels quels (OC-D-06), un seul jeu de chemins pour textes et scripts, pas d'état dupliqué à désinstaller.
 
+- **OC-D-22 — Trois arbitrages de la re-revue de la Phase 90** (manager, autonomie déléguée) :
+  (a) l'énoncé d'OC-D-21 est précisé : la garde `chemin-donnee` couvre **chaque famille déclarée dans `labData`**
+  (pas seulement `archive.allowlist`), chaque famille bornée par `/` ou fin de mot ; une donnée citée hors famille
+  déclarée est un résidu refusé ;
+  (b) cascade `$S` dans l'édition OpenCode : `${VF_OPENCODE_ROOT}/dist/scripts` est le **premier** candidat (le lab ne
+  porte pas de scripts propres sous OpenCode) ; `./.claude/scripts` n'est plus tenté en premier, pour qu'un poste qui a
+  aussi l'édition Claude n'exécute jamais en silence les scripts de l'autre édition ;
+  (c) les familles `.claude/{agents,skills,commands}` citées par les skills de **création ou de reconfiguration de lab**
+  (`vf-new-lab`, `vf-calibrate`, `vibeflow-install`, `vf-update`, `skill-creator`) restent hors périmètre v1 de
+  l'édition OpenCode : ces skills portent la bannière « moteur » (P90), la création d'agents/skills de lab sous
+  `.opencode/` est une limite déclarée au README, mesurée en Phase 93 (R26).
+
 ## 5. Profils de modèles (relevé du 2026-12-03, ids vérifiés sur l'API Venice, OpenRouter et models.dev)
 
 | Rôle | `venice` (défaut) | `openrouter` | `direct` |
