@@ -74,6 +74,20 @@ sous `<racine>/.opencode/` (idempotent, par empreinte) ; `VF_OPENCODE_ROOT` = do
 Toute modification d'une source du périmètre impose `npm --prefix plugin/opencode run generate` dans la même PR : le
 gate de dérive rougit sinon.
 
+## Gates
+
+- `bash plugin/opencode/scripts/check-opencode-drift.sh` (`npm --prefix plugin/opencode run check:drift`) : la sortie du
+  générateur égale `dist/`, octet et mode ; codes 0 vert, 1 dérive (`DERIVE <chemin>`), 2 usage, 3 indéterminé.
+- `bash plugin/opencode/scripts/check-opencode-dist.sh` (`npm --prefix plugin/opencode run check:dist`) : forme de `dist/` ;
+  14 refus nommés (`task`, `model`, `primaire`, `primaire-lignes`, `agent-lignes`, `steps`, `hidden`, `contrat-fin`,
+  `profondeur`, `skill-lignes`, `residu`, `exception-perimee`, `source-sans-cible`, `cle-api`), lignes
+  `REFUS <code> <chemin> — <détail>` ; mêmes codes de sortie.
+- `bash plugin/conductor/scripts/check-artifact-fidelity.sh --target opencode <artefact.md>` : verdict par champ sur la
+  conversion réelle ; exit 1 `description DIVERGENTE` si la description source diffère de son homologue de `dist/`, exit 3
+  si l'artefact est hors périmètre ou composé.
+- Chaque gate a sa suite à mutations (`tests/test-opencode-drift.sh`, `tests/test-opencode-dist.sh`, bloc O1-O8 de la suite
+  du gate de fidélité). Ces gates vivent dans le dépôt : la PR qu'ils jugent peut les modifier.
+
 ## Tests
 
 - `bash tests/test-opencode-node-suites.sh` — lance les `node --test` de `tests/*.test.mjs` (découverte par la CI).
