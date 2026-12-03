@@ -20,6 +20,12 @@
       "doc": "Dossier de configuration, forme à repli."
     },
     {
+      "id": "R3a2",
+      "pattern": "\\$\\{CLAUDE_CONFIG_DIR:-~/\\.claude\\}",
+      "replace": "${OPENCODE_CONFIG_DIR:-~/.config/opencode}",
+      "doc": "Dossier de configuration, forme à repli et tilde."
+    },
+    {
       "id": "R3b",
       "pattern": "\\$HOME/\\.claude/",
       "replace": "$HOME/.config/opencode/",
