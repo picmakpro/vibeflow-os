@@ -1,0 +1,216 @@
+// agents.mjs — conversion des agents du périmètre vers le format OpenCode V2 (P90-D-01..05, P90-D-10,
+// P90-D-11). Pure : reçoit textes et instantané, ne lit pas le disque. Les sous-agents sont dérivés de
+// leur source ; le primaire `vibeflow` est écrit à la main (gabarit) ; quatre sources sont composées.
+//
+// Convention des lignes d'exception (A-07) : `exceptionLines` = numéros de ligne (base 1) du fichier
+// GÉNÉRÉ ; la ligne protégée n'est pas réécrite. Une exception qui tombe sur une ligne PRODUITE par le
+// générateur (hors corps) lève `agents: exception hors corps (<chemin>:<ligne>)`.
+
+import { splitFrontmatter, rawDescriptionLine, fieldValue } from './frontmatter.mjs';
+import { parseToolsList, derivePermissions, formatPermissionsYaml, parsePermissionsYaml } from './permissions.mjs';
+import { rewriteText, needsNotice, assembleDocument } from './rewrite.mjs';
+
+function cmp(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+const DIGEST_FIELDS = [
+  'name',
+  'description',
+  'tools',
+  'disallowedTools',
+  'vf-internal',
+  'memory',
+  'skills',
+  'model',
+  'effort',
+  'omitClaudeMd',
+  'vf-requires',
+  'vf-mcp-consumer',
+  'vf-mcp-tools',
+  'vf-optional-agents',
+];
+
+// Allowlist `subagent` d'un agent généré (règle d'élagage A-08, calculée, jamais à la main).
+// sourceTargets : cibles de `Agent(...)` source, ou null (AGENT.md sans `tools:`). Rend { allow, pruned }.
+// Contrôle : égale topology.agents[id].allow (pour le primaire : l'union des sources doit y être incluse).
+export function computeAllow(id, sourceTargets, topology, perimeter) {
+  const generated = topology.agents;
+  const externals = new Set(topology.externals);
+  const renames = topology.renames || {};
+  const composed = new Set(Object.keys(perimeter.composed || {}));
+  const isPrimary = id === perimeter.primary;
+  const entry = generated[id];
+  if (!entry) throw new Error(`agents: agent ${id} absent de topology.json`);
+  const isLeaf = (t) => generated[t].allow.length === 0;
+  const classify = (raw) => {
+    const t = renames[raw] || raw;
+    if (composed.has(t)) return { t, keep: false, reason: 'compose' };
+    if (externals.has(t)) return { t, keep: true };
+    if (generated[t]) {
+      if (isPrimary || isLeaf(t)) return { t, keep: true };
+      return { t, keep: false, reason: 'elague-profondeur' };
+    }
+    return { t, keep: false, reason: 'hors-perimetre' };
+  };
+  const source = sourceTargets === null ? entry.allow.slice() : sourceTargets;
+  const kept = [];
+  const pruned = [];
+  for (const raw of source) {
+    const c = classify(raw);
+    if (c.keep) kept.push(c.t);
+    else pruned.push({ target: raw, reason: c.reason });
+  }
+  const computed = [...new Set(kept)].sort(cmp);
+  const declared = entry.allow;
+  if (isPrimary) {
+    const missing = computed.filter((t) => !declared.includes(t));
+    if (missing.length > 0) {
+      throw new Error(`agents: allowlist calculée ≠ topology.json pour ${id} (+[${missing.join(', ')}] −[])`);
+    }
+    for (const t of declared) {
+      if (!generated[t] && !externals.has(t)) throw new Error(`agents: cible inconnue ${t} dans topology.json pour ${id}`);
+    }
+    return { allow: declared.slice(), pruned };
+  }
+  const plus = computed.filter((t) => !declared.includes(t));
+  const minus = declared.filter((t) => !computed.includes(t));
+  if (plus.length > 0 || minus.length > 0) {
+    throw new Error(`agents: allowlist calculée ≠ topology.json pour ${id} (+[${plus.join(', ')}] −[${minus.join(', ')}])`);
+  }
+  return { allow: computed, pruned };
+}
+
+export function formatDigest(digest) {
+  return digest.map((d) => `${d.field}: ${d.status}${d.note ? ` — ${d.note}` : ''}`).join('\n');
+}
+
+// Traduit des numéros de ligne (base 1, fichier généré) en indices de corps ; refuse les lignes produites.
+function bodyProtected(exceptionLines, headerLines, bodyLines, distPath, descriptionLine) {
+  const prot = new Set();
+  for (const L of exceptionLines || []) {
+    if (L === descriptionLine) continue;
+    const idx = L - headerLines - 1;
+    if (idx < 0 || idx >= bodyLines) throw new Error(`agents: exception hors corps (${distPath}:${L})`);
+    prot.add(idx);
+  }
+  return prot;
+}
+
+const nonEmptyLines = (s) => s.split('\n').filter((l) => l.trim() !== '');
+
+// Convertit un sous-agent source (agents/*.md ou AGENT.md) en agent OpenCode V2.
+// Rend { text, digest, losses, pruned }.
+export function convertSubagent({
+  id,
+  sourceRel,
+  sourceText,
+  topology,
+  perimeter,
+  rewriter,
+  noticeTriggers,
+  templates,
+  exceptionLines = [],
+}) {
+  const entry = topology.agents[id];
+  if (!entry) throw new Error(`agents: agent ${id} absent de topology.json`);
+  const p = splitFrontmatter(sourceText);
+  const descLine = rawDescriptionLine(p, sourceRel);
+  const toolsStr = fieldValue(p, 'tools');
+  const disallowed = fieldValue(p, 'disallowedTools');
+  const parsed = parseToolsList(toolsStr);
+  const { allow, pruned } = computeAllow(id, toolsStr === null ? null : parsed.agents, topology, perimeter);
+  const { rules, losses } = derivePermissions({ id, tools: toolsStr, disallowedTools: disallowed, allow, isSubagent: true });
+
+  const fm = ['---', descLine, `mode: ${entry.mode}`];
+  if (entry.hidden) fm.push('hidden: true');
+  fm.push(`steps: ${entry.steps}`, ...formatPermissionsYaml(rules), '---');
+
+  const blocks = [];
+  if (needsNotice(sourceText, noticeTriggers)) blocks.push(templates.notice.trim());
+  const skills = fieldValue(p, 'skills');
+  if (Array.isArray(skills) && skills.length > 0) {
+    blocks.push(`Skills à charger avec l'outil \`skill\` avant de répondre : ${skills.join(', ')}`);
+  }
+  const headerLines = fm.length + blocks.reduce((n, b) => n + b.split('\n').length + 1, 0);
+  const bodyLines = p.body.split('\n').length;
+  const prot = bodyProtected(exceptionLines, headerLines, bodyLines, `agents/${id}.md`, 2);
+  const body = rewriteText(p.body, rewriter, prot).replace(/\n+$/, '');
+  const text = assembleDocument({
+    frontmatter: fm.join('\n'),
+    blocks,
+    body: `${body}\n\n${templates.endContract.trim()}\n`,
+  });
+
+  const has = (k) => p.fields[k] !== undefined;
+  const digest = DIGEST_FIELDS.map((field) => {
+    if (!has(field)) return { field, status: 'ABSENT', note: '' };
+    switch (field) {
+      case 'name':
+        return { field, status: 'PRESERVED', note: "l'identifiant est le nom du fichier généré" };
+      case 'description':
+        return { field, status: 'PRESERVED', note: 'ligne source recopiée octet pour octet' };
+      case 'tools': {
+        const extra = [];
+        if (losses.length > 0) extra.push(`pertes : ${losses.join(', ')}`);
+        if (pruned.length > 0) extra.push(`élagué : ${pruned.map((x) => `${x.target} (${x.reason})`).join(', ')}`);
+        return {
+          field,
+          status: 'MAPPED',
+          note: `source "${toolsStr}"${extra.length ? ` (${extra.join(' ; ')})` : ''} cible permissions "${rules.length} règles"`,
+        };
+      }
+      case 'disallowedTools':
+        return { field, status: 'MAPPED', note: `source "${disallowed}" cible permissions "refus d'édition et mémoire d'agent"` };
+      case 'vf-internal':
+        return { field, status: 'MAPPED', note: `source "${fieldValue(p, 'vf-internal')}" cible hidden "${entry.hidden ? 'true' : 'false'}"` };
+      case 'memory':
+        return { field, status: 'DEGRADED', note: "injection par le plugin (91) ; chemin .claude/agent-memory/<id>/ conservé" };
+      case 'skills':
+        return { field, status: 'DEGRADED', note: 'préambule de corps (skills à charger avec l\'outil skill)' };
+      case 'model':
+      case 'effort':
+        return { field, status: 'LOST', note: 'profil de modèle (aucun model dans les agents générés)' };
+      default:
+        return { field, status: 'LOST', note: 'sans équivalent sous OpenCode' };
+    }
+  });
+  return { text, digest, losses, pruned };
+}
+
+// Contrôle de forme d'un agent généré. Rend [{ code, detail }] (vide = conforme).
+// codes : task, model, mode, steps, hidden, lignes, contrat-fin. opts.endContract : gabarit du contrat de fin.
+export function checkAgentForm(id, text, entry, opts = {}) {
+  const out = [];
+  const p = splitFrontmatter(text);
+  let rules = [];
+  try {
+    rules = parsePermissionsYaml(p.fmLines);
+  } catch {
+    rules = [];
+  }
+  if (rules.some((r) => r.action === 'task') || p.fmLines.some((l) => /^\s*- action: task\s*$/.test(l))) {
+    out.push({ code: 'task', detail: `${id} : règle d'action task (ignorée en silence par OpenCode)` });
+  }
+  if (p.fields.model !== undefined) out.push({ code: 'model', detail: `${id} : clé model au frontmatter` });
+  if (fieldValue(p, 'mode') !== entry.mode) {
+    out.push({ code: 'mode', detail: `${id} : mode ${fieldValue(p, 'mode')} ≠ ${entry.mode}` });
+  }
+  const steps = fieldValue(p, 'steps');
+  if (typeof steps !== 'string' || !/^[1-9][0-9]*$/.test(steps)) {
+    out.push({ code: 'steps', detail: `${id} : steps absent ou non entier > 0` });
+  }
+  if (entry.hidden === true && fieldValue(p, 'hidden') !== 'true') {
+    out.push({ code: 'hidden', detail: `${id} : hidden: true attendu` });
+  }
+  const lineCount = text.split('\n').length - (text.endsWith('\n') ? 1 : 0);
+  if (lineCount > 300) out.push({ code: 'lignes', detail: `${id} : ${lineCount} lignes > 300` });
+  if (entry.mode === 'subagent') {
+    if (typeof opts.endContract !== 'string') throw new Error('agents: checkAgentForm exige opts.endContract pour un sous-agent');
+    const want = nonEmptyLines(opts.endContract);
+    const got = nonEmptyLines(text).slice(-want.length);
+    const same = got.length === want.length && got.every((l, i) => l === want[i]);
+    if (!same) out.push({ code: 'contrat-fin', detail: `${id} : contrat de fin absent ou non final` });
+  }
+  return out;
+}
