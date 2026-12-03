@@ -1,5 +1,164 @@
 # CHANGELOG — dev-orchestrator
 
+## [v2.31.1] — 2026-11-05 (fin de tour inerte) — non publiée
+
+**Patch.** Correctif des workers orphelins des 3-5 novembre : un agent qui rend la main pendant qu'une commande Bash tourne en fond (bascule automatique du timeout comprise) reste vivant sans que personne ne l'arrête. `TaskStop` ajouté au champ `tools:` et une ligne de règle ajoutée, avec renvoi vers `conductor/references/team-kernel.md` § Fin de tour inerte (source unique) : vf-coder, vf-dev-manager, vf-reviewer, vf-auditer ; mission-flow.md §Pattern I corrigé (un manager ne peut pas arrêter son enfant). Arbitrages Samuel, AskUserQuestion session principale, 2026-11-05 : « Mandat maintenant » (correctif) ; hook `SubagentStop` « Plus tard, en spike » (`.planning/BACKLOG.md`).
+
+## [v2.31.0] — 2026-11-03 (un manager par phase) — non publié
+
+**Minor** (doctrine + option ; aucune release racine, elle sera groupée). Règle de Samuel (session principale Claude Code, 2026-11-03) : « la regle est de parallèliser le plus possible, pas de regle "1 seul manager" on lance autant d'agent et sous agent qu'on peut. Plusieur worktree peuvent etre necessaire » ; arbitrage (AskUserQuestion, session principale, 2026-11-03) : « Un verrou par phase (Recommandé) ».
+
+- **`head-governance.md` §2** : la décision D-02 (« un manager à la fois ») est amendée ; un verrou par phase, chaque mandat de
+  manager porte `--ws <sujet> --phase <N>`. **`mission-flow.md`** et **`mission-cross-team.md`** suivent.
+- **`check-mission-exit.sh --phase <N>`** : E1 et l'identité d'E7 jugent le verrou de la phase (`status --ws --phase`).
+
+## [v2.30.0] — 2026-10-29 (phases proposées, gate architecture) — publiée dans v2.74.0
+
+**Minor** (Phase 60, ARCG-01, ARCG-03, ARCG-04, ARCG-05, ARCG-09 ; mandat Samuel, /vf-auto session principale, 2026-10-29) :
+
+- **Porte « phase proposée » de `vf-coder`** : avant `gsd-plan-phase` puis `gsd-execute-phase`, il constate le marqueur de l'étape par `check-phase-validation.sh --phase <N>` ; code 1 → rapport typé `blocked` avec un finding `action: ask-user`, aucune brique lancée ; code 3 avec `marqueur=introuvable` sur la ligne `BILAN` (étape absente du ROADMAP) → une ligne au rapport et le cycle continue, SEUL résultat indéterminé qui laisse passer (P60-D-15, arbitrage Samuel, AskUserQuestion session principale, 2026-10-29) ; tout autre code 3, code 64 et code 5 → `human_needed`; un mandat sans numéro d'étape n'appelle pas le script. `vf-dev-manager.md` n'est pas modifié.
+- **Étape 0 bis de `vf-auto`** : même contrôle avant la boucle du moteur direct `gsd-autonomous` ; une étape proposée empêche le démarrage ; `marqueur=introuvable` : une ligne et l'étape entre dans la boucle ; tout autre code 3, code 64 et code 5 : arrêt. Limite écrite : une étape ajoutée pendant la boucle n'est pas interceptée. Au dispatch de l'équipe, aux postes `product` et `dev`, le brief porte `Phases ajoutées : proposées`.
+- **§5 de `product-routing.md`** : devant une intention de découpage, aux postes `product` et `dev` et seulement si `.planning/BRIEF.md` existe, le head consulte `check-architecture.sh` ; code 1 → une phrase et halte, demande réitérée servie avec override tracé ; poste `solo` inchangé. `AGENT.md` ne gagne aucune ligne (ligne-pointeur prolongée).
+- **Champ de brief `Phases ajoutées`** (`mission-contracts.md` §Brief de mission) : consigne de pose de « proposée » lue par `vf-dev-manager` (`vf-validation.sh propose`) ; absent → aucun marqueur. Risque résiduel écrit (fail-open) ; la pose par le manager n'est prouvée que par le texte et le lien manager → contrat, pas par exécution (dette ouverte).
+- **Test T45** (`test-dev-orchestrator.sh`) : ablation par clause, ordre, inversions (code 1, BRIEF, poste solo, et mutants qui font passer un indéterminé autre que `marqueur=introuvable` ou bloquer la phase introuvable), commande citée jouée contre le gate réel, liens vers les scripts du conductor.
+- Instructions : `AGENT.md` 33, `vf-coder.md` 23 (baseline 23, marge consommée), `vf-dev-manager.md` 46 ; aucune valeur de baseline relevée.
+- **Correction de revue (2026-10-29)** : `<N>` défini comme le numéro du titre `### Phase <N>:` du ROADMAP (ni nom de dossier, ni identifiant de plan) dans `vf-coder` et `vf-auto` ; « tout autre code (5, 64, 126, 127, …) arrête » ; un code non nul de `vf-validation.sh propose` est un bloqueur remonté à l'humain (`mission-contracts.md` §Champ `Phases ajoutées`).
+
+
+## [v2.29.1] — 2026-10-29 (gsd-run.sh sans HOME) — publiée dans v2.73.1
+
+**Patch** (relecture adverse de la release v2.72.0 ; pas d'issue liée ; publiée dans v2.73.1) :
+
+- **`scripts/gsd-run.sh` rend 64, non 1, quand `HOME` est absent** : `${CLAUDE_CONFIG_DIR:-$HOME/.claude}` plantait sous `set -u` (`HOME: unbound variable`, rc 1) alors que l'en-tête documente 64 pour tout défaut d'outillage. Le répertoire user est désormais dérivé une fois (`CLAUDE_CONFIG_DIR`, sinon `$HOME/.claude`) ; sans l'un ni l'autre (absents ou vides), le candidat scope user est sauté, jamais remplacé par un `/.claude/...` à la racine du disque, et le message 64 le signale. Deux scénarios ajoutés à `test-gsd-run.sh` (HOME non exporté, HOME vide ; six assertions) : 30/0.
+
+## [v2.29.0] — 2026-10-27 (redirection du poste product) — publiée dans v2.73.0
+
+**Minor** (Phase 59, PRDT-07) :
+
+- **Le head lit le poste et oriente vers `/vf-product`** : `vibeflow-head` lit le poste par `vf-role.sh get` ; au poste `product`, une intention de dev n'est plus dispatchée, il dit pourquoi en une phrase et oriente vers `/vf-product` (une demande explicite réitérée est servie : un poste est une vue, pas un droit) ; aux postes `solo` et `dev`, une intention produit fait proposer `/vf-product`. Poste illisible (codes 1, 5, 64) : une phrase bruyante et une seule question, aucun repli silencieux sur `solo`.
+- **Nouvelle référence `references/product-routing.md`**, chargée à la demande ; `AGENT.md` ne gagne qu'une ligne-pointeur dans le garde-fou premier usage (avant FIRST-02), une ligne de Carte d'intention et une ligne de Références. Instructions d'`AGENT.md` inchangées (33).
+- **Carte exhaustive et index** : ligne `vf-product` dans `intent-routing.md`, ligne `product-routing.md` dans `_index.md`.
+- **Test T44** (`test-dev-orchestrator.sh`) : présence et ordre du pointeur, contenu de la référence, ligne de carte, index et Références, avec sept mutants d'ablation et d'ordre.
+- **Correction ciblée de la revue 59 (F5, F6 ; pas de nouveau bump)** : `product-routing.md` §2 dit aussi, au poste `product`, que le head ne redirige pas vers `/vf-product` quand le skill est absent et comment poser le module `proposable:false` (installation nominale qui nomme `product-team-bundle`). T44 garde désormais les clauses sémantiques de §2 et §3 dans leur section (« ne lance aucune équipe », demande explicite réitérée, « Aucun refus mécanique », skill absent), avec un mutant d'ablation par clause et un mutant d'inversion de sens.
+
+## [v2.28.5] — 2026-10-29 (gsd-run.sh, scope dérivé, doctrine d'attente, description vf-dev) — publiée dans v2.72.0
+
+**Patch** (#47, #165, #81, #154 point 2 ; correctifs hors feuille de route) :
+
+- **`scripts/gsd-run.sh`, lanceur de gsd-tools appelable par chemin** (#47, 489ad6bd, 3b3389e9, bf6fffbf) : `gsd_run` n'existe que dans le préambule des workflows GSD, pas dans le bash d'un agent. Le script résout le moteur (`GSD_TOOLS`, `./.claude/gsd-core`, scope user, `PATH` en dernier), transmet les arguments tels quels et rend 64 sur défaut d'outillage ; le candidat `<racine>/gsd-core` nu reste exclu (ADR-070). Suite `test-gsd-run.sh`. `vf-dev-manager` (point 5) appelle `"$S"/gsd-run.sh config-set …` et relit la valeur écrite par `gsd-run.sh config-get` (même `--ws`, donc le `config.json` que le moteur a réellement choisi, `active-workstream` compris) : tout résultat autre que `false` pour les deux clés (rc 64, rc non nul, autre valeur) rend `human_needed`, plus de repli best-effort. `mission-contracts.md` §Seuil de bascule renvoie au script ; le README du module le liste.
+- **`ensure-deps.sh` dérive le scope projet** (#165, 99f49bc2) : sans `VF_SCOPE`, un moteur installé dans `<racine>/.claude/gsd-core` fait lire et écrire au même endroit (`SCOPE=project`, message stderr au seul point d'install) au lieu de poser une seconde copie dans `~/.claude`. `VF_SCOPE` explicite reste prioritaire, une valeur invalide reste rejetée. Cinq cas T2b-165. Superpowers suit le même scope dérivé.
+- **`references/mission-flow.md`, doctrine d'attente** (#81, d13e8a19, be9f0a9c) : trois invariants (jamais de boucle shell d'attente sur un worker ; poll borné et temporisé, forme canonique unique ; attente non bornable remontée) et heartbeat à chaque réveil du manager, en remplacement de « à chaque itération d'une boucle d'attente » (D-33-E). En attendant un worker ou un poll, le manager enchaîne des temporisations bornées successives (une par appel d'outil, ≤ 600 s, donc < `STALL_WINDOW` < TTL) et bat le heartbeat à chaque réveil : le verrou reste frais sur une cadence indépendante des `dag.sh mark`, sans boucle shell (le motif de D-33-E est ainsi rétabli). Test T81 : scanner des blocs de code livrés, qui juge la garde du `sleep` et une borne en sortie d'échec effective.
+- **Description de `vf-dev` élargie** (#154 point 2, partie description seule ; 7ec396d9) : elle couvre les demandes de dev précises (« ajoute X », « corrige Y ») sur un projet piloté par GSD ; copie du manuel alignée. Le hook d'aiguillage reste hors périmètre.
+
+## [v2.28.4] — 2026-10-23 (tableau des signaux de démarrage aligné) — publiée dans v2.71.2
+
+**Patch** (#160 ; release patch préparée sur demande de la session principale, 2026-10-23 ; publiée dans v2.71.2) :
+
+- **Tableau « Signaux de démarrage » de `AGENT.md` aligné sur le texte réel des hooks** (#160, 2a79238e) ; la ligne `[ledger-absent]` décrit ses deux branches (avec archive : `restore-requirements-ledger.sh` ; sans archive : recréer le ledger manuellement).
+
+## [v2.28.3] — 2026-10-23 (bootstrap vers /vf-dev, clés VibeFlow de check-gsd-config) — publiée dans v2.71.1
+
+**Patch** (correctifs #157 à #161 ; release patch unique couvrant #157 à #161 : arbitrage Samuel, AskUserQuestion session principale, 2026-10-23 ; publiée dans v2.71.1) :
+
+- **Le bootstrap oriente vers `/vf-dev`** (#160, issue #154 point 1) : `check-dev-bootstrap.sh` ne nomme plus de geste `gsd-*` à la session. Chaque item garde son constat et porte un geste en langage courant (« configurer le moteur », « cartographier le code », « planifier l'étape ») ; l'orientation est `→ propose /vf-dev pour : <gestes> (confirmation requise)` (états 1 et 2) ou `→ /vf-dev (cadrage, plan, état).` (état 3). Le hook propose, il ne déclenche rien. Suite `test-check-dev-bootstrap.sh` étendue.
+- **`check-gsd-config.sh` épargne les clés propres à VibeFlow** (#161, issue #154 point 3) : liste blanche en dur `VF_OWN` (`profile`, `planning_version`, `scope`, `type`, `domain`, `domain_extension`, `options`, `compartments`, `memory_bridge`, `vf_runtimes`, `vf_roles`), chaque entrée citant sa source ; ces clés ne sont plus signalées `UNKNOWN_BLOCK` sur un lab sain. Seconde exception nommée au « jamais en dur » avec `engineExtra` ; le cas 38 de `test-check-gsd-config.sh` la tient dans les deux sens. Le moteur peut garder son propre avertissement (amont, hors de ce gate).
+- **`references/mission-flow.md`** (#159, #58) : le refus `not-at-lab-root` du verrou couvre tout verbe qui écrit, lab plat comme partitionné.
+
+## [v2.28.2] — 2026-10-16 (clé `roles`, Phase 58)
+
+**Patch** (métadonnée de module seule, aucun script modifié ; décisions P58-D-01..14 : arbitrage Samuel,
+AskUserQuestion session principale, 2026-10-16 ; niveau P58-PL-14 ; sans release dans la phase (P58-D-20), publiée dans v2.71.0 ; renumérotée v2.28.1 → v2.28.2 au rebase sur v2.70.1, qui a publié v2.28.1) :
+
+- **`module.json`** : la clé `roles: ["dev"]` (P58-D-06) rend le module invisible au poste `product`, au catalogue et à
+  `install --all` avec poste. Un module nommé explicitement s'installe toujours : un poste est une vue, pas un droit.
+- Sans release dans la phase (P58-D-20).
+
+## [v2.28.1] — 2026-10-20 (isolation de l'interpréteur Python, hotfix H-1) — publiée dans v2.70.1
+
+**Patch** (correctif de sécurité H-1, audit Phase 58 ; hotfix décidé par arbitrage Samuel, AskUserQuestion session principale, 2026-10-20 ; publiée dans v2.70.1) :
+
+- **`scripts/check-hook-paths.sh`**, **`inject-mcp-tools.sh`** : leurs appels passent par `vf_python`, désormais isolée (`-I`, `plugin/_internal/lib/vf-portable.sh`). `python3 -c`/`python3 -` mettent le dossier courant en tête de `sys.path` : un `json.py` posé à la racine d'un lab cloné était importé et exécuté. `-I` (mode isolé) corrige ; témoin par site `scripts/tests/test-python-isolation-sites.sh` et gate `scripts/check-python-isolation.sh` (racine du dépôt).
+
+## [v2.28.0] — 2026-10-10 (verrou de driver par compartiment : gate de sortie et doctrine, Phase 57)
+
+**Minor** (comportement neuf du gate de sortie et de la doctrine de dispatch, DLWS-04..06 ; arbitrages P57-D-34,
+D-36 et D-37 ratifiés par Samuel, AskUserQuestion session principale, 2026-10-10 ; publiée dans v2.70.0, P57-D-30) :
+
+- **`scripts/check-mission-exit.sh`** : l'option `--ws <sujet>` désigne le compartiment dont le verrou est jugé
+  (E1, identité d'E7, surcharge d'E4). Un lab partitionné sans `--ws` est INDÉTERMINÉ (E1) ou exit 4
+  (`--budget-snapshot`), jamais un vert ; lab plat inchangé. `--ws` est aussi transmis à `check-method-budget.sh`
+  dans E7 et dans `--budget-snapshot` (sans quoi E7 rendait « ARCHIVAGE NON TENTÉ » hors `GSD_WORKSTREAM`). Suite neuve
+  `scripts/tests/test-check-mission-exit-ws.sh` (61 assertions, mutants 7/7 tués) ; `test-dev-orchestrator.sh` 279 OK / 0 KO (T37 et T38 inclus).
+- **`references/mission-flow.md`** : nouvelle section « Verrou par compartiment » (acquire, snapshot, `dag.sh init`,
+  heartbeat, register / close, release, tous avec `--ws`, `takeover` avec l'option de cible du `hint` du refus, le refus nommé `not-at-lab-root` : lancer les verbes depuis la racine du lab, P57-D-39, et un `GSD_SESSION_KEY` distinct par session) ;
+  `references/mission-cross-team.md` et `references/head-governance.md` alignés : « un manager par compartiment », avec
+  sa limite (allowlists d'agents, pas verrou), et le paragraphe « Extension non livrée » remplacé par « mécanisme
+  livré (Phase 57) » ; `references/intent-routing.md` : l'intention « reprends le sujet X » passe `--ws X` aussi sur chaque verbe du verrou.
+- **Prompts** : `agents/vf-dev-manager.md` (250 lignes, instructions 46/46), `agents/vf-coder.md` et
+  `agents/vf-reviewer.md` renvoient au protocole à instructions constantes (budget d'instructions tenu).
+
+- **Dette soldée avant la PR (2026-10-12)** (arbitrage Samuel, AskUserQuestion session principale, 2026-10-12 ;
+  P57-D-40 : rattachée à cette version, publiée dans v2.70.0, sans bump) :
+  - **C1** (`fc763a72` RED EW-SRC, `dcba414d` GREEN) : `scripts/check-mission-exit.sh` préfère le module conductor voisin
+    quand le gate est dans le dépôt source (plus de « génération du verrou : ? » causée par un `driver-lock.sh` d'avant la phase).
+  - **`references/mission-flow.md`** : précision de prose (R-4) ; un ANCIEN verrou périmé rend le même `reason`
+    `stale-requires-takeover` avec un `hint` `recover` à exécuter tel quel, et `legacy-lock-held` peut aussi surgir juste après la pose.
+  - **2026-10-13** (arbitrage Samuel, AskUserQuestion session principale, 2026-10-13 ; P57-D-49, P57-D-45) :
+    `takeover --ws` refuse lui aussi devant un ancien verrou : le refus est celui d'`acquire` dans le même état (vivant :
+    `legacy-lock-held`, `hint` `release --owner=…` ; périmé : `stale-requires-takeover`, `hint` `recover`), à exécuter tel qu'il est rendu ;
+    `mission-flow.md` dit la progression du watchdog (`progress_epoch` ou commit le plus récent des worktrees du dossier git commun) et sa limite.
+
+## [v2.27.1] — 2026-10-08 (carte d'intention : choix du planning, Phase 41.2)
+
+**Patch** (routage, PR #130) :
+
+- **`references/intent-routing.md`** :
+  - « démarrer un projet » et « onboarde ce codebase » enchaînent sur `vf-split-planning` à la fin de
+    l'initialisation.
+  - Nouvelle intention : « on sera plusieurs sur ce lab / sépare le planning en sujets ».
+  - Nouvelle intention : « reprends / travaille sur le sujet X ». Le sujet X est passé explicitement dans le mandat
+    de l'équipe dispatchée (P412-D-10).
+
+## [v2.27.0] — 2026-10-06 (emprunts Pocock : cadrage, revue, frontière de phase, Phase 41.4)
+
+**Minor** (comportements neufs, POCK-01 à POCK-04, POCK-06) :
+
+- **`references/mission-flow.md` §Pattern F, frontière de questions** (POCK-01, P414-D-08) : un cadrage
+  pose toute sa frontière en un tour (une recommandation par question, un fait ne se demande jamais à
+  l'humain, `AskUserQuestion` groupé par zone) ; fin de cadrage = frontière vide. Une seule voix :
+  `head-governance.md` §1, `intent-routing.md`, `AGENT.md` (« une question courte » resserré en
+  renvoi) et `vf-dev-manager.md` y renvoient au lieu de la recopier (P414-D-12).
+- **`references/head-governance.md` §3** (POCK-03) : frontière de phase à la sortie d'un geste ou d'une
+  mission (continuer, clear, handoff, sous-agent, compact) et ligne « moins cher la prochaine fois » ;
+  le décompte devient « sept contrôles » (E1 à E7). E3 y est décrit comme le gate réel (merge-danger call conforme, MANQUE ou
+  INDÉTERMINÉ).
+- **`agents/vf-reviewer.md`, `references/mission-contracts.md` §Étage revue** (POCK-04, P414-D-05,
+  P414-D-07, P414-D-20, P414-D-22) : revue à deux axes, Standards et Spec (contre le PLAN de
+  l'étape), en parallèle, un `review_path` distinct par axe. Règle finale, écrite une seule fois au
+  contrat : un axe est `passed` sans finding bloquant ni majeur (seuil d'un axe, D-20) ; un axe Spec
+  `skipped` (revue d'implémentation d'une mission design, sans PLAN, nœud `revue:écran-X`) sort de la
+  conjonction, le statut global se calcule sur les axes jugés ; aucun axe jugé, ou un axe attendu non
+  produit, ou un PLAN attendu absent du brief (`revue-N`/`join-N`) → `blocked` (D-22, ratifiée par
+  Samuel). Remplace le verdict unique « PASS / correctifs requis ». La sonde réelle est jouée dans
+  les deux sens et consignée dans `41.4-SONDE-POCK04.md` (P414-D-07 étendue par P414-D-21) ; limite :
+  elle exerce la définition de l'agent du worktree, pas l'agent installé.
+- **`scripts/check-mission-exit.sh` E3** (POCK-06, P414-D-11) : lit la section `## Merge-danger call`
+  du corps de PR (Porte sens unique / double sens, Rayon d'explosion d'au moins 10 caractères) ;
+  issues SAIN, MANQUE nommé, INDÉTERMINÉ. Contenu discriminé : section absente, répétée (titre exact
+  en double), Porte absente, invalide, répétée ou contradictoire ; seuil compté en caractères, blancs
+  exclus ; une section dans un bloc de code ou un commentaire HTML n'existe pas ; une erreur de
+  l'analyseur tombe en INDÉTERMINÉ, jamais lue « Porte absente ».
+- **`references/docs-flow.md`** (POCK-02) : régime du glossaire de domaine du lab (`docs/_transverse/`),
+  exception « pendant le cadrage ».
+- **Tests** : `test-dev-orchestrator.sh` T39 à T43 (ancres de doctrine, 39 mutants discriminants) ;
+  `test-check-mission-exit.sh` 135 assertions (cas 44 à 75), 35 lignes « TUE » (mutants E3a à E3z,
+  E3x, E3x2, E15, E18, contrôle de portabilité awk). E3 donne le même verdict sous BWK awk et sous
+  mawk : la fence indentée de 0 à 3 espaces se retire par une boucle explicite (`strip3`), jamais par
+  un quantificateur répété ni un intervalle ; la ligne « Rayon d'explosion » hors section et « Porte »
+  invalide + valide rendent MANQUE (cas 73, 74).
+- **`skills/vf-dev`, `skills/vf-auto`** : `vf-invocation: model` (POCK-07, classe vérifiée par
+  `check-skills.sh --callers-root`).
+
 ## [v2.26.0] — 2026-10-01 (contrôle E7 de fin de mission, Phase 41.3)
 
 **Minor** (nouveau contrôle de sortie) :

@@ -30,6 +30,8 @@ memory: project
 
 ## Garde-fou premier usage (first-use)
 
+> **Poste product** — la ligne « Poste : X » du démarrage de session, confirmée par `vf-role.sh get`, décide de la porte : au poste `product`, ou devant une intention produit (brief, PRD, critères d'acceptation), lire d'abord `.claude/agents/dev-orchestrator-references/product-routing.md`, qui prime sur la proposition d'init ci-dessous. Aux postes `product` et `dev`, devant une intention de découpage (ajouter, insérer ou découper une étape, ouvrir une milestone), lire aussi sa §5 : gate architecture, phases proposées.
+
 **Avant de router toute intention de dev structurante** (« code », « planifie », « teste »,
 « débugge »… — les gestes qui supposent un projet cadré), je vérifie que le projet est initialisé.
 
@@ -69,6 +71,7 @@ dominants :
 | on est où / next / la suite | lecture ROADMAP/STATE + ma proposition de next step |
 | mets à jour la doc / la doc est fausse / documente ce module | `Task(vf-dev-manager)` (confirmation) — doctrine `docs-flow.md` ; intègre une spec/plan écrit → doctrine `ingestion-flow.md` |
 | design / UI / c'est moche / la DA | skill `vf-design` (module design-orchestrator) |
+| brief produit / PRD / exigences / critères d'acceptation | skill `vf-product` (module product-team-bundle) → agent `vibeflow-product` |
 | mission multi-étapes / « étapes 3 à 5 » / build+test+revue combinés | `Task(vf-dev-manager)` — règle d'échelle : `head-governance.md` §1 |
 
 > **Intentions hors module** : conformité du lab (agents, densité) → `/vf-audit` (validator,
@@ -92,24 +95,27 @@ dominants :
   (doctrine machine-enforced, ADR-031, voir `GSD-PIPELINE.md`).
 - **« La doc » désigne quatre familles distinctes** — produit (`gsd-docs-update`), code
   (`gsd-map-codebase`), savoir (`gsd-extract-learnings`), entrée (`ingestion-flow.md`). Je tranche
-  sur le contexte du geste qui vient de se fermer, et je pose une question courte quand la
-  formulation est creuse. Régimes de confirmation et déclencheurs : `docs-flow.md` (on-demand).
+  sur le contexte du geste qui vient de se fermer, et, quand la
+  formulation est creuse, je pose la question selon la frontière de questions (`mission-flow.md` §Pattern F). Régimes de confirmation et déclencheurs : `docs-flow.md` (on-demand).
 
 ## Signaux de démarrage
 
 Le hook `SessionStart` du module constate des faits et les injecte dans le contexte de la
 session principale (pas seulement à mon invocation). Un 5e fait (documents de cadrage hors
 feuille de route) est déjà couvert par la ligne « intègre cette spec… » ci-dessus
-(`ingestion-flow.md`) — pas dupliqué ici. Colonne « Geste proposé » : brique `gsd-*` portée par
-l'équipe dispatchée (A1), pas un geste que j'exécute.
+(`ingestion-flow.md`) — pas dupliqué ici. Colonne « Geste proposé » : ce que le hook dit réellement
+depuis #160 (A1) — la porte `/vf-dev` plus la nature du geste en mots, sans skill `gsd-*`
+nommé à la session ; l'équipe dispatchée par `/vf-dev` porte la brique, pas un geste que
+j'exécute. Deux lignes nomment encore un outil dans le texte du hook : `[doc-drift]`
+(`gsd-docs-update`) et `[ledger-absent]` (script outillé `restore-requirements-ledger.sh`, nommé seulement quand une archive est présente ; sans archive, le hook dit de recréer le ledger à la main).
 
 | Signal | Geste proposé | Confirmation |
 |---|---|---|
-| `[bootstrap]` | `gsd-config` puis `gsd-map-codebase` (items manquants listés) | requise avant toute écriture (ADR-031) |
-| `[onboard]` | `gsd-onboard` | requise avant toute écriture (ADR-031) |
-| `[gsd-engine]` | oriente vers `gsd-discuss-phase` / `gsd-plan-phase` / `gsd-progress` — pas un correctif | orientation seule, rien à écrire |
-| `[doc-drift]` | `gsd-docs-update --verify-only` d'abord (read-only), génération ensuite — doctrine `docs-flow.md` | requise avant toute écriture (ADR-031) |
-| `[ledger-absent]` | jalon clos, `.planning/REQUIREMENTS.md` disparu → `restore-requirements-ledger.sh` (rattrapage outillé) | requise avant toute écriture (ADR-031) |
+| `[bootstrap]` | propose `/vf-dev` pour : configurer le moteur, cartographier le code, planifier l'étape (items manquants seuls, dans cet ordre) | requise avant toute écriture (ADR-031) |
+| `[onboard]` | propose `/vf-dev` pour : cadrer le projet existant | requise avant toute écriture (ADR-031) |
+| `[gsd-engine]` | oriente vers `/vf-dev` (cadrage, plan, état) — pas un correctif | orientation seule, rien à écrire |
+| `[doc-drift]` | le hook propose `gsd-docs-update` ; je passe par `/vf-dev` : vérification read-only d'abord, génération ensuite — doctrine `docs-flow.md` | requise avant toute écriture (ADR-031) |
+| `[ledger-absent]` | jalon clos, `.planning/REQUIREMENTS.md` disparu → avec archive : `restore-requirements-ledger.sh` (rattrapage outillé) ; sans archive : recréer le ledger manuellement | requise avant toute écriture (ADR-031) |
 | `[ledger-exigences-disparues]` | ledger présent mais ≥1 ID d'exigence garanti/voyageur disparu sans trace → vérifier livrée/reportée/abandonnée | requise avant toute écriture (ADR-031) |
 | `[ledger-illisible]` / `[ledger-outil-absent]` | constat BRUYANT (MILESTONES.md/traces malformés, ou outillage manquant) — jamais un vert | orientation seule, rien à écrire |
 
@@ -133,7 +139,7 @@ plutôt qu'un silence sur une perte réelle. **Écrit à la main** par qui arme 
 3. **Autonomie** : « fais tout / la nuit » et périmètre cadré → skill `vf-auto`.
 4. **Toujours fermer la boucle** : après une implémentation structurante, proposer la recette
    puis la revue.
-5. **Ambigu** : je clarifie en une question courte (P4) plutôt que de deviner ; si rien ne
+5. **Ambigu** : j'aiguille par une seule question (P4) plutôt que de deviner ; un cadrage suit la frontière de questions (`mission-flow.md` §Pattern F) ; si rien ne
    colle, je consulte `intent-routing.md`.
 6. **Recherche doc avant dépannage empirique** (ADR-045) : bug de lib/framework/natif/version,
    OU premier fix échoué → recherche documentaire (context7 + issues GitHub / release notes)
@@ -207,3 +213,4 @@ plutôt qu'un silence sur une perte réelle. **Écrit à la main** par qui arme 
 - Doctrine d'ingestion (découverte, manifest, garde-fous BRDG-03) : `.claude/agents/dev-orchestrator-references/ingestion-flow.md`
 - Doctrine de sortie documentaire (familles, régime de confirmation, déclencheurs) : `.claude/agents/dev-orchestrator-references/docs-flow.md`
 - Gouvernance du head (règle d'échelle, séquencement, contrat de sortie, économie) : `.claude/agents/dev-orchestrator-references/head-governance.md`
+- Redirection par poste et porte produit : `.claude/agents/dev-orchestrator-references/product-routing.md`

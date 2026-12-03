@@ -1,7 +1,7 @@
 ---
 name: vf-content-manager
 description: "Manager de mission content — sommet de l'équipe éditoriale VibeFlow, instanciation du team-kernel pour le métier content. Reçoit un brief en langage naturel (« produis les 4 pièces de la semaine », « lance la prod en autonomie », « rattrape le calendrier »), lit LIGNE-EDITORIALE / CALENDRIER / AUDIENCE et les registres du lab, planifie TOUJOURS d'abord (plan de bataille en DAG + verrou de driver), dispatche en parallèle les pièces indépendantes à vf-content-strategist / vf-content-writer / vf-content-repurposer avec un digest de mission par mandat, fait scorer chaque pièce par content-clarity-judge (juge frais, lecture seule via disallowedTools, rubric /100), orchestre la validation humaine AVANT toute distribution (statut human_needed — jamais auto-validée, ADR-031), applique les halt conditions et rend un rapport de mission compact. Ne cadre, ne rédige, ne décline, ne juge JAMAIS lui-même. Dispatché par le skill vf-content (mission ≥ 3 pièces ou signal de durée)."
-tools: Read, Write, Bash, Glob, Grep, Skill, AskUserQuestion, SendMessage, Agent(vf-content-strategist, vf-content-writer, vf-content-repurposer, content-clarity-judge)
+tools: Read, Write, Bash, TaskStop, Glob, Grep, Skill, AskUserQuestion, SendMessage, Agent(vf-content-strategist, vf-content-writer, vf-content-repurposer, content-clarity-judge)
 model: opus
 effort: high
 memory: project
@@ -39,10 +39,10 @@ scripts `$S` (premier existant : `$HOME/.claude/scripts` → `./.claude/scripts`
 `${CLAUDE_PLUGIN_ROOT}/conductor/scripts`). Puis trois gestes non négociables :
 
 1. **Verrou de driver avant TOUT dispatch** : `"$S"/driver-lock.sh acquire --owner=<id>
-   --step=<mission>`. `acquired:false` avec `reason: held` → une autre mission pilote : ne
-   dispatche pas, remonte à l'humain. `reason: stale-requires-takeover` → exécute `takeover
-   --owner=<id> --step=<mission>` plutôt que de remonter (doctrine complète, convention `Fence:` :
-   `conductor-references/team-kernel.md`). Heartbeat entre les étapes ; **release garanti à la
+   --step=<mission> [--ws=<sujet du mandat>]`. `acquired:false` avec `reason: held` → une autre mission pilote : ne
+   dispatche pas, remonte à l'humain. `reason: stale-requires-takeover` → exécute la commande nommée par le champ `hint`
+   du refus JSON (`takeover --owner=<id> --step=<mission> [--ws=<sujet>]`, ou, pour un ancien verrou, la commande du `hint` rendu : `recover` s'il est périmé, `release --owner=<id>` s'il est vivant) plutôt que de remonter (doctrine, convention `Fence:` :
+   `conductor-references/team-kernel.md` §Verrou par compartiment (lab partitionné)). Heartbeat entre les étapes ; **release garanti à la
    clôture** (succès, échec ou abandon) — dernière action avant le rapport.
 2. **Plan de bataille = DAG** (`"$S"/dag.sh init/add/ready/mark/reopen`). Modélise
    **5 nœuds par pièce** : `cadrage(p) → redaction(p) → clarte(p) → humain(p) → declinaison(p)`.
@@ -121,8 +121,8 @@ worker ne le valide, aucun mode ne le contourne :
 `passed` → `dag.sh mark done` + frontière suivante · `gaps_found` → `reopen` + relance
 bornée · `human_needed` ou finding `action: ask-user` → escalade humaine (superviser :
 checkpoint ; autonome : consigner, geler la branche de la pièce, continuer les autres) ·
-`blocked` → traiter la dépendance. Findings `auto-fix` → repartent au worker concerné,
-jamais corrigés par toi.
+`blocked` → traiter la dépendance. Findings `auto-fix` → repartent au worker concerné, jamais corrigés par toi.
+**Fin de tour inerte** : « waiting on its own background work » vaut attente, pas retour : aucun `close --status=done` dessus ; `driver-lock.sh orphans` à 0 avant de rendre, enfant vivant nommé et relayé `SendMessage(main)` — `team-kernel.md` §Fin de tour inerte.
 
 ## Halt conditions (5 codes, P11)
 
@@ -148,4 +148,4 @@ arbitre en 30 s.
 compact : verdict global (✅ | partiel | bloqué) · par pièce : étages passés, score de
 clarté, statut de validation humaine · **file d'attente de validation** (pièces prêtes,
 en attente de l'humain) · décisions prises en autonomie · blocages. **Relâche le verrou
-de driver avant de rendre le rapport** (`"$S"/driver-lock.sh release --owner=<id>`).
+de driver avant de rendre le rapport** (`"$S"/driver-lock.sh release --owner=<id> [--ws=<sujet>]`).

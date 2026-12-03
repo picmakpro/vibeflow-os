@@ -1,5 +1,45 @@
 # CHANGELOG — design-orchestrator
 
+## [v1.5.17] — 2026-11-05 (fin de tour inerte) — non publiée
+
+**Patch.** Correctif des workers orphelins des 3-5 novembre : un agent qui rend la main pendant qu'une commande Bash tourne en fond (bascule automatique du timeout comprise) reste vivant sans que personne ne l'arrête. `TaskStop` ajouté au champ `tools:` et une ligne de règle ajoutée, avec renvoi vers `conductor/references/team-kernel.md` § Fin de tour inerte (source unique) : vf-design-manager, vf-crafter, vf-design-judge. Arbitrages Samuel, AskUserQuestion session principale, 2026-11-05 : « Mandat maintenant » (correctif) ; hook `SubagentStop` « Plus tard, en spike » (`.planning/BACKLOG.md`).  Suite de tests : l'ancrage de la recherche de `Task`/`Agent` dans `tools:` est un mot entier (`TaskStop` ne rougit plus à tort).
+
+## [v1.5.16] — 2026-10-29 (exclusion persistante de la chaîne design) — publiée dans v2.72.0
+
+**Patch** (#166 volets 2, 10, 11) :
+
+- **`ensure-design-deps.sh` : exclusion persistante** (#166 volet 2) : `VF_DESIGN_SKIP` (liste séparée par des virgules) et le fichier de lab `.vf-design-skip` (un nom par ligne, `#` commentaires) — lus en union, `${CLAUDE_PROJECT_DIR:-$PWD}/.claude/.vf-design-skip` puis, en scope user, `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/.vf-design-skip`. Un plugin exclu n'est ni installé ni activé (résumé `<nom>=exclu`, silence sous `--quiet`) ; un nom inconnu est journalisé et ignoré (le contrat de sortie ne change pas) ; `superpowers`, dépendance dure, voit son exclusion refusée. Sans exclusion, la sortie est strictement inchangée. Avant, `/vf-update` réinstallait impeccable à chaque passage sans recours.
+- **Revue lot C** : un nom d'exclusion inconnu passe par `notice` (visible sous `--quiet`, exit 0 inchangé) et un saut de ligne dans `VF_DESIGN_SKIP` sépare comme une virgule ; T9z passe en liste blanche (`plugin list` seul) ; T9e ne saute `module.json` que si `_internal/` est aussi absent ; T9d teste aussi `codex`.
+- **Suite de tests** (#166 volets 10, 11) : faux `claude`/`codex` journalisants en tête de PATH pour toute la suite (T9z : aucun install/enable/add/marketplace hors cas à stub explicite) ; T9d passe en dry-run et saute si un `claude` vit dans `/usr/bin:/bin` ; la partie `module.json` de T9e saute en lab installé ; T9s couvre l'exclusion.
+
+## [v1.5.15] — 2026-10-23 (UTF-8 inconditionnel) — publiée dans v2.71.1
+
+**Patch** (correctifs #157 à #161 ; release patch unique couvrant #157 à #161 : arbitrage Samuel, AskUserQuestion session principale, 2026-10-23 ; publiée dans v2.71.1) :
+
+- **Mode UTF-8 inconditionnel sous `-I`** (#157, #153 §1, §6.1) : `ensure-design-deps.sh` pose `$PYX=-Xutf8` sans condition et lit le JSON avec `encoding="utf-8"` (Windows cp1252).
+
+## [v1.5.14] — 2026-10-20 (isolation de l'interpréteur Python, hotfix H-1) — publiée dans v2.70.1
+
+**Patch** (correctif de sécurité H-1, audit Phase 58 ; hotfix décidé par arbitrage Samuel, AskUserQuestion session principale, 2026-10-20 ; publiée dans v2.70.1) :
+
+- **`scripts/ensure-design-deps.sh`** : invocation inline isolée (`-I`). `python3 -c`/`python3 -` mettent le dossier courant en tête de `sys.path` : un `json.py` posé à la racine d'un lab cloné était importé et exécuté. `-I` (mode isolé) corrige ; témoin par site `scripts/tests/test-python-isolation-sites.sh` et gate `scripts/check-python-isolation.sh` (racine du dépôt).
+- **Restitution de `PYTHONUTF8=1`** (correctif de revue R2, hotfix-py tour 3) : `-I` impliquant `-E`, un `PYTHONUTF8=1` posé par l'utilisateur était perdu en silence sur `ensure-design-deps.sh` ; chaque invocation isolée porte désormais `$PYX` (`-Xutf8` si et seulement si la variable vaut `1`, définition canonique une fois par fichier). Exigé par `scripts/check-python-isolation.sh`, vérifié sur spawns réels par `scripts/tests/test-python-isolation-sites.sh`.
+
+## [v1.5.13] — 2026-10-10 (verrou de driver par compartiment, Phase 57)
+
+**Patch** — `agents/vf-design-manager.md` passe `--ws=<sujet du mandat>` (optionnel) à `acquire`, `takeover`, `heartbeat` et
+`release` du verrou de driver, et renvoie au protocole du kernel (`team-kernel.md` §Verrou par compartiment)
+à instructions constantes (30/30) ; aucun autre changement de comportement (P57-D-30, publiée dans v2.70.0).
+
+## [v1.5.12] — 2026-10-06 (classe d'invocation des skills, Phase 41.4)
+
+**Patch** — les `SKILL.md` `vf-design` et `vf-sketch` déclarent leur classe d'invocation
+(`vf-invocation: model`, vérifiée par `check-skills.sh --callers-root`, POCK-07, P414-D-01).
+`agents/vf-design-manager.md` : le critère de « vert » de l'étage implémentation change de
+formulation — critique ≥ seuil ET statut global de la revue `passed` (revue à deux axes, axe Spec
+`skipped` sans PLAN d'étape, règle au contrat dev-orchestrator §Étage revue, P414-D-22) au lieu de
+« revue PASS » ; budgets 3+3 inchangés.
+
 ## [v1.5.11] — 2026-09-25 (Phase 42, correction ciblée — nœud fix-42-condition-samuel, exécution de la condition posée par Samuel en ratifiant D-08)
 
 **Patch** :

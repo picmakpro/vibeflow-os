@@ -34,6 +34,8 @@
 # Son calcul d'empreinte ne réutilise aucun code de rejeu-gates.sh : deux implémentations
 # indépendantes. Ses seuls sous-processus : rejeu-gates.sh (par bash) et `cmp`.
 set -uo pipefail
+# Mode UTF-8 inconditionnel sous -I (qui ignore PYTHON*), Windows cp1252 compris (#153) : forme courte commune, vérifiée par check-python-isolation.sh.
+PYX="-Xutf8"
 
 for arg in "$@"; do
   case "$arg" in
@@ -57,7 +59,7 @@ PY_INVOKE="$(py_resolve_local)" || { echo "[rejeu-reel] interpréteur Python int
 SCRIPT_DIR_SELF="$(cd "$(dirname "$0")" && pwd -P)" || { echo "[rejeu-reel] dossier du script illisible" >&2; exit 1; }
 
 # shellcheck disable=SC2086
-exec $PY_INVOKE -I -S - "$SCRIPT_DIR_SELF/rejeu-gates.sh" "$@" <<'PY_REJEU_REEL_EOF'
+exec $PY_INVOKE -I $PYX -S - "$SCRIPT_DIR_SELF/rejeu-gates.sh" "$@" <<'PY_REJEU_REEL_EOF'
 import hashlib
 import os
 import shutil

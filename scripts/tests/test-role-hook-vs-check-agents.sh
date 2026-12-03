@@ -174,8 +174,8 @@ fi
 # Les juges et les managers du corpus : exactement les noms connus (le hook ET l'oracle).
 JUGES_ATTENDUS="$WORK/juges-attendus.txt"
 MANAGERS_ATTENDUS="$WORK/managers-attendus.txt"
-printf '%s\n' content-clarity-judge growth-quality-judge quality-gate-client vf-design-judge | sort > "$JUGES_ATTENDUS"
-printf '%s\n' vf-business-manager vf-content-manager vf-design-manager vf-dev-manager vf-growth-manager | sort > "$MANAGERS_ATTENDUS"
+printf '%s\n' content-clarity-judge growth-quality-judge prd-gate quality-gate-client vf-design-judge | sort > "$JUGES_ATTENDUS"
+printf '%s\n' vf-business-manager vf-content-manager vf-design-manager vf-dev-manager vf-growth-manager vf-product-manager | sort > "$MANAGERS_ATTENDUS"
 for role in juge manager; do
   TROUVES="$WORK/trouves-$role.txt"
   : > "$TROUVES"

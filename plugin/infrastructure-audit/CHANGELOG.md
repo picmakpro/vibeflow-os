@@ -1,5 +1,39 @@
 # CHANGELOG — infrastructure-audit
 
+## [v1.3.7] — 2026-10-29 (known-versions.txt à jour) — publiée dans v2.72.0
+
+**Patch** (#166, #153 §6.5 ; lot « clôture des issues GitHub ») :
+
+- **`known-versions.txt` couvre Claude Code jusqu'à 2.1.312** (#166, #153) : ajout de 2.1.296, 2.1.300, 2.1.301, 2.1.311 et 2.1.312 ; la liste s'arrêtait à 2.1.215, donc l'axe runtime rendait `version_note` « supposée compatible » sur le poste de référence. Cas T6b et T6c ajoutés à `test-audit-infra.sh` (T6 conservé). Aucun changement de logique de l'axe runtime.
+- **Une lib sourcée sans shebang n'est plus comptée non exécutable** (#166, #153 §6.6) : dans l'axe scripts, un `.sh` dont la première ligne n'est pas un shebang (`#!`) est une lib sourcée, exclue du numérateur et du dénominateur de `executable_ok` ; elle reste comptée dans `scripts_total` et passe `bash -n`. Champ JSON neuf `libs_sourced` à côté d'`executable_ok`. Un script à shebang sans bit x reste signalé. Cas T17 et T17b ajoutés à `test-audit-infra.sh`. `vf-portable.sh` (lib de l'engine, posée non exécutable par doctrine) n'est donc plus un faux signal ; aucun fichier de `plugin/_internal/` touché. Revue lot C : champs `scripts_shebang` (dénominateur explicite, `scripts_total` = `scripts_shebang` + `libs_sourced`) et `libs_sourced_files` (noms de base des libs, pour qu'un script exécutable sans shebang soit visible) ; un BOM UTF-8 devant `#!` compte comme script ; cas T17c.
+
+## [v1.3.6] — 2026-10-23 (--strict --no-tests sans suite découverte) — publiée dans v2.71.2
+
+**Patch** (#153 ; release patch préparée sur demande de la session principale, 2026-10-23 ; publiée dans v2.71.2) :
+
+- **`--strict --no-tests` ne rend plus INDÉTERMINÉ quand aucune suite n'existe** (#153, 92e38b4d) : sans suite découverte, le verdict est normal ; exit 3 seulement si au moins une suite aurait tourné. Le JSON gagne `strict_indeterminate_reason` et `suites_found`.
+
+## [v1.3.5] — 2026-10-23 (audit Windows, --no-tests, --strict INDÉTERMINÉ) — publiée dans v2.71.1
+
+**Patch** (correctifs #157 à #161 ; release patch unique couvrant #157 à #161 : arbitrage Samuel, AskUserQuestion session principale, 2026-10-23 ; publiée dans v2.71.1) :
+
+- **Axe hooks** (#158, issue #153 §3, §6.4) : la forme `"$CLAUDE_PROJECT_DIR"/x.sh` est résolue sans ses guillemets ; `SubagentStop` et `FileChanged` rejoignent les événements connus (`hooks_events_hardcoded`).
+- **JSON valide sous Windows** (#158, #153 §6.7) : les CR de `py_out` sont retirés, le JSON des détections reste valide dès 2 détections ; les lectures de `settings` se font en `utf-8` et `$PYX` vaut `-Xutf8` sans condition (#157, #153 §1).
+- **Option `--no-tests` / `VF_SKIP_TESTS=1`** (#158, #153 §6.3) : saute l'exécution des suites de l'axe scripts (seule la valeur `1` saute) ; JSON `"tests_skipped": true`. Avec `--strict` sur un mode qui exécute les suites (full, `--axis=scripts`), le verdict est INDÉTERMINÉ, exit 3 (`"strict_indeterminate": true`) : le gate ne dit pas « conforme » sans avoir exécuté les suites ; exit 1 l'emporte sur 3 (arbitrage Samuel, AskUserQuestion session principale, 2026-10-22). `--quick`, `--axis=hooks|runtime`, `--snapshot` et `--diff` inchangés. README, SKILL.md et suite `test-audit-infra.sh` (cas T15g et suivants, suite hermétique à un `VF_SKIP_TESTS` hérité) alignés.
+
+## [v1.3.4] — 2026-10-20 (isolation de l'interpréteur Python, hotfix H-1) — publiée dans v2.70.1
+
+**Patch** (correctif de sécurité H-1, audit Phase 58 ; hotfix décidé par arbitrage Samuel, AskUserQuestion session principale, 2026-10-20 ; publiée dans v2.70.1) :
+
+- **`scripts/audit-infra.sh`** : les trois invocations inline (validation JSON, parse des hooks, comptage) isolées (`-I`). `python3 -c`/`python3 -` mettent le dossier courant en tête de `sys.path` : un `json.py` posé à la racine d'un lab cloné était importé et exécuté. `-I` (mode isolé) corrige ; témoin par site `scripts/tests/test-python-isolation-sites.sh` et gate `scripts/check-python-isolation.sh` (racine du dépôt).
+- **`references/hooks-contract.md`** (correctif de revue H6) : la commande de validation JSON citée en prose est `python3 -I -c …` (instruction exécutée par un modèle, hors du balayage du gate).
+- **Restitution de `PYTHONUTF8=1`** (correctif de revue R2, hotfix-py tour 3) : `-I` impliquant `-E`, un `PYTHONUTF8=1` posé par l'utilisateur était perdu en silence sur `audit-infra.sh` ; chaque invocation isolée porte désormais `$PYX` (`-Xutf8` si et seulement si la variable vaut `1`, définition canonique une fois par fichier). Exigé par `scripts/check-python-isolation.sh`, vérifié sur spawns réels par `scripts/tests/test-python-isolation-sites.sh`.
+
+## [v1.3.3] — 2026-10-06 (classe d'invocation du skill, Phase 41.4)
+
+**Patch** — le `SKILL.md` déclare sa classe d'invocation (`vf-invocation: model`, vérifiée par
+`check-skills.sh --callers-root`, POCK-07, P414-D-01) ; aucun changement de comportement.
+
 ## [v1.3.2] — 2026-08-30 (Phase 38 — description de frontmatter YAML strict, plan 38-08)
 
 **Patch** :

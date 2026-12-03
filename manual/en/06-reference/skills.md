@@ -5,19 +5,19 @@
 <!-- /vf-manual:lang -->
 
 You don't type a skill — it fires on its own when your plain-language sentence matches what it
-knows how to do. This is VibeFlow's real front door, far more than the six [commands](./commands.md):
+knows how to do. This is VibeFlow's real front door, far more than the eight [commands](./commands.md):
 you never need to know a skill's name to invoke it, only to say what you want. What you actually
 need, then, isn't the technical names below but **the phrasings that trigger them** — that's what
 this page foregrounds for each one.
 
-This list comes from enumerating every `SKILL.md` file in the repo on 2026-08-01, module by
-module — explicitly excluding the skill templates under
+This list comes from enumerating every `SKILL.md` file in the repo, rechecked on 2026-11-01,
+module by module — explicitly excluding the skill templates under
 `plugin/reference/content/methodology/templates/skills/`, which aren't shipped skills but
-blueprints for building new ones. The disk holds twenty, grouped here by their originating module:
+blueprints for building new ones. The disk holds twenty-four, grouped here by their originating module:
 you only have the ones whose module is installed — the [module catalog](../03-modules/catalog.md)
 says which one brings what.
 
-## The twenty skills, by module
+## The twenty-four skills, by module
 
 ### `installer`
 **`vibeflow-install`** — the very first thing you do after installing the plugin. Triggers on
@@ -32,6 +32,12 @@ for [domain]." Full bootstrap of a new lab, whatever the domain.
 Detects the gap between the lab and the methodology, proposes a migration.
 **`vf-update`** — "update vibeflow," typically in reaction to the update-available banner shown at
 session start. Updates the plugin, then the installed modules, under confirmation.
+**`vf-notify`** — "turn on notifications," "turn off notifs," "are notifications on?". Turns the
+system notifications at mission milestones on or off. Off by default: nothing shows up until you
+ask for it.
+**`vf-split-planning`** — "there will be several of us on this lab," "two workstreams in
+parallel," "split the planning into topics." Has you choose between a single planning and several
+parallel topics, and sets up the structure with your agreement.
 
 ### `dev-orchestrator`
 **`vf-dev`** — "help me move forward," "drive this for me," "handle this project." The default
@@ -63,6 +69,12 @@ multi-platform adaptation.
 **`vf-growth`** — "launch a cold email campaign," "prepare the LinkedIn sequences," "analyze the
 campaign results." Entry point for the growth domain, channel by channel.
 
+### `product-team-bundle`
+**`vf-product`** — "write the brief," "draft the PRD," "frame this product," "add the acceptance
+criteria." Entry point of the product role: it embodies `vibeflow-product`, which writes the BRIEF and
+the PRD and has them judged by `prd-gate` before handing over. This skill is only installed if its
+module is: `product-team-bundle` isn't offered in the catalog while it is `proposable:false`.
+
 ### `planning-core`
 **`vf-planning`** — "structure this lab's docs," "we're losing track of things," "index my
 projects." The planning baseline for non-dev labs, and the "multiple labs" altitude on any lab,
@@ -93,6 +105,10 @@ figure.
 sprint," "reproduce this mobile bug." Real recipe on a simulator or emulator, experimental status
 as of when this page was written.
 
+### `cockpit`
+**`vf-cockpit`** — typed as `/vf-cockpit`, never fired on its own. Opens the lab's local control
+panel (project and code tabs, read-only, on this machine).
+
 ### `software-architecture`
 **`software-architecture`** — fires as soon as you create or edit code, a file grows too large, or
 you're planning a refactor. Applies AI-safe architecture doctrine (short files, clean boundaries)
@@ -107,8 +123,9 @@ never name it in a sentence.
 
 ## Two clarifications that avoid a mix-up
 
-First, two of the skills above (`vf-design` and `vf-sketch`) can look like commands at a
-glance — they aren't: neither has a file under `plugin/commands/`. See [commands.md](./commands.md)
+First, three of the skills above (`vf-design`, `vf-sketch` and `vf-cockpit`) can look like commands at a
+glance — they aren't: none has a file under `plugin/commands/`. `vf-cockpit` is a user-class skill, typed like a command and
+never triggered by a sentence. See [commands.md](./commands.md)
 for the real list. Second, a skill is never
 an agent: the skill describes **when** to step in, and the agent (or team of agents) then does the
 work once invoked — the agent reference lives on a separate page in this same theme, dedicated
@@ -116,9 +133,9 @@ entirely to that.
 
 ## Where this list comes from
 
-Every skill above corresponds to a real `SKILL.md` file, enumerated on 2026-08-01 rather than
+Every skill above corresponds to a real `SKILL.md` file, enumerated (then rechecked on 2026-11-01) rather than
 copied from an existing doc. To check for yourself: from the repo root,
-`find plugin -iname 'SKILL.md' | grep -v reference/content` — the count should stay at twenty
+`find plugin -iname 'SKILL.md' | grep -v reference/content` — the count should stay at twenty-four
 unless a skill has been added, removed, or a template has drifted out of its templates folder.
 
 <!-- vf-manual:nav -->

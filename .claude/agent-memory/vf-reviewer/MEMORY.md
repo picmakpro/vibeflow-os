@@ -27,3 +27,16 @@
 - [Assainissement à l’écriture vs comparaison brute](feedback_writetime-sanitize-vs-compare-raw-mismatch.md) — un dédoublonnage qui compare la valeur brute contre du relu-donc-assaini échoue en silence (Phase 44, cloture.log)
 - [rtk + git diff A..B intermittent](feedback_rtk-two-dot-diff-flaky.md) — sortie vide silencieuse sous rtk sur la forme origin/main..HEAD ; rtk proxy ou hashes explicites, jamais confiance à un seul run
 - [Classes de bug des gardes bash (Phase 41)](feedback_bash-gate-bug-classes-phase41.md) — quatre classes confirmées par mutation sur G-1/G-2/G-3, à ressonder sur toute nouvelle garde in-repo
+- [Hint de refus: rejouer litteralement](feedback_hint-replay-must-keep-target.md) — Phase 57 : hint takeover sans --ws reprend le mauvais verrou ; muter aussi les comportements hors liste du plan
+- [Délimiteur non fermé : sonder la famille](feedback_fix-one-unclosed-delimiter-check-siblings.md) — fence corrigée mais `<!--` non fermé reste vert (check-prd.sh, Phase 59)
+- [Test de non-débordement dans la mauvaise direction](feedback_section-boundary-test-wrong-direction.md) — clause de fermeture de section supprimable sans rouge (CPV, Phase 60) ; interroger la section qui PRÉCÈDE le marqueur étranger
+- [Silence casse la suite soeur](feedback_silencing-output-breaks-sibling-witness-suite.md) — Phase 61 tour 2 : deux-clones 16/16 -> 14/16, sortie supprimee = temoin de declenchement perdu
+- [Assouplir une garde : muter la clause voisine](feedback_assouplir-garde-muter-clause-voisine.md) — Phase 60 tour 2 : après un assouplissement de conduite, muter la clause voisine inchangée et rejouer le moteur réel hors gabarit
+- [Affectation de tête : formes de quote qui fuient](feedback_head-assignment-skip-quote-forms.md) — resume() cockpit-who D3 : $'..', (..), \" interne ; garde interne non mutée (revue-fb2)
+- [Seuil en octets + ancres de prompt](feedback_byte-threshold-accents-and-prompt-anchor-tests.md) — revue-59 : placeholders FR accentues passent un seuil LC_ALL=C ; ancres presence-seule non discriminantes
+- [Remplacer une prescription : garder sa mitigation](feedback_replace-prescription-keep-its-mitigation.md) — #81 : heartbeat retire de l attente, TTL 1800 s non couvert
+- [Gate à lecture partielle sans effet sur le code](feedback_gate-partial-read-warning-only.md) — compteur non_reconnues sans effet + juge qui l ignore (check-prd, Phase 59) ; livrable brief seul = impasse rc 3
+- [Extraction cockpit + Chrome parallèle](feedback_cockpit-extraction-and-parallel-chrome.md) — git archive : cockpit+conductor+planning-core ; sondes Chrome seules, jamais avec les suites
+- [Argument de portee non discrimine (cwd == lab)](feedback_scope-arg-cwd-equals-lab-nondiscriminant.md) — 68-11 : retirer lab:root ne rougit pas path-enfants ; exiger un cas cwd != lab
+- [Env hérité du lab, sonde réelle](feedback_env-herite-lab-settings-sonde-reelle.md) — NODE_OPTIONS via settings.json env charge un fichier du lab ; attribuer le marqueur par PPID (Phase 68)
+- [Nouvel enfant décale les sondes pgrep -P](feedback_new-child-process-shifts-pgrep-first-child-probes.md) — gardien PTY = 1er enfant, session.sh sonde le gardien ; sess= vaut 0 sous macOS
