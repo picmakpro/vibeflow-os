@@ -82,3 +82,12 @@ test("makeFakeScript : appendTo trace S puis E", async () => {
   assert.ok(existsSync(f));
   assert.equal(readFileSync(f, "utf8"), "S\nE\n");
 });
+
+test("le script est réellement tué au délai : il n'achève pas (pas de E)", async () => {
+  const f = path.join(dir, "killed.txt");
+  const s = makeFakeScript(dir, "k.sh", { appendTo: f, sleepSec: 2 });
+  const r = await runScript({ bin: "bash", args: [s], env: process.env, cwd: dir, timeoutMs: 400 });
+  assert.equal(r.status, "timeout");
+  await new Promise((res) => setTimeout(res, 2600));
+  assert.equal(readFileSync(f, "utf8"), "S\n");
+});
