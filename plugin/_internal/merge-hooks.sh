@@ -44,6 +44,8 @@
 # Codes de sortie : 0 = OK · 1 = erreur (args, JSON invalide, écriture impossible)
 
 set -euo pipefail
+# Mode UTF-8 inconditionnel sous -I (qui ignore PYTHON*), Windows cp1252 compris (#153) : forme courte commune, vérifiée par check-python-isolation.sh.
+PYX="-Xutf8"
 
 err() { echo "[merge-hooks] ERROR: $*" >&2; exit 1; }
 
@@ -86,9 +88,9 @@ for cand in python3 python; do
   command -v "$cand" >/dev/null 2>&1 || continue
   case "$(command -v "$cand" 2>/dev/null)" in *WindowsApps*) continue ;; esac
   if command -v timeout >/dev/null 2>&1; then
-    timeout 5 "$cand" -c "$PY3_PROBE" >/dev/null 2>&1 || continue
+    timeout 5 "$cand" -I -c "$PY3_PROBE" >/dev/null 2>&1 || continue # vf-pyx-ok (sonde de version, sortie jetée)
   else
-    "$cand" -c "$PY3_PROBE" >/dev/null 2>&1 || continue
+    "$cand" -I -c "$PY3_PROBE" >/dev/null 2>&1 || continue # vf-pyx-ok (sonde de version, sortie jetée)
   fi
   PYBIN="$cand"; break
 done
@@ -152,7 +154,7 @@ PREFIX_FILE="$(mktemp "${TMPDIR:-/tmp}/vf-merge-hooks-prefix.XXXXXX")" \
 printf '%s' "$PREFIX" > "$PREFIX_FILE" \
   || err "écriture du fichier temporaire de transport du préfixe impossible : $PREFIX_FILE"
 
-MODE="$MODE" FRAGMENT="$FRAGMENT" SETTINGS="$SETTINGS" SETTINGS_LOCAL="$SETTINGS_LOCAL" PREFIX_FILE="$PREFIX_FILE" BASH_ABS="$BASH_ABS" "$PYBIN" - <<'PYEOF'
+MODE="$MODE" FRAGMENT="$FRAGMENT" SETTINGS="$SETTINGS" SETTINGS_LOCAL="$SETTINGS_LOCAL" PREFIX_FILE="$PREFIX_FILE" BASH_ABS="$BASH_ABS" "$PYBIN" -I $PYX - <<'PYEOF'
 import json, os, re, sys, tempfile
 
 mode = os.environ["MODE"]
@@ -396,6 +398,15 @@ def split_fragment_hooks(frag_hooks):
             project_view[event] = project_groups
     return local_view, project_view
 
+def count_entries(view):
+    return sum(len(g.get("hooks", []) or []) for gs in view.values() for g in gs)
+
+def report_local_count(local_view):
+    """#166 volet 6 : N entrées routées vers --settings-local, relayé par le moteur pour annoncer
+    le routage (ADR-071). Compté sur la vue de split_fragment_hooks — jamais une 2e règle."""
+    if settings_local_path:
+        sys.stderr.write(f"[merge-hooks] local: {count_entries(local_view)}\n")
+
 def apply_merge(hooks, view_frag_hooks, other_hooks=None):
     """Algorithme de merge inchangé (dédup, réutilisation de groupe, substitution) — appliqué
     une fois par cible (projet, puis local si concernée) sur la vue scindée du fragment qui lui
@@ -538,6 +549,7 @@ if mode == "merge":
     apply_merge(hooks_project, project_view, other_hooks=hooks_local)
     if settings_local_path:
         apply_merge(hooks_local, local_view, other_hooks=hooks_project)
+    report_local_count(local_view)
 elif mode == "plan":
     # D-31-04 régime B : le seul mode qui n'écrit RIEN. Réutilise split_fragment_hooks() —
     # la MÊME répartition project/local que le merge réel — jamais une seconde implémentation
@@ -575,6 +587,7 @@ elif mode == "plan":
         verb = "~" if os.path.exists(target_path) else "+"
         sys.stdout.write(f"[plan] {verb} {target_path}  {format_plan_segments(target_view)}\n")
 
+    report_local_count(local_view)
     plan_suffix = f" (+ {settings_local_path})" if settings_local_path else ""
     sys.stderr.write(f"[merge-hooks] plan OK → {settings_path}{plan_suffix}\n")
     sys.exit(0)  # ne JAMAIS atteindre write_json — aucun fichier créé, modifié ou supprimé.

@@ -1,5 +1,14 @@
 # Changelog — audit-architecture
 
+## [v1.0.5] — 2026-10-29 (références mortes à `vibeflow-update.sh`) — publiée dans v2.72.0
+
+**Patch** (documentation seule) — références mortes à `vibeflow-update.sh` remplacées par `/vibeflow-install` / `/vf-update` dans le README (#166).
+
+## [v1.0.4] — 2026-10-06 (classe d'invocation du skill, Phase 41.4)
+
+**Patch** — le `SKILL.md` déclare sa classe d'invocation (`vf-invocation: model`, vérifiée par
+`check-skills.sh --callers-root`, POCK-07, P414-D-01) ; aucun changement de comportement.
+
 ## [v1.0.3] — 2026-09-16 (Phase 40.1)
 
 **Patch** :

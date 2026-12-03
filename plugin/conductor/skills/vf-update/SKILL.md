@@ -1,6 +1,7 @@
 ---
 name: vf-update
 description: "Utiliser quand l'utilisateur veut mettre à jour VibeFlow — « mets à jour vibeflow », « /vf-update », ou en réaction au bandeau « mise à jour disponible » au démarrage de session. Compare la version installée au dernier tag publié, montre le changelog, puis met à jour le plugin (cache marketplace) et les modules installés, sous validation humaine. Détecte aussi l'état du moteur GSD (legacy vs `@opengsd/gsd-core`, ou gsd-core périmé face au dernier `^1` publié) et le propose en migration ou en mise à jour, sous confirmation indépendante. ✘ pas pour réaligner la **structure** d'un lab sur une doctrine qui a évolué, une fois la nouvelle version posée → /vf-calibrate · ✘ pas pour ajouter, retirer ou re-choisir des modules → /vibeflow-install · ✘ pas pour mettre à jour la documentation d'un projet → gsd-docs-update. Invocable par l'utilisateur ET par `vibeflow-conductor`."
+vf-invocation: model
 ---
 
 # vf-update — Mise à jour du plugin & des modules
@@ -123,13 +124,36 @@ b. **Couche modules** : `bash <S>/vf-update-run.sh`. Le script localise **lui-m�
    faite. Relaie son résumé.
 
 c. **Couche moteur** (seulement si la ligne moteur de l'étape 3 a été acceptée) : invoque
-   `bash <S-moteur>/ensure-deps.sh --migrate-engine` (ligne legacy) **ou**
-   `bash <S-moteur>/ensure-deps.sh --upgrade-engine` (ligne périmé) et relaie son résumé — le
+   `VF_SCOPE=<scope> bash <S-moteur>/ensure-deps.sh --migrate-engine` (ligne legacy) **ou**
+   `VF_SCOPE=<scope> bash <S-moteur>/ensure-deps.sh --upgrade-engine` (ligne périmé) et relaie son résumé.
+   **Scope obligatoire** : si `$(git rev-parse --show-toplevel 2>/dev/null || pwd)/.claude/gsd-core/` existe (même racine que
+   `ensure-deps.sh`, pas le répertoire courant : le skill peut tourner depuis un sous-dossier), `<scope>`
+   vaut `project` ; sinon `user`. Sans ce préfixe, le défaut `user` pose une seconde copie du moteur dans
+   `~/.claude`, qui masque les commandes du projet et touche tous les projets de la machine. Le
    script re-sonde lui-même le registre et ne relance `npx` que si le VERSION installé est
    toujours strictement inférieur au dernier `^1` publié. S'exécute **même si** la
    couche plugin (4a) a échoué — les confirmations sont indépendantes. Le skill n'invoque **jamais**
    l'installeur amont directement : il route vers `ensure-deps.sh`, point de vérité unique du scope
    et du plafond de version (Iron Law 2, `plugin/conductor/AGENT.md:114`).
+
+d. **Modules nouveaux** (hors `--check`) : le résumé de 4b liste les modules du catalogue posé absents du
+   registre et jamais proposés : `NOUVEAU_MODULE scope=<s> <module>=<version> deps=<a,b|->` (`deps=?` :
+   dépendances non calculées, dis-le). Un module posé dans un scope n'est jamais listé dans l'autre ;
+   absent des deux, il apparaît une fois par scope. Jamais posés d'office (ADR-031), confirmation
+   indépendante des autres. Pose **une question par module** (description lue dans son `module.json`),
+   4 questions au plus par appel AskUserQuestion, appels successifs au-delà (10 modules = 3 appels).
+   Options, sans aucune présélectionnée : **une par scope listé** (`user`, `project`) dont la
+   description dit « pose aussi : <deps> » (omise si `deps=-`), puis « Pas maintenant » (le module ne
+   sera plus proposé). Deux scopes cochés pour un module : repose la question, jamais de double pose.
+   Dès les réponses, pour **chaque** scope listé (même sans coche) :
+   `bash <S>/vf-update-run.sh offer <scope> <modules cochés pour ce scope>`. Il calcule les modules
+   présentés avant la pose, pose les cochés (`--with-deps`) et inscrit les présentés : refusé ou retiré
+   plus tard, un module n'est jamais reproposé ; une pose en échec fait exception : le module est
+   dé-marqué et revient au prochain `/vf-update`.
+   Si le résumé de 4b porte `NOUVEAUX_MODULES_ERREUR scope=<s>`, le calcul des modules nouveaux de ce
+   scope a échoué : dis-le à l'humain (la mise à jour, elle, est faite), ne pose rien et n'appelle pas
+   `offer` pour ce scope. `offer` sort non nul si une pose échoue, si un nom est refusé ou si un module demandé n'était pas
+   présenté : relaie son message.
 
 ### 5 — Rappel de redémarrage
 

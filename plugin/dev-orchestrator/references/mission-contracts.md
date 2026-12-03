@@ -18,6 +18,7 @@ MISSION
 - Mode : superviser (checkpoints humains) | autonome (les panels tranchent)
 - Design : auto (défaut) | force | off
 - Livrable : specs (défaut) | specs+implementation
+- Phases ajoutées : proposées (postes product et dev) | absent (poste solo, défaut)
 - Contraintes session : <décisions déjà prises en conversation qui engagent la mission — 2-3 lignes max>
 - Budget : <optionnel : temps / tentatives ; sinon défauts du manager>
 ```
@@ -46,6 +47,23 @@ manager le mappe lui-même vers périmètre/mode/contraintes via la carte d'inte
 inexploitable. Le manager relit lui-même `.planning/ROADMAP.md`, `.planning/STATE.md`,
 `.planning/PROJECT.md` — le brief ne les paraphrase jamais.
 
+### Champ `Phases ajoutées` (P60-H-03)
+
+- **`Phases ajoutées : proposées`** — consigne de pose du marqueur de validation sur les phases
+  créées par la mission. Produit par : `vibeflow-head` (§5 de `product-routing.md`, devant une
+  intention de découpage) et `vf-auto` (dispatch de l'équipe), d'après `"$S"/vf-role.sh get` :
+  postes `product` et `dev`. Consommé par : `vf-dev-manager` — après chaque ajout ou insertion de
+  phase dans la mission (`gsd-phase`), `"$S"/vf-validation.sh propose --phase <N> [--ws <nom>]` (`<N>` = numéro du titre `### Phase <N>:` du ROADMAP, ni nom de
+  dossier ni identifiant de plan). **Un code non nul de `propose` (3, 5, 64, 126, 127, …) est un bloqueur** : le manager le remonte à
+  l'humain (`human_needed`, code et ligne `BILAN` verbatim), la phase ne reste jamais validée en silence ni poursuivie comme si de rien n'était.
+  **Absent → aucun marqueur** (comportement d'aujourd'hui, poste solo). Une phase proposée attend
+  la validation d'un dev (`vf-validation.sh validate`) ; `vf-coder` refuse de la planifier ou de
+  l'exécuter (porte « phase proposée »).
+- **Risque résiduel, écrit** : champ omis, phase ajoutée hors intention de découpage, à la main
+  ou par la boucle du moteur → aucun marqueur, donc phase validée (fail-open : un poste est une
+  vue, pas un droit). La pose par le manager n'est pas prouvée par exécution : T45 garde le texte
+  et le lien manager → contrat.
+
 ## Digest de mission (manager → workers)
 
 Le disque reste la source de vérité, mais chaque mandat de worker **embarque un digest ≤ 30
@@ -62,6 +80,9 @@ DIGEST (cache — le disque fait foi)
 - Verdicts amont utiles : <revue/audit/test pertinents pour ce mandat>
 - Conventions cibles : <2-3 lignes du CLAUDE.md projet qui engagent ce mandat>
 ```
+
+Pour un nœud `revue-N` (ou `join-N` : l'union des plans des lots joints), le digest porte en plus le
+chemin du PLAN de l'étape : c'est l'entrée de l'axe Spec (§Étage revue, « Deux axes de revue »).
 
 ### Composition du négatif (bullet « NE charge PAS », G1)
 
@@ -89,7 +110,8 @@ DIGEST (cache — le disque fait foi)
   `Conventions cibles` embarque les conventions code cibles (CLAUDE.md du projet, conventions de
   commit, périmètre de fichiers du nœud) ET pointe la spec du crafter (chemin sur disque) comme
   **source du cadrage** — l'entrée de `vf-coder` devient cette spec, pas la ROADMAP (sa chaîne
-  `gsd-discuss-phase` s'y ancre).
+  `gsd-discuss-phase` s'y ancre). Le digest d'un nœud `revue:écran-X` ne porte aucun PLAN d'étape :
+  statut de l'axe Spec et motif au §Étage revue (P414-D-22).
 
 Le worker lit le digest D'ABORD, et ne relit du disque que ce que son mandat exige
 (index-first). Un digest contredit par le disque → le disque gagne, et le worker le signale.
@@ -131,8 +153,25 @@ remplace pas.
 2. **Pendant** — tous les commits de la mission et de ses workers y vont. Le manager ne bascule
    jamais de branche en cours de route et ne merge jamais lui-même.
 3. **À la fin** — pousser la branche et ouvrir la PR (`gh pr create`), titre et corps dérivés du
-   rapport de mission. **Ne jamais merger, ne jamais fermer.** Le rapport rendu à la conversation
-   principale cite l'URL de la PR.
+   rapport de mission, le corps portant OBLIGATOIREMENT la section merge-danger call ci-dessous
+   (contrôlée par E3 du gate de sortie). **Ne jamais merger, ne jamais fermer.** Le rapport rendu à
+   la conversation principale cite l'URL de la PR.
+
+**Merge-danger call (POCK-06)** — forme exacte de la section du corps de PR :
+
+- Titre exact `## Merge-danger call`, **une seule section** dans le corps ; elle court jusqu'au titre
+  `## ` suivant ou la fin du corps. Un titre répété rend MANQUE.
+- **Une seule** ligne `Porte : sens unique` (le merge ne se défait pas proprement : données, migration,
+  publication, état distant) ou `Porte : double sens` (un revert suffit), même répétée à l'identique :
+  une seconde ligne `Porte` rend MANQUE. Énumération fermée ; espace avant les deux-points facultative.
+- Ligne `Rayon d'explosion : …` — qui et quoi casse si c'est faux, au moins 10 caractères non blancs
+  (asymétrie assumée avec `Porte` : une répétition n'est pas refusée, il suffit qu'une ligne du
+  rayon atteigne les 10 caractères).
+- La section doit être **rendue** : un bloc de code (``` ou ~~~, indenté de 0 à 3 espaces) et un
+  commentaire HTML (`<!-- -->`) sont ignorés par E3 — une section écrite dans un exemple fencé rend MANQUE.
+- E3 rend MANQUE (nommé) si la section manque ou est incomplète, INDÉTERMINÉ si le corps est
+  illisible. Les replis du tableau ci-dessous (pas de remote, `gh` absent) laissent E3 indéterminé.
+  Forme vérifiée, jamais la véracité de la déclaration : c'est un appel pour le relecteur humain.
 
 **Replis, dans cet ordre — une mission n'échoue JAMAIS pour cette règle :**
 
@@ -330,6 +369,48 @@ désormais aussi, sur les mêmes axes, le hook de revue de code du moteur face a
 le hook d'audit de sécurité face à l'auditeur VibeFlow (Phase 23, plan 23-06). Aucun câblage
 automatique de `gsd-review` dans le DAG de mission — décision distincte, non prise ici.
 
+### Deux axes de revue : Standards et Spec (POCK-04)
+
+`vf-reviewer` dispatche en PARALLÈLE deux fois l'agent de revue délégué (aucun agent neuf) : l'axe
+**Standards** (conventions du dépôt et de ses règles, smells, sécurité, bugs — le périmètre d'avant)
+et l'axe **Spec** (le diff jugé contre le PLAN de l'étape : tâche manquante, ajout non demandé,
+implémenté faux ; chaque finding porte en `ref` la ligne du plan, `{chemin du PLAN}:{ligne}`).
+Chaque brief passe un `review_path` DISTINCT — `{phase_dir}/{phase}-REVIEW-STANDARDS.md` et
+`{phase_dir}/{phase}-REVIEW-SPEC.md` — sinon les deux écrivent le même fichier de revue ; deux
+enregistrements au registre des agents (`register` puis `close`, un par sous-agent). Les deux axes
+tournent en régime plein comme allégé (P414-D-05, P414-D-06 ; hypothèse Q6 : le coût double est assumé).
+
+Schéma : champ optionnel frère de `statut`/`findings` (même patron que `cause`/`mandat`), un objet à
+deux clés, `axes.standards` et `axes.spec`, chacune `{ "statut": …, "findings": [...] }` :
+
+```json
+"axes": { "standards": { "statut": "passed", "findings": [] },
+          "spec": { "statut": "gaps_found", "findings": [{ "severity": "majeur", "action": "auto-fix", "ref": "PLAN.md:42", "axe": "spec" }] } }
+```
+
+**Seuil d'un axe (P414-D-20)** : un axe est `passed` s'il ne porte aucun finding bloquant ni majeur ;
+les mineurs sont rapportés ; un mineur `auto-fix` part dans la correction ciblée s'il y en a une de
+toute façon, mais ne relance jamais la boucle à lui seul.
+
+**Axe `skipped` (P414-D-22)** : quand la revue ne reçoit aucun PLAN d'étape (revue d'implémentation
+d'une mission design : nœud `revue:écran-X`, digest croisé sans PLAN), l'axe Spec rend
+`{ "statut": "skipped", "motif": "…", "findings": [] }` — jamais `passed`, jamais `blocked`. Le motif
+est rapporté tel quel (ex. « mission design, pas de PLAN d'étape »).
+
+Règle de **conjonction** : un axe `skipped` n'y entre pas ; le statut global se calcule sur les axes
+**jugés**, au moins un. Il vaut `passed` si et seulement si tous les axes jugés sont `passed`, sinon
+le premier présent dans l'ordre fixe `human_needed`, `blocked`, `gaps_found` — dérivation mécanique
+pour la table de pilotage (Pattern C), jamais un reclassement de findings. Aucun axe jugé (les deux
+`skipped`) → jamais `passed` : `blocked`. Un axe **attendu** (non `skipped`) dont le rapport n'a pas été
+produit (échec de dispatch, bloc typé absent) n'est ni `passed` ni `skipped` : il compte `blocked`,
+jamais exclu de la conjonction. Les `findings` à la racine sont la
+concaténation des findings Standards puis Spec, chacun tagué `"axe": "standards"` ou `"axe": "spec"`,
+jamais retriés par sévérité entre axes ; le mandat de correction ciblée les transmet groupés par axe.
+Un PLAN d'étape attendu mais absent du brief (nœud `revue-N`/`join-N`, ou revue d'un diff donné sans
+nœud nommé ni motif `skipped` déclaré par le brief) n'est PAS un `skipped` : c'est
+un défaut de mandat, `axes.spec.statut` vaut `blocked` avec le finding
+`{ "severity": "bloquant", "action": "ask-user", "ref": "brief:plan-absent", "axe": "spec" }`.
+
 ## `.planning/STATE.md` — ne jamais « réparer » via `gsd-tools state` (ADR-063)
 
 Un frontmatter `.planning/STATE.md` erroné (compteurs régressés, `current_phase` faux) se corrige
@@ -446,34 +527,35 @@ côté head (A1, `head-governance.md`).
 
 `SEUIL_EQUIPE = 3` — N = étapes restantes ciblées, comptées via `gsd-tools roadmap analyze`.
 
-Résolution — cascade de résolution, jamais un chemin en dur (D1 ; forme **dérivée**, pas reprise
-telle quelle, de `gsd-core/workflows/_runtime-launcher.snippet.sh`, gsd-core 1.9.0 — divergences
-listées en D5 ci-dessous) :
-```sh
-GSD_TOOLS="${GSD_TOOLS:-}"
-if   [ -n "$GSD_TOOLS" ] && [ -f "$GSD_TOOLS" ]; then gsd_run() { node "$GSD_TOOLS" "$@"; }
-elif [ -f "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/gsd-core/bin/gsd-tools.cjs" ]; then
-     GSD_TOOLS="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/gsd-core/bin/gsd-tools.cjs"
-     gsd_run() { node "$GSD_TOOLS" "$@"; }
-elif command -v gsd-tools >/dev/null 2>&1; then GSD_TOOLS="$(command -v gsd-tools)"; gsd_run() { "$GSD_TOOLS" "$@"; }
-else echo "ERROR: gsd-tools.cjs introuvable. Installer : npx -y "@opengsd/gsd-core@^1" --claude --global" >&2; exit 1; fi
-```
-`gsd_run roadmap analyze` remplace l'ancien appel direct. **Prérequis non garanti** : si
-`gsd_run` ne peut pas se résoudre (bloc `else` ci-dessus), fallback documenté — compter les cases
-non cochées du périmètre dans `.planning/ROADMAP.md` : `grep -c '^- \[ \]'` ou équivalent ; jamais
-de blocage silencieux sur l'outil manquant.
+Résolution — un script livré, jamais un chemin en dur ni un nom nu (D1) : `"$S"/gsd-run.sh`
+(`scripts/gsd-run.sh`, posé à plat avec les autres scripts du module ; `$S` : cascade du manager,
+`mission-flow.md` §Résolution). `gsd_run` n'est PAS un binaire : c'est une fonction du préambule
+des workflows amont, absente du bash d'un agent (issue #47). Forme **dérivée**, pas reprise telle
+quelle, de `gsd-core/workflows/_runtime-launcher.snippet.sh` (gsd-core 1.9.0 ; divergences en D5).
+Cascade, premier existant parmi : (1) `$GSD_TOOLS` (variable non vide ET fichier régulier existant) ; (2)
+`./.claude/gsd-core/bin/gsd-tools.cjs` (scope projet) ; (3)
+`${CLAUDE_CONFIG_DIR:-$HOME/.claude}/gsd-core/bin/gsd-tools.cjs` (scope user) ; (4) `command -v
+gsd-tools` en dernier. Les arguments sont transmis tels quels (`--ws <nom>` compris). Sortie : le
+code de l'outil s'il a tourné ; **64 = défaut d'outillage** (aucun candidat, ou `node` absent), avec
+sur stderr les candidats essayés et `npx -y "@opengsd/gsd-core@^1" --claude --local|--global`.
+
+`"$S"/gsd-run.sh roadmap analyze` remplace l'ancien appel direct. **Prérequis non garanti** : si
+le script rend 64, fallback documenté — compter les cases non cochées du périmètre dans
+`.planning/ROADMAP.md` : `grep -c '^- \[ \]'` ou équivalent ; jamais de blocage silencieux sur
+l'outil manquant. (Le reset des flags d'enchaînement du manager, lui, ne se replie pas : un 64 y est
+un `human_needed`, `vf-dev-manager.md` point 5.)
 
 **Test du succès sur le JSON, jamais sur `$?` (D2)** : `gsd-tools` sort exit 0 même en erreur
-métier. Le fallback grep ci-dessus se déclenche donc aussi si la sortie JSON de `gsd_run roadmap
+métier. Le fallback grep ci-dessus se déclenche donc aussi si la sortie JSON de `"$S"/gsd-run.sh roadmap
 analyze` contient un champ `.error` — pas seulement si le binaire est introuvable. Ne jamais tester
 uniquement le code de sortie du processus.
 
 **Rester sur le dist-tag stable, jamais le canal de pré-version amont (D4)** : le canal de
-pré-version est périmé (1.7.0-rc.6, antérieur au tag stable = 1.9.0) — n'utiliser que `@latest`
-dans le message d'erreur ci-dessus et partout ailleurs dans ce document.
+pré-version est périmé (1.7.0-rc.6, antérieur au tag stable = 1.9.0) — ne viser que le dist-tag
+stable (`@^1`, jamais `@next`) dans le message d'erreur du script et partout ailleurs dans ce document.
 
 Écarts assumés vs le snippet officiel amont (D5) : (a) les runtimes non-Claude du snippet sont
-retirés (VibeFlow est un plugin Claude Code) ; (b) `command -v gsd-tools` est placé après les
+retirés (VibeFlow est un plugin Claude Code) ; (b) le scope projet précède le scope user, et `command -v gsd-tools` est placé après les
 chemins fichiers (le payload installé prime sur un bin npm global potentiellement d'une autre
 version) — **divergence connue** : `dag.sh` (`resolve_gsd_tools_cmd()`, ~l. 129-138) place `PATH`
 *avant* `CLAUDE_CONFIG_DIR`, ordre inverse de cette cascade-ci ; sur un poste où plusieurs versions
@@ -481,13 +563,16 @@ sont installées, le manager (shell) et `dag.sh` (Python) peuvent donc résoudre
 différents pour « la même » cascade — aucun des deux ordres n'est corrigé ici, seule la divergence
 est actée ; (c) ce document n'écrit jamais dans `CLAUDE_ENV_FILE` ; (d) **aucun candidat dérivé
 d'une racine de dépôt** (`git rev-parse --show-toplevel`, `pwd`, ou toute variable qui en hérite,
-p. ex. l'ancien `_GSD_ROOT`) — un tel candidat résout un chemin **tracké dans l'arbre de travail
+p. ex. l'ancien `_GSD_ROOT`), **sauf le `.claude/gsd-core` du lab, accepté** (borné : même
+frontière de confiance que `./.claude/scripts`, que le manager exécute déjà via `$S` ; sans lui, un
+lab en scope projet n'a aucune résolution et la mission ne peut jamais démarrer ; ancré au CWD, sans
+`git rev-parse` ni repli) — la racine **nue** `<racine>/gsd-core` (sans `.claude/`) reste exclue : un tel candidat résout un chemin **tracké dans l'arbre de travail
 courant**, donc posable par quiconque peut y écrire un fichier (checkout d'une branche ou d'une PR
 hostile). `git rev-parse --show-toplevel` n'est **pas** une frontière de confiance : c'est un autre
 chemin dérivé de l'endroit où l'on se trouve, et son repli `|| pwd` retombait littéralement sur le
 CWD qu'on cherche justement à exclure. Retrait arbitré sur le même motif que le vecteur RCE fermé
 dans `plugin/conductor/scripts/dag.sh` (5ᵉ passage du motif de confinement de chemin sur ce dépôt) —
-doctrine : ADR-070 (`docs/ADR.md`), pas recopiée ici. **Conséquence assumée, contournement qui
+doctrine : ADR-070 (`docs/ADR.md`, amendement du 2026-10-29), pas recopiée ici. **Conséquence assumée, contournement qui
 reste** : un lab qui vendorise le moteur à sa propre racine (`<repo>/gsd-core/...`) perd la
 résolution automatique de ce candidat — poser `GSD_TOOLS=<chemin absolu>` en variable
 d'environnement (désormais vérifiée en tête de cascade, avant même `CLAUDE_CONFIG_DIR`).

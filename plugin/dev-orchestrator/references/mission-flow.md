@@ -35,7 +35,7 @@ Toutes les commandes ci-dessous utilisent `"$S"/…`. (Sans cette cascade, un la
 ## Pattern A — Lock de driver unique (anti-collision de pilotage)
 
 Empêche deux missions/sessions de piloter la **même étape** en parallèle (corruption des backups isolés
-ADR-048/049). Acquisition **atomique** (`mkdir`). Le manager est l'unique porteur du lock pour sa mission.
+ADR-048/049). Acquisition **atomique** (un lien symbolique posé puis remplacé par `rename(2)` depuis la Phase 30, plus un `mkdir`). Le manager est l'unique porteur du lock pour sa mission.
 
 **Protocole (obligatoire) :**
 
@@ -46,8 +46,9 @@ ADR-048/049). Acquisition **atomique** (`mkdir`). Le manager est l'unique porteu
    - `acquired: true` → piloter. `acquired: false` avec `reason: held` (`held_by`) → **une autre
      mission pilote déjà** : ne pas dispatcher, remonter à l'humain (ou attendre). `acquired: false`
      avec `reason: stale-requires-takeover` (+ champ `hint`) → lock périmé : PAS un vol implicite,
-     `acquire` ne récupère plus rien lui-même (D-32-02) — exécuter `takeover` (ci-dessous), jamais
-     réinterprété comme un refus terminal.
+     `acquire` ne récupère plus rien lui-même (D-32-02) — exécuter la commande du `hint` (`takeover`
+     ci-dessous ; pour un ANCIEN verrou périmé d'avant la mise à jour, `VF_DRIVER_LOCK=… driver-lock.sh
+     recover`), jamais réinterprété comme un refus terminal. `takeover --ws` refuse aussi devant un ANCIEN verrou : le refus est celui d'`acquire` dans le même état (vivant : `legacy-lock-held`, `hint` `release --owner=…` ; périmé : `stale-requires-takeover`, `hint` `recover`) ; exécuter le `hint` tel qu'il est rendu.
 2. **Heartbeat ENTRE les étapes** — à chaque relecture ROADMAP/STATE entre deux étapes :
    ```bash
    "$S"/driver-lock.sh heartbeat --owner="<id>"
@@ -59,11 +60,41 @@ ADR-048/049). Acquisition **atomique** (`mkdir`). Le manager est l'unique porteu
    tour qu'un `dag.sh mark` (qui écrit désormais aussi `progress_epoch`, plan 33-02), les deux
    horloges ne divergent JAMAIS — une mission gelée voit les deux s'arrêter ensemble (verdict
    abandon, jamais stall détecté à temps), une mission vivante les voit avancer ensemble (jamais de
-   stall à signaler alors qu'elle boucle). Concrètement : émettre le heartbeat aussi À CHAQUE
-   itération d'une boucle d'attente/poll du manager (attente d'un worker, relecture d'état), pas
-   SEULEMENT entre deux étapes explicites — un manager qui surveille un worker unique pendant
-   plusieurs minutes sans jamais rappeler `heartbeat` dans l'intervalle reproduit exactement le
-   couplage de cadence que cet amendement ferme.
+   stall à signaler alors qu'elle boucle). Concrètement : émettre le heartbeat à CHAQUE réveil du
+   manager — chaque tour où il reprend la main (notification de fin d'un worker, fin d'une temporisation bornée, relecture d'état
+   entre deux étapes) —, pas SEULEMENT entre deux étapes explicites. Le heartbeat ne bat plus
+   depuis une boucle shell (#81) : le manager n'en tient aucune.
+
+   **Attendre un worker ou un état externe — trois invariants (#81)** :
+   1. **Jamais de boucle shell d'attente sur un worker.** La notification de fin de tâche du
+      harnais (un worker en arrière-plan réveille son parent à sa fin) met fin à l'attente ; le
+      manager ne scrute ni son fichier de sortie ni ses commits. Pour garder la main (un sous-agent
+      qui termine son tour rend son rapport), il attend par temporisations bornées SUCCESSIVES, une
+      par appel d'outil, chacune ≤ 600 s (< `STALL_WINDOW` 900 s < TTL 1800 s), sans boucle, et bat
+      le heartbeat à CHAQUE réveil — cadence indépendante des `dag.sh mark`, jamais conditionnée à
+      « un worker plus long que le TTL » (le manager ne peut pas le savoir) — puis constate le disque.
+   2. **Un poll indispensable est borné ET temporisé.** Il ne vaut que pour un état que le
+      harnais ne notifie pas (CI distante, fichier d'un process détaché). Deadline explicite,
+      sortie en échec `TIMEOUT` au dépassement ; jamais de corps vide, jamais `do :; done` ; une
+      temporisation refusée sort de la boucle en échec, elle ne la laisse jamais tourner à vide
+      (mesuré : le refus d'un `sleep` n'arrête pas une boucle `until … do sleep 10; done`, qui
+      rend alors instantanément). Il tourne en commande d'arrière-plan du harnais, jamais en
+      `sleep` d'avant-plan ; le manager l'attend comme un worker (temporisations ≤ 600 s, heartbeat
+      à chaque réveil) : la deadline borne le poll, jamais un intervalle sans heartbeat. Forme
+      canonique, la seule admise :
+      ```sh
+      deadline=$(( $(date +%s) + 1800 ))
+      until <condition>; do
+        [ "$(date +%s)" -ge "$deadline" ] && { echo "TIMEOUT attente <quoi>"; exit 124; }
+        sleep 15 || { echo "TEMPORISATION REFUSÉE"; exit 125; }
+      done
+      ```
+   3. **Une attente qui ne peut pas être bornée n'est pas une boucle** : elle remonte — au manager
+      pour un worker, à l'humain pour un manager.
+
+   Progression du watchdog (P57-D-45) : `progress_epoch` OU le commit le plus récent parmi les HEAD des worktrees du dossier
+   git commun (commit futur, worktree prunable ou illisible ignorés). Limite acceptée : un commit sans rapport peut masquer
+   un vrai stall ; le watchdog est consultatif.
 
 3. **Relâcher À LA CLÔTURE — succès, échec OU abandon** (release « RAII » porté par le prompt) :
    ```bash
@@ -74,10 +105,10 @@ ADR-048/049). Acquisition **atomique** (`mkdir`). Le manager est l'unique porteu
 
 **Récupération de claim périmé (`takeover`, geste EXPLICITE — LOCK-04)** : un agent LLM peut mourir
 sans release. Le TTL + heartbeat reste le seul filet, mais `acquire` ne récupère plus JAMAIS un lock
-périmé lui-même (D-32-02) — il REFUSE (`reason: stale-requires-takeover`) et nomme la commande dans
-son champ `hint`. Sur ce refus :
+périmé lui-même (D-32-02) — il REFUSE (`reason: stale-requires-takeover`, aussi pour un ancien verrou
+périmé, `hint` = `recover`) et nomme la commande dans son champ `hint`. Sur ce refus :
 ```bash
-"$S"/driver-lock.sh takeover --owner="<id>" --step="<étape>"
+"$S"/driver-lock.sh takeover --owner="<id>" --step="<étape>" [--ws="<sujet>" | --depot]
 ```
 Succès → `acquired: true` avec l'ancien tenant nommé (`previous_owner: "<ancien owner>"`) et la
 génération neuve publiée : consigner la reprise dans `STATE.md ### Decisions`. `reason: still-fresh`
@@ -102,6 +133,55 @@ trailer `Fence: <generation>` (bloc de trailers, aux côtés de `Co-Authored-By:
 Convention d'agent, jamais posée ni vérifiée par une machine (comme les deux autres trailers du
 dépôt). Audit : `git log --grep='^Fence: ' -E --format='%H %s'` (zéro résultat est valide tant
 qu'aucun commit n'a encore posé le trailer).
+
+### Verrou par compartiment (lab partitionné)
+
+Un dépôt est partitionné quand `.planning/workstreams/` existe. Le mandat porte alors un **sujet** (un
+compartiment) et le verrou se nomme par compartiment : un manager par compartiment, en parallèle (P57-D-01).
+Le manager passe le **même sujet** à tous les gestes de sa mission ; `<sujet>` et `<id>` ci-dessous sont les
+valeurs du mandat (P57-D-23, P57-D-35) :
+
+```bash
+"$S"/driver-lock.sh acquire --owner="<id>" --step="mission" --ws="<sujet>"
+"$S"/check-mission-exit.sh --budget-snapshot --ws "<sujet>"        # APRÈS l'acquire (identité de la mission)
+"$S"/dag.sh init --file="<F>" --ws="<sujet>"                      # le DAG est lié au verrou du compartiment
+"$S"/driver-lock.sh heartbeat --owner="<id>" --ws="<sujet>"
+"$S"/driver-lock.sh mark-progress --owner="<id>" --ws="<sujet>"
+"$S"/driver-lock.sh register --agent="<agentId>" --role="vf-coder" --node="<nœud>" --ws="<sujet>"
+"$S"/driver-lock.sh close --agent="<agentId>" --status=done --ws="<sujet>"
+"$S"/driver-lock.sh orphans --ws="<sujet>"
+"$S"/driver-lock.sh reclaim --owner="<id>" --ws="<sujet>"          # `takeover` : même option, mêmes refus
+"$S"/driver-lock.sh release --owner="<id>" --ws="<sujet>"          # dernière action avant le rapport
+# geste de dépôt (release du plugin, BACKLOG.md, docs/ADR.md, fichiers racine de .planning/, partition) :
+"$S"/driver-lock.sh acquire --depot --owner="<id>" --step="<geste>"
+# … le geste, court …
+"$S"/driver-lock.sh release --depot --owner="<id>"
+```
+
+- **Même `--ws` partout.** Un verbe sans `--ws` vise le verrou de DÉPÔT (P57-D-24) : un `release` sans `--ws`
+  laisse donc le verrou du compartiment tenu (E1 le rattrape à la sortie, `check-mission-exit.sh --ws <sujet>`).
+  Un `acquire` sans `--ws` prend le dépôt et le dit (`scope: depot`, `scope_reason: ws-absent`, P57-D-05) : la
+  mission est alors sérialisée comme avant. Lab plat : `--ws` y est sans effet (P57-D-31).
+- **Mandat de phase : `--ws <sujet> --phase <N>` partout** (règle de Samuel, session principale, 2026-11-03 ;
+  arbitrage « Un verrou par phase », AskUserQuestion, session principale, 2026-11-03). Chaque verbe de ce bloc
+  (`acquire`, `heartbeat`, `register`, `release`…), `dag.sh init --ws --phase` et `check-mission-exit.sh --ws --phase`
+  visent le verrou de la phase ; deux phases d'un même compartiment tournent en parallèle, le compartiment nu et
+  une phase s'excluent (`phase-lock-held`, `compartment-lock-held`).
+- **Un seul compartiment par mission.** Le transverse passe par le dépôt ou se découpe en deux missions (P57-D-06).
+  Le gate de sortie sans `--ws` sur un lab partitionné est INDÉTERMINÉ ; `--budget-snapshot` sans `--ws` sort 4
+  (P57-D-35).
+- **Gestes de dépôt courts** (P57-D-01, P57-D-02) : `acquire --depot`, le geste, puis `release --depot` aussitôt,
+  jamais gardé pendant la mission.
+- **Refus nommés** (JSON, `reason` + `hint`, exit 1) : `unknown-ws`, `ws-invalid`, `partition-unreadable`,
+  `policy-missing` → corriger le mandat, jamais deviner un sujet. `not-at-lab-root` (tout verbe qui écrit, avec
+  ou sans `--ws`/`--depot`, lancé d'un sous-dossier sans `.planning/` propre alors que la racine git en porte un,
+  lab plat comme partitionné ; `status`/`orphans` exceptés, sauf avec `--ws`/`--depot` en lab partitionné, P57-D-39, #58) →
+  relancer depuis la racine du lab, jamais poser le verrou « là où on est ». `legacy-lock-held` (un ancien
+  `.planning/DRIVER.lock` est tenu, il vaut verrou de dépôt) → remonter à l'humain avec le `hint`, qui nomme la
+  commande de release : l'ancien verrou se relâche par son détenteur, rien ne le reprend en silence (P57-D-26) ;
+  il peut aussi surgir juste après la pose (re-sonde R-4) : même texte, même conduite.
+- **Clé de session.** Le manager exporte le `GSD_SESSION_KEY` reçu du mandat (`vf-<sujet>-<owner>`), distinct par
+  manager (P57-D-34) ; lecture globale de l'état : `driver-lock.sh status --all`.
 
 ---
 
@@ -304,6 +384,8 @@ manager↔worker↔worker de revue). Sur un rapport typé `gaps_found` :
 3. Re-dispatch `vf-reviewer` sur le diff corrigé.
    Un même verdict qui revient deux fois sur ce nœud : édition-à-la-source, pas un 4ᵉ redispatch — règle et seuil au niveau kernel (`team-kernel.md` §Règles d'instanciation, G5).
 
+Le rapport de `vf-reviewer` porte deux axes (`axes.standards`, `axes.spec` ; schéma : `mission-contracts.md` §Étage revue) : le statut global se calcule sur les axes jugés (règle au contrat, §Étage revue, P414-D-22 : en régime plein, le nœud ne passe que si les deux axes sont `passed`), en régime plein comme allégé, et la correction ciblée reçoit les findings groupés par axe.
+
 Budget **3 tours**, au grain **étape** et **partagé** avec les autres boucles de correction de la
 même étape (§6 ci-dessous) — un budget séparé par boucle se contournerait mécaniquement, par
 renommage du problème, ce que ce Pattern dit précisément vouloir empêcher. La valeur ne bouge pas
@@ -417,6 +499,21 @@ le nœud de cadrage et ses dépendances — seul change qui exécute le nœud, p
 **Outil de question indisponible** : cas réel, déjà documenté au filet de repli D-09 du manager
 (§Entrée) — `human_needed` remonté, jamais un retour au mode d'enchaînement.
 
+**Frontière de questions (POCK-01)** — portée : toute question posée à l'humain pendant un cadrage
+(le manager ici ; le head par renvoi depuis `head-governance.md` §1). P414-D-12.
+
+- **Un tour = toute la frontière** : numérotée, seules les questions dont les prérequis sont réglés ;
+  une question dépendante attend le tour suivant.
+- **Une recommandation par question** : l'option recommandée est marquée, motif en une ligne.
+- **Un fait ne se demande jamais à l'humain** : ce qu'un sous-agent peut établir (lecture du dépôt,
+  mesure, documentation) l'est par un éclaireur en lecture seule avant le tour ; seules les décisions remontent.
+- **AskUserQuestion groupé par zone** : un appel par zone, options cochables, jamais la frontière
+  rendue en texte ; outil indisponible : filet de repli D-09 du manager.
+- **Fin de cadrage = frontière vide** : rien d'assumé en silence ; une hypothèse retenue faute de
+  réponse est écrite comme hypothèse au registre de décisions.
+- **Vocabulaire** : un terme flou challengé ou un mot surchargé résolu pendant le tour entre au
+  glossaire du lab, régime : `docs-flow.md` §Famille savoir (P414-D-08).
+
 **Ce que le worker ne fait plus** : `vf-coder` n'invoque plus jamais le cadrage lui-même.
 
 ---
@@ -525,7 +622,12 @@ orphans` (conductor v1.39.0).
 
 `.planning/DRIVER.lock.children.jsonl` (variable `VF_DRIVER_CHILDREN`), écrit et lu par
 `driver-lock.sh` seul, frère du verrou comme le journal des reprises, jamais dans la génération du
-verrou (qui meurt au `takeover`). Pourquoi là, et pas dans le `dag.json` de mission :
+verrou (qui meurt au `takeover`). **Lab partitionné** : le registre est le frère du verrou RÉSOLU,
+`<git-common-dir>/vf-driver/ws/<sujet>/DRIVER.lock.children.jsonl` (un registre par compartiment, `repo/` pour le
+dépôt) ; `VF_DRIVER_CHILDREN` n'y est honorée qu'en mode verrou unique (P57-D-31). `register`, `close` et `orphans` prennent
+le `--ws` de la mission, manager comme worker (P57-D-15, P57-D-24) ; `status --all` somme les `children_running` de
+tous les registres, ce qui rattrape un worker qui aurait consigné sans `--ws`. Pourquoi là, et pas dans le
+`dag.json` de mission :
 
 - le manager de remplacement touche le verrou AVANT de connaître quoi que ce soit de la mission
   (`reclaim` ou `takeover` est son premier geste) : l'inventaire vit là où la reprise commence,
@@ -563,14 +665,15 @@ geste, avec la profondeur explicite et le nœud reçu au digest :
 ```
 `--parent=<agentId du worker>` s'ajoute quand le worker connaît son propre identifiant ; sinon
 `--depth=2` suffit à l'ordre feuille vers racine. Le worker ferme l'entrée de son enfant à son
-retour (`close --status=done|failed`) ; un enfant que le worker laisse tourner en terminant son
-tour reste `running` au registre, et c'est voulu : c'est exactement ce que le manager, ou son
-remplaçant, doit pouvoir retrouver.
+retour (`close --status=done|failed`). Un worker ne rend pas la main avec un enfant ou une tâche de
+fond vivants (`team-kernel.md` §Fin de tour inerte) ; si l'un survit, il reste `running` au registre,
+et le manager ou son remplaçant doit pouvoir le retrouver.
 
 `register` refuse bruyamment (exit 1, `registry-unwritable`) si le fichier ne s'écrit pas : un
 dispatch non consigné est l'orphelin introuvable que le registre existe pour empêcher. Le statut
-consigné est déclaratif : la vérité de vie d'un agent reste `ListAgents`, et `close
---status=stopped` se pose après cette vérification, jamais avant.
+consigné est déclaratif : la vérité de vie d'un agent se lit dans la liste « Running background
+agents » que rend un `TaskStop` sur identifiant inconnu (`ListAgents` est absent des sous-agents de
+fond), et `close --status=stopped` se pose après cette vérification, jamais avant.
 
 ### 3. Reprise après arrêt sur chien de garde
 
@@ -591,17 +694,17 @@ orphelins à arrêter, pas à réveiller. Ordre imposé, dans cet ordre exact :
    "$S"/driver-lock.sh orphans
    ```
    Le lecteur de statut du verrou (`status`) porte aussi `children_running`, verrou présent ou non.
-3. **Arrêter les orphelins de la feuille vers la racine, en relistant après chaque arrêt, avant
-   tout nouveau dispatch.** Pour chaque identifiant, dans l'ordre rendu : `TaskStop`, puis
-   `ListAgents` pour constater l'arrêt réel (§4 : la réponse de `TaskStop` ne suffit pas), puis
-   seulement :
+3. **Faire arrêter les orphelins, de la feuille vers la racine, avant tout nouveau dispatch.** Un
+   manager NE PEUT PAS arrêter un agent enfant : `TaskStop` rend « owned by <enfant> ». L'arrêt passe
+   par la session principale (`SendMessage(main)` avec les `agentId`, dans l'ordre rendu) ou par
+   l'agent propriétaire réveillé par `SendMessage` pour qu'il arrête sa propre tâche. Constat de l'arrêt
+   réel (§4) : la liste « Running background agents » d'un `TaskStop` sur identifiant inconnu. Puis :
    ```bash
    "$S"/driver-lock.sh close --agent="<agentId>" --status=stopped
    "$S"/driver-lock.sh orphans     # relister : la liste peut avoir changé
    ```
-   Un agent qui n'apparaît plus dans `ListAgents` (déjà fini) se ferme de la même façon. Un parent
-   `completed` qui repasse `running` après l'arrêt de son enfant (§4) est un orphelin de plus : il
-   s'arrête à son tour, puis on reliste.
+   Un agent absent de cette liste (déjà fini) se ferme de la même façon. Un parent `completed` qui
+   repasse `running` après l'arrêt de son enfant (§4) est un orphelin de plus : même circuit.
 4. **Supprimer les worktrees jetables restants.** `git worktree list` : tout arbre de travail d'un
    mandat mort (`agent-<id>`, `worktree-agent-<id>`, ou le dossier posé par `isolation: worktree`)
    est supprimé après vérification qu'il ne porte rien de non commité à récupérer :
@@ -616,16 +719,16 @@ même dépôt, c'est le scénario mesuré de l'issue.
 
 ### 4. Deux comportements de Claude Code à connaître, que le plugin ne peut que contourner
 
-- **`TaskStop` peut répondre `Successfully stopped` sans effet immédiat.** Mesuré : un
-  `ListAgents` juste après montrait le planner encore `running` ; le second `TaskStop` l'a passé
-  `killed`. Conséquence : ne consigner `stopped` et ne redispatcher qu'après relecture de
-  `ListAgents`, réitérée si besoin, jamais sur la seule réponse de `TaskStop`.
+- **`TaskStop` peut répondre `Successfully stopped` sans effet immédiat.** Mesuré : le planner était
+  encore `running` juste après ; le second `TaskStop` l'a passé `killed`. Conséquence : ne consigner
+  `stopped` et ne redispatcher qu'après relecture de la liste des agents vivants, réitérée si besoin,
+  jamais sur la seule réponse de `TaskStop`.
 - **La fin d'un enfant réveille un parent `completed`.** Mesuré : la notification de fin du
   planner tué a repassé son parent `vf-coder` (fini depuis 43 minutes) en `running`, et il a
   repris le mandat du manager mort dans l'arbre du nouveau manager. Conséquence : arrêter de la
   feuille vers la racine ne suffit pas, il faut RELISTER après chaque arrêt et traiter le parent
-  réveillé comme un orphelin de plus ; côté rapport, un `completed` assorti de « background work of
-  its own still running » n'est pas inerte tant que ses enfants consignés ne sont pas fermés.
+  réveillé comme un orphelin de plus ; un `completed` assorti de « waiting on its own background
+  work » n'est pas un retour (`team-kernel.md` §Fin de tour inerte, règle du manager).
 
 Ces deux points sont des limites observées du runtime, non documentées par Anthropic, qui peuvent
 changer avec une version de Claude Code ; la discipline ci-dessus les rend inoffensives plutôt que
@@ -633,14 +736,14 @@ de s'y fier.
 
 ### 5. Règle pour les workers
 
-Un worker ne termine jamais son tour avec un enfant en cours sans l'avoir consigné (§2). Le
-transcript de l'agent n'est pas un registre : personne ne le relit à la reprise. Un worker qui
-rend son rapport pendant que son enfant tourne encore le dit dans le bloc typé (`findings`,
-`severity: mineur`, `action: no-op`, `ref: registre <agentId>`), pour que le manager sache qu'un
-`close` reste à poser. À la clôture d'une mission, un `release` avec `children_running` non nul
-relâche quand même (geste RAII) mais garde le registre et le signale ; le gate de sortie
-(`check-mission-exit.sh`, E1) le lit comme un manque : une mission terminée avec un enfant ouvert
-n'est pas une mission inerte.
+La règle du worker (rien de vivant à la fin du tour) et celle du manager sont dans `team-kernel.md`
+§Fin de tour inerte. Le transcript de l'agent n'est pas un registre : personne ne le relit à la
+reprise, d'où la consignation du §2. Un enfant qui ne s'arrête pas se déclare `blocked`, identifiant
+en finding.
+
+À la clôture d'une mission, un `release` avec `children_running` non nul relâche quand même (geste
+RAII) mais garde le registre et le signale ; le gate de sortie (`check-mission-exit.sh`, E1) le lit
+comme un manque : une mission terminée avec un enfant ouvert n'est pas une mission inerte.
 
 ## Budgets de méthode : ce que la mission laisse derrière elle (v2.67.0)
 
@@ -657,7 +760,8 @@ en Metro ou en « quelle branche ? ». La doctrine « STATE ne garde que le cour
 - Worktrees actifs : **3 par dépôt** au plus, arbre principal non compté.
 
 **Début de mission : le snapshot.** Juste après l'`acquire` du verrou, le manager pose la référence
-de ce qui existe déjà : `"$S"/check-mission-exit.sh --budget-snapshot` (pris en `--auto --dry-run`, rien n'est écrit ;
+de ce qui existe déjà : `"$S"/check-mission-exit.sh --budget-snapshot` (lab partitionné : `--budget-snapshot --ws <sujet>`,
+sans `--ws` exit 4, P57-D-35 ; pris en `--auto --dry-run`, rien n'est écrit ;
 le fichier vit sous le répertoire git commun, `vf-mission-budget.snap`, jamais dans l'arbre : E2 reste
 propre). Sans lui, E7 est INDÉTERMINÉ, jamais sain : il ne saurait pas distinguer ce que la mission a
 créé de ce qui existait (branche d'un autre mainteneur, worktree d'une autre mission). Le snapshot porte

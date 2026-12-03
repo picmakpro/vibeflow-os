@@ -1,5 +1,22 @@
 # Changelog — mobile-test-team
 
+## [v1.4.9] — 2026-11-05 (fin de tour inerte) — non publiée
+
+**Patch.** Correctif des workers orphelins des 3-5 novembre : un agent qui rend la main pendant qu'une commande Bash tourne en fond (bascule automatique du timeout comprise) reste vivant sans que personne ne l'arrête. `TaskStop` ajouté au champ `tools:` et une ligne de règle ajoutée, avec renvoi vers `conductor/references/team-kernel.md` § Fin de tour inerte (source unique) : vf-test-orchestrator, vf-test-runner, vf-app-fixer. Arbitrages Samuel, AskUserQuestion session principale, 2026-11-05 : « Mandat maintenant » (correctif) ; hook `SubagentStop` « Plus tard, en spike » (`.planning/BACKLOG.md`).  `vf-test-orchestrator` reçoit `SendMessage` (relais des enfants vivants à la session principale).
+
+## [v1.4.8] — 2026-10-29 (références mortes à `vibeflow-update.sh`) — publiée dans v2.72.0
+
+**Patch** (documentation seule) — références mortes à `vibeflow-update.sh` remplacées par `/vibeflow-install` / `/vf-update` dans le README (#166).
+
+## [v1.4.7] — 2026-10-16 (clé `roles`, Phase 58)
+
+**Patch** (métadonnée de module seule, aucun agent modifié ; décisions P58-D-01..14 : arbitrage Samuel,
+AskUserQuestion session principale, 2026-10-16 ; niveau P58-PL-14 ; sans release dans la phase (P58-D-20), publiée dans v2.71.0) :
+
+- **`module.json`** : la clé `roles: ["dev"]` (P58-D-06) rend le module invisible au poste `product`, au catalogue et à
+  `install --all` avec poste. Un module nommé explicitement s'installe toujours : un poste est une vue, pas un droit.
+- Sans release dans la phase (P58-D-20).
+
 ## [v1.4.6] — 2026-09-24 (Phase 42 — invariants de doctrine du gate des agents)
 
 **Patch** :

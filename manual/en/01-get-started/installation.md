@@ -76,17 +76,56 @@ reasonable default is already suggested based on the detected context (for examp
 current folder is a git repository). A dedicated page later in this theme details each option and
 how to choose — this page only confirms your choice.
 
-**3. Module choice.** The minimal governance baseline (the `conductor` module) is installed
-automatically — this isn't a choice, it's the foundation without which nothing else can work
-correctly. After that, you're offered one structuring choice: a development lab (code), or a new
-lab for a different field. The full list of available modules is derived from the catalog present
-on your disk, never hardcoded here — always check each module's `module.json` or the repo's
-`CHANGELOG.md` for the exact state of the catalog at the moment you're reading this manual.
+**3. Module choice.** The baseline — the modules the catalog marks as mandatory, today `conductor`
+(the governance guardian) and `consolidator` (the lab's memory), along with their dependencies — is
+installed automatically. This isn't a choice: a lab without them has neither a consistency safety
+net nor a registry to build up knowledge in. After that, you're offered one structuring choice: a
+development lab, or a new lab for a different field.
+
+- **Development lab**: three presets, `dev` pre-selected by default (the complete dev cycle: head,
+  mission team, cross-checked design), `dev-mobile` (the dev lab plus the test loop on a simulator
+  or emulator, for an Expo, React Native or iOS project) and `dev-audite` (the dev lab plus software
+  architecture audit and the conformance validator, for a repository that lives long or has several
+  contributors). A preset is a list of starting modules; their dependencies are added for you.
+- **New lab (another field)**: the installer adds nothing more, and the rest goes through
+  `/vf-new-lab`, which clarifies your field and wires the relevant modules itself.
+
+An advanced user can also explicitly ask for one specific module (à la carte), but that isn't the
+first-use path. With no usable answer, the installer falls back to the `dev-orchestrator` module
+alone. The list of modules and presets always comes from the catalog on your disk (each module's
+`module.json`, `presets.json`), never hardcoded here.
 
 **4. Summary, then installation.** Before installing anything, you're shown a summary of
 everything that's about to be installed (the module you chose sometimes pulls in other modules it
 depends on) — you see exactly what's going to happen before it happens. Once confirmed, the
 chosen modules are installed at the location (the scope) you settled on in step 2.
+
+### Your role
+
+In project or local scope, step 2 also asks for your **role**: `solo` (pre-checked: you see everything,
+as before), `product` or `dev`. The step is skipped in account scope, where the role is `solo`, and as
+soon as `VF_ROLE` is set.
+
+- **Non-interactive**: `VF_ROLE=solo|product|dev`; the `--role` flag wins over the variable.
+- **Where it lives**: the local file `.claude/vibeflow-role`, not versioned, a single value.
+- **Project list**: the `vf_roles` key of `.planning/config.json`, edited by hand, says which roles
+  the project admits; VibeFlow writes nothing there.
+- **Changing later**: `vibeflow-update.sh role <role>`.
+- **What it changes day to day**: at the `product` and `dev` roles, a step added by the team is born
+  **proposed** and waits for a dev to validate it, and, when a `BRIEF.md` exists, the head refuses to
+  split until `.planning/ARCHITECTURE.md` is validated. At the `solo` role, nothing changes. Details in
+  [gates and human validation](../02-concepts/gates-and-human-validation.md).
+- **Divergence safety net**: at the `product` and `dev` roles, the install arms in your git clone a
+  net that checks the planning numbering after every merge (see
+  [parallel topics](../05-agent-team/parallel-topics.md)). Never at the `solo` role.
+  `VF_DIVERGENCE_HOOK=off` to leave it unarmed. A role set before this capability existed is armed with
+  `vibeflow-update.sh role <role>`. If a hook or a `core.hooksPath` already exists, nothing is
+  overwritten: the install prints "ARMEMENT REFUSE" with the line to add by hand, and still succeeds.
+
+A role is a view, not a right: it filters what you are offered at install time, nothing is walled
+off — git, the project scope and a GSD already installed at account scope stay visible. In the `product`
+role the design chain installs superpowers, which also brings dev-oriented skills (TDD, debugging). See the
+[glossary](../02-concepts/glossary.md).
 
 ### What you see on screen when it works
 

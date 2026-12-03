@@ -1,5 +1,32 @@
 # CHANGELOG — growth-bundle
 
+## [v2.0.17] — 2026-11-05 (fin de tour inerte) — non publiée
+
+**Patch.** Correctif des workers orphelins des 3-5 novembre : un agent qui rend la main pendant qu'une commande Bash tourne en fond (bascule automatique du timeout comprise) reste vivant sans que personne ne l'arrête. `TaskStop` ajouté au champ `tools:` et une ligne de règle ajoutée, avec renvoi vers `conductor/references/team-kernel.md` § Fin de tour inerte (source unique) : vf-growth-manager. Arbitrages Samuel, AskUserQuestion session principale, 2026-11-05 : « Mandat maintenant » (correctif) ; hook `SubagentStop` « Plus tard, en spike » (`.planning/BACKLOG.md`).  Suite de tests : l'ancrage de la recherche de `Task`/`Agent` dans `tools:` est un mot entier (`TaskStop` ne rougit plus à tort).
+
+## [v2.0.16] — 2026-10-29 (références mortes à `vibeflow-update.sh`) — publiée dans v2.72.0
+
+**Patch** (documentation seule) — références mortes à `vibeflow-update.sh` remplacées par `/vibeflow-install` / `/vf-update` dans le README (#166).
+
+## [v2.0.15] — 2026-10-13 (verrou de driver périmé : cas `recover`)
+
+**Patch** — `agents/vf-growth-manager.md` : sur `reason: stale-requires-takeover`, le manager exécute la commande nommée par le champ
+`hint` du refus JSON (`takeover` pour un compartiment ou un lab plat, `recover` pour un ancien verrou d'avant la mise à jour),
+au lieu de prescrire `takeover` seul ; formulation alignée sur `vf-dev-manager` (ce172d64). Arbitrage Samuel, AskUserQuestion
+session principale, 2026-10-13 (Q7). Publiée dans v2.70.0. Précision (revue RV4-04, même version) : le `hint` d'un ANCIEN verrou
+vivant est `release --owner=<id>` (`legacy-lock-held`), non `recover` ; le manager exécute le `hint` tel qu'il est rendu.
+
+## [v2.0.14] — 2026-10-10 (verrou de driver par compartiment, Phase 57)
+
+**Patch** — `agents/vf-growth-manager.md` passe `--ws=<sujet du mandat>` (optionnel) à `acquire`, `takeover`, `heartbeat` et
+`release` du verrou de driver, et renvoie au protocole du kernel (`team-kernel.md` §Verrou par compartiment)
+à instructions constantes (25/25) ; aucun autre changement de comportement (P57-D-30, publiée dans v2.70.0).
+
+## [v2.0.13] — 2026-10-06 (classe d'invocation du skill, Phase 41.4)
+
+**Patch** — le `SKILL.md` déclare sa classe d'invocation (`vf-invocation: model`, vérifiée par
+`check-skills.sh --callers-root`, POCK-07, P414-D-01) ; aucun changement de comportement.
+
 ## [v2.0.12] — 2026-09-25 (Phase 42, correction ciblée — nœud fix-42-condition-samuel)
 
 **Patch** :

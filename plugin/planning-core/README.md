@@ -7,7 +7,7 @@
 > Sur un lab de code, le planning du **projet** appartient au moteur de développement : ce module
 > redirige vers le verbe adéquat au lieu de produire un format concurrent (ADR-055).
 
-**Type** : `skill + references + scripts` · **Version** : v2.10.0 · **Dépend de** : rien.
+**Type** : `skill + references + scripts` · **Version** : v2.12.0 · **Dépend de** : rien.
 
 ---
 
@@ -84,6 +84,7 @@ planning-core/
     modele-cycles.md           # référence du modèle par cycles (recalc-planning.sh)
     templates/                 # 10 gabarits universels neutres-métier
     templates/cycles/          # 8 gabarits du modèle par cycles
+    templates/product/         # gabarits du poste product (PROJECT, REQUIREMENTS, ARCHITECTURE) — dimension orthogonale aux profils
   scripts/
     check-gates-alive.sh       # canary de session du hook central (SessionStart, advisory, Phase 45)
     check-planning-state.sh    # garde-fou fraîcheur de STATE.md (advisory)

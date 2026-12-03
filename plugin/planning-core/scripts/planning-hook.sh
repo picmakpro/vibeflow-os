@@ -61,6 +61,8 @@
 # {"prouves": […], "laxistes": […], "sans_preuve": [{"juge": …, "motif": …}]} et rend 0, sans lire stdin ni rien décider
 # (patron de `--classer` ; il ne vérifie pas l'adhésion : la racine est celle que l'appelant désigne).
 set -u
+# Mode UTF-8 inconditionnel sous -I (qui ignore PYTHON*), Windows cp1252 compris (#153) : forme courte commune, vérifiée par check-python-isolation.sh.
+PYX="-Xutf8"
 
 if [ "${1:-}" = "--classer" ] || [ "${1:-}" = "--juges" ]; then
   T="${2:-}"
@@ -83,7 +85,7 @@ case "$(command -v python3 2>/dev/null)" in
     ;;
 esac
 
-"$PYBIN" -I -S - "$T" "${XDG_CACHE_HOME:-}" "${HOME:-}" "${1:-}" <<'PY_PLANNING_HOOK_EOF'
+"$PYBIN" -I $PYX -S - "$T" "${XDG_CACHE_HOME:-}" "${HOME:-}" "${1:-}" <<'PY_PLANNING_HOOK_EOF'
 import collections
 import datetime
 import json

@@ -863,8 +863,12 @@ def controle_env_statique(ctx, script):
             lanceur.append(l)
         if l.endswith("<<'PY_PLANNING_HOOK_EOF'"):
             dedans = True
-    autorisees = {"TMPDIR", "T", "PYBIN", "XDG_CACHE_HOME", "HOME"}
-    ancre = {"TMPDIR": "mktemp", "XDG_CACHE_HOME": '"$PYBIN"', "HOME": '"$PYBIN"'}
+    # PYX : constante locale du lanceur (PYX="-Xutf8", forme canonique de check-python-isolation.sh), jamais
+    # une lecture d'environnement — même catégorie que T et PYBIN, posés par le script lui-même. Ancrée comme
+    # TMPDIR, XDG_CACHE_HOME et HOME : une seule lecture, sur la ligne d'appel du cœur (« -I $PYX »). Une forme
+    # « PYX="${PYX:--Xutf8}" » (valeur reçue de l'environnement) fait une seconde lecture, hors ligne d'appel : rouge.
+    autorisees = {"TMPDIR", "T", "PYBIN", "PYX", "XDG_CACHE_HOME", "HOME"}
+    ancre = {"TMPDIR": "mktemp", "XDG_CACHE_HOME": '"$PYBIN"', "HOME": '"$PYBIN"', "PYX": "-I $PYX"}
     lectures = {}
     for l in lanceur:
         for nom in re.findall(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)", l):

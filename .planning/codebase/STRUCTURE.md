@@ -101,7 +101,7 @@ plugin/
 │   │                         #   decay-pass, seed-registres, check-registres, probe-memory-guards… + tests/ 7 suites)
 │   ├── references/           # indexation.md, archivage.md, fusion.md, promotion.md, memoire-vivante.md, templates-memoire/
 │   └── hooks/hooks.json
-├── planning-core/            # v2.9.0 — SKILL.md + hooks/hooks.json + references/ + scripts/
+├── planning-core/            # v2.11.0 — SKILL.md + hooks/hooks.json + references/ + scripts/
 │   ├── hooks/hooks.json      # SessionStart ×5, UserPromptSubmit, Stop (guard-planning-updated), PreToolUse (hook central fail-closed)
 │   ├── references/           # GUIDE.md, PROFILES.md, compartments.md, gsd-handoff.md, bridge-memory.md,
 │   │   │                     #   domain-detection.md, example-lab-contenu.md,

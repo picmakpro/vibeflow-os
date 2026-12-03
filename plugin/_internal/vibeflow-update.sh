@@ -5,6 +5,7 @@
 #   ./vibeflow-update.sh [--scope user|project|local] [--dry-run] install <module>   # Installe un module
 #   ./vibeflow-update.sh [--scope ...] [--dry-run] install --with-deps <module>      # Installe la fermeture transitive
 #   ./vibeflow-update.sh [--scope ...] [--dry-run] install --all                     # Installe tous les modules dispo
+#   ./vibeflow-update.sh [--role solo|product|dev] install <module>                  # idem, et pose le poste (Phase 58)
 #   ./vibeflow-update.sh [--scope ...] [--dry-run] update <module>                   # Met à jour un module installé
 #   ./vibeflow-update.sh [--scope ...] [--dry-run] update --all                      # Met à jour tous les modules installés
 #   ./vibeflow-update.sh [--scope ...] uninstall <module>                   # Désinstalle un module
@@ -23,6 +24,36 @@
 #   env VF_SCOPE            → idem ; --scope l'emporte sur VF_SCOPE.
 #   --dry-run                → n'écrit RIEN, rend le plan de pose fichier par fichier sur stdout.
 #                               Accepté seulement sur install/update ; refusé (exit 1) ailleurs.
+#
+# Poste (Phase 58, P58-D-01, P58-D-16, P58-D-18) :
+#   --role <solo|product|dev> | env VF_ROLE → sur `install` seulement, pose le poste de l'humain dans
+#   `<cible>/vibeflow-role` (une ligne, fichier LOCAL non versionné). --role l'emporte sur VF_ROLE ; un
+#   VF_ROLE hérité est ignoré par les autres verbes, sauf `new-modules` et `mark-offered --pending` qui le lisent (à défaut, ils lisent le poste du lab). La règle d'ignorance `.claude/vibeflow-role` est
+#   posée dans ./.gitignore AVANT le fichier, dans tous les scopes où un poste est posé (project compris),
+#   et la ligne est ajoutée à ./.worktreeinclude. Sans poste, rien de tout cela n'a lieu. Refus à la pose
+#   si le poste est hors de la liste `vf_roles` du projet ; l'engine n'écrit jamais `.planning/config.json`.
+#   Scope user : le poste vaut solo (aucun fichier). Sous --target : aucun fichier de poste.
+#   « Un poste est une vue, pas un droit » : aucune décision de sécurité ne lit ce fichier.
+#
+#   `install --all` ne filtre par le poste que si VF_ROLE/--role est posé explicitement : un module hors de
+#   la vue du poste est sauté (ligne `[poste] <module> hors de la vue du poste <p> : non posé`) ; un module
+#   nommé s'installe toujours. `update --all` suit le registre, ne lit pas le poste ; le registre ne porte
+#   jamais de ligne de poste.
+#   ./vibeflow-update.sh [--scope project|local] role <solo|product|dev>   # change de poste (réécrit le fichier,
+#       même refus à la pose) puis liste les modules installés hors du nouveau poste — AUCUNE désinstallation
+#       (ADR-031). Refusé en scope user, sous --target et sous --dry-run.
+#
+# Filet de divergence (Phase 61, P61-D-01, P61-D-06, P61-PL-08) :
+#   aux postes product et dev, l'installeur arme le clone (hooks git post-merge, post-rewrite et post-commit dans le dossier de
+#   hooks réel du clone) par `conductor/scripts/vf-divergence-hook.sh`, cherché dans le cache du plugin et nulle
+#   part ailleurs (jamais dans le lab). Posé à `install` (avec un poste) et au verbe `role` ; retiré au poste solo
+#   (verbe `role solo`, ou `install` sur un fichier de poste existant) et à `uninstall --all` ; rafraîchi (chemin
+#   du cache) à `update --all`, qui n'arme JAMAIS un clone non armé. Scopes project et local seulement : rien en
+#   scope user ni sous --target. Un refus d'armement (hook tiers, core.hooksPath, ...) est relayé sur stderr et ne
+#   fait jamais échouer l'installation. Le journal du clone survit au retrait.
+#   env VF_DIVERGENCE_HOOK → vide ou `on` : armement (défaut) ; `off` : sortie explicite, rien n'est armé et un
+#   hook VibeFlow déjà posé est retiré. Toute autre valeur : refus (code 1) à `install` et `role`, valeur jamais
+#   réimprimée ; ignorée avec une ligne de log à `update --all` et `uninstall`.
 #
 # Pré-requis : $VIBEFLOW_CACHE existe (dossier des modules + leurs module.json).
 
@@ -150,6 +181,13 @@ VF_TARGET_OVERRIDE="${VF_TARGET:-}"
 # jamais deviné. Aucun prompt ici (l'engine tourne sans humain sous la main) : c'est la skill
 # appelante qui interroge l'utilisateur et repasse ce drapeau.
 VF_TARGET_NONEMPTY_OK="0"
+# P58-D-18 : poste de l'humain, même forme que VF_SCOPE (env, puis --role qui l'emporte). Validation
+# fermée plus bas (sur `install` seulement) ; VF_ROLE_FLAG=1 dit que --role a été passé explicitement.
+VF_ROLE="${VF_ROLE:-}"
+VF_ROLE_FLAG="0"
+# P61-D-06 : sortie du filet de divergence (vide ou on = armé aux postes product/dev, off = rien armé et le hook
+# nôtre retiré). Validation fermée plus bas, seulement là où la valeur a un effet ; jamais réimprimée.
+VF_DIVERGENCE_HOOK="${VF_DIVERGENCE_HOOK:-}"
 
 # Détecter `--scope <val>`/`--dry-run`/`--target <val>` AVANT cmd="$1" : on filtre les
 # positionnels et on override VF_SCOPE/VF_DRY_RUN/VF_TARGET_OVERRIDE.
@@ -163,6 +201,17 @@ while [ "$#" -gt 0 ]; do
       ;;
     --scope=*)
       VF_SCOPE="${1#--scope=}"
+      shift
+      ;;
+    --role)
+      [ "$#" -ge 2 ] || err "--role nécessite une valeur (solo|product|dev)"
+      VF_ROLE="$2"
+      VF_ROLE_FLAG="1"
+      shift 2
+      ;;
+    --role=*)
+      VF_ROLE="${1#--role=}"
+      VF_ROLE_FLAG="1"
       shift
       ;;
     --target)
@@ -207,6 +256,57 @@ case "$VF_SCOPE" in
   user|project|local) : ;;
   *) err "scope invalide : $VF_SCOPE (attendu user|project|local)" ;;
 esac
+
+# Poste (P58-D-18) : validation fermée AVANT tout usage de la valeur (jamais dans un chemin ni une
+# commande, jamais réimprimée). Un VF_ROLE hérité de l'environnement ne casse jamais update/status/
+# uninstall : seule l'install le lit. --role explicite sur un autre verbe = refus bruyant.
+if [ "$#" -gt 0 ]; then
+  case "$1" in
+    install)
+      case "$VF_ROLE" in
+        ""|solo|product|dev) : ;;
+        *) err "poste invalide (attendu solo|product|dev ; valeur non réimprimée)" ;;
+      esac
+      # P61-PL-07 : la sortie du filet n'a d'effet qu'avec un poste posé ; sans poste, sa valeur est ignorée.
+      if [ -n "$VF_ROLE" ]; then
+        case "$VF_DIVERGENCE_HOOK" in
+          ""|on|off) : ;;
+          *) err "VF_DIVERGENCE_HOOK invalide (attendu on ou off ; valeur non réimprimée)" ;;
+        esac
+      fi
+      ;;
+    role)
+      # P58-D-07 : le poste est l'ARGUMENT du verbe (il prime sur un VF_ROLE hérité) ; même validation fermée.
+      [ "$#" -ge 2 ] && [ -n "$2" ] || err "Usage: role <solo|product|dev>"
+      [ "$VF_ROLE_FLAG" = "0" ] || err "--role n'est accepté que sur install (le verbe role prend le poste en argument)"
+      VF_ROLE="$2"
+      case "$VF_ROLE" in
+        solo|product|dev) : ;;
+        *) err "poste invalide (attendu solo|product|dev ; valeur non réimprimée)" ;;
+      esac
+      case "$VF_DIVERGENCE_HOOK" in
+        ""|on|off) : ;;
+        *) err "VF_DIVERGENCE_HOOK invalide (attendu on ou off ; valeur non réimprimée)" ;;
+      esac
+      ;;
+    *)
+      if [ "$VF_ROLE_FLAG" = "1" ]; then
+        err "--role n'est accepté que sur install (update --all suit le registre)"
+      fi
+      ;;
+  esac
+  # P61-PL-07 : à update --all et uninstall, une valeur invalide ne casse jamais le verbe (discipline de VF_ROLE
+  # hérité) : ignorée, comme si elle était vide, avec une ligne de log qui ne la réimprime pas.
+  if { [ "$1" = "update" ] && [ "${2:-}" = "--all" ]; } || [ "$1" = "uninstall" ]; then
+    case "$VF_DIVERGENCE_HOOK" in
+      ""|on|off) : ;;
+      *)
+        log "[divergence] VF_DIVERGENCE_HOOK invalide (attendu on ou off) : valeur ignorée, comme si elle était vide ; jamais réimprimée"
+        VF_DIVERGENCE_HOOK=""
+        ;;
+    esac
+  fi
+fi
 
 # Surface du flag --dry-run (D-31-06), validée AVANT cmd="$1" (952) : borné à install/update/
 # rollback (ROLL-05, 38-03 — rollback a rejoint la liste, cf. rollback_module ci-dessous).
@@ -363,6 +463,10 @@ VF_MANIFEST_TMP=""
 # préexistant, mono-module inclus), puis mis à 1 dès qu'un module du run a mergé ses hooks — qu'il
 # ait trouvé le fichier déjà là ou que ce merge soit celui qui le crée pour le run.
 VF_SETTINGS_JSON_WILL_EXIST="0"
+# P58-PL-02 : même justification que F-01 ci-dessus. Miroir run-scoped du fichier de poste : 0 au départ,
+# 1 dès qu'un poste est posé par CE run (pose réelle ou --dry-run). ensure_worktreeinclude_entries le lit
+# pour déclarer au plan ce que la pose écrit ; un test disque seul serait faux en --dry-run (RV-M7).
+VF_ROLE_WILL_EXIST="0"
 [ -f "$TARGET_ROOT/settings.json" ] && VF_SETTINGS_JSON_WILL_EXIST="1"
 # Compteur de copies dégradées (D-31-11 point 4) de la pose EN COURS — remis à 0 par
 # vf_manifest_reset (appelée en tête d'install_module), lu en fin d'install_module pour le
@@ -394,10 +498,17 @@ module_version_available() {
   cat "$CACHE_DIR/$mod/VERSION" 2>/dev/null || echo "—"
 }
 
+# strip_final_cr — retire le SEUL retour chariot final de chaque ligne (stdin → stdout). Le registre, versionné
+# en scope project et extrait en CRLF (Windows, core.autocrlf=true), est lu comme le même fichier en LF ; l'état
+# « proposé » (ignoré par git) est lu de la même façon.
+# Un \r au milieu d'une ligne reste en place, donc rejeté par les filtres de format qui suivent (arbitrage Samuel,
+# AskUserQuestion session principale, 2026-11-06). Le \r est posé par printf : sed BSD ne connaît pas `\r`.
+strip_final_cr() { sed "s/$(printf '\r')\$//"; }
+
 module_version_installed() {
   local mod="$1"
   if [ -f "$INSTALLED_REGISTRY" ]; then
-    grep "^$mod=" "$INSTALLED_REGISTRY" 2>/dev/null | cut -d= -f2 || echo "—"
+    strip_final_cr < "$INSTALLED_REGISTRY" | grep "^$mod=" 2>/dev/null | cut -d= -f2 || echo "—"
   else
     echo "—"
   fi
@@ -406,6 +517,10 @@ module_version_installed() {
 mark_installed() {
   local mod="$1"
   local version="$2"
+  # BL35-R5-S1 (arbitrage Samuel, AskUserQuestion session principale, 2026-11-05, « Refuser une version
+  # vide (Recommandé) ») : une version vide vaudrait un retrait dans _registry_rewrite — « installé »
+  # rc 0 sans ligne au registre. Refus explicite, rien ne passe en silence.
+  [ -n "$version" ] || err "mark-installed : version vide pour $mod (VERSION vide ?) — refus, registre inchangé"
   if vf_dry_run; then
     # F-04 (correction ciblée 31-04) : verbe selon l'existence RÉELLE de la cible (D-31-05, + crée
     # / ~ modifie) — sur un lab vierge, $INSTALLED_REGISTRY n'existe pas encore : c'est une
@@ -417,12 +532,45 @@ mark_installed() {
     vf_declare_write "$verb" "$INSTALLED_REGISTRY" "$mod=$version"
     return 0
   fi
-  mkdir -p "$(dirname "$INSTALLED_REGISTRY")"
-  touch "$INSTALLED_REGISTRY"
-  # Remove old entry if exists
-  grep -v "^$mod=" "$INSTALLED_REGISTRY" > "${INSTALLED_REGISTRY}.tmp" 2>/dev/null || true
-  echo "$mod=$version" >> "${INSTALLED_REGISTRY}.tmp"
-  mv "${INSTALLED_REGISTRY}.tmp" "$INSTALLED_REGISTRY"
+  _registry_rewrite "mark-installed" "$mod" "$version"
+}
+
+# _registry_rewrite <appelant> <module> [version] — primitive UNIQUE d'écriture du registre, partagée par
+# mark_installed (version donnée : la ligne est (ré)inscrite) et mark_uninstalled (version vide : la ligne est
+# retirée, un registre absent n'est pas créé).
+# BL35-A4 (arbitrage Samuel, AskUserQuestion session principale, 2026-11-05 : « Corriger dans la même PR »),
+# famille HIGH de CONCERNS.md:144 : même durcissement que mark_offered. Aucune écriture ne suit un lien
+# symbolique, ni le registre ni son temporaire (un lien posé par un dépôt jugé ferait écraser un fichier de
+# l'humain) ; l'ancien contenu n'est recopié que pour les lignes au format du registre `<module>=<version>`
+# (module [a-z0-9-]+, version sans `=` ni blanc : celle que lisent `cut -d= -f2` et role_notice).
+# `INCONSISTENT:<étape>:<version>` du rollback a ce format et survit au filtre.
+# BL35-A5 (arbitrage Samuel, AskUserQuestion session principale, 2026-11-05 : « Corriger dans la même PR
+# (Recommandé) ») : M-1 (mark_uninstalled n'avait aucun contrôle de lien), m-1 (registre illisible : les autres
+# modules étaient effacés en silence), m-2 (registre = répertoire : le mv rangeait le temporaire DANS le
+# répertoire, rc 0 sans inscription) → tout registre existant qui n'est pas un fichier régulier lisible est refusé.
+_registry_rewrite() {
+  local who="$1" mod="$2" version="${3:-}"
+  local reg="$INSTALLED_REGISTRY" tmp="${INSTALLED_REGISTRY}.tmp"
+  [ ! -L "$reg" ] || err "$who : $VF_REGISTRY_RELPATH est un lien symbolique — refus, rien n'est écrit"
+  [ ! -L "$tmp" ] || err "$who : ${VF_REGISTRY_RELPATH}.tmp est un lien symbolique — refus, rien n'est écrit"
+  if [ -e "$reg" ]; then
+    [ -f "$reg" ] || err "$who : $VF_REGISTRY_RELPATH n'est pas un fichier régulier — refus, rien n'est écrit"
+    [ -r "$reg" ] || err "$who : $VF_REGISTRY_RELPATH illisible — refus, registre inchangé"
+  elif [ -z "$version" ]; then
+    return 0   # retrait sur un registre absent : rien à faire, et on ne le crée pas
+  else
+    mkdir -p "$(dirname "$reg")"
+    : > "$reg"
+  fi
+  rm -f "$tmp"
+  # Création exclusive (noclobber) : un lien apparu entre le contrôle et l'écriture n'est pas suivi.
+  if ! ( set -C
+         { strip_final_cr < "$reg" 2>/dev/null | grep -E '^[a-z0-9-]+=[^=[:space:]]+$' 2>/dev/null | grep -v "^$mod=" || true
+           [ -z "$version" ] || echo "$mod=$version"
+         } > "$tmp" ) 2>/dev/null; then
+    rm -f "$tmp"; err "$who : écriture de ${VF_REGISTRY_RELPATH}.tmp impossible — registre inchangé"
+  fi
+  mv "$tmp" "$reg" || { rm -f "$tmp"; err "$who : remplacement de $VF_REGISTRY_RELPATH impossible"; }
 }
 
 mark_uninstalled() {
@@ -435,10 +583,7 @@ mark_uninstalled() {
   # ici — les deux appelants annoncent déjà eux-mêmes (verbe -, no-op manifeste par construction,
   # D-31-02), une 2e annonce depuis ce site dupliquerait la ligne.
   vf_dry_run && return 0
-  if [ -f "$INSTALLED_REGISTRY" ]; then
-    grep -v "^$mod=" "$INSTALLED_REGISTRY" > "${INSTALLED_REGISTRY}.tmp" || true
-    mv "${INSTALLED_REGISTRY}.tmp" "$INSTALLED_REGISTRY"
-  fi
+  _registry_rewrite "mark-uninstalled" "$mod"
 }
 
 # ---------- Manifeste de pose (D-31-01/02/03, Phase 31 vague TRACER) ----------
@@ -459,15 +604,497 @@ vf_manifest_excluded() {
     scripts/vf-portable.sh)       return 0 ;;  # propriété exclusive de l'engine (copy_engine_lib), partagée entre modules
     scripts/runtime-cli-dispatch.sh) return 0 ;;  # idem, miroir (copy_runtime_dispatch, correction ciblée jointure 38)
     scripts/.vibeflow-target)     return 0 ;;  # idem, miroir (write_target_marker, TGT-04) — marqueur de cible engine-owned
+    vibeflow-role)                return 0 ;;  # idem (role_write_file, P58-D-01) — poste du lab, fichier local engine-owned
     memory/*)                     return 0 ;;  # contenu vivant du lab semé par seed-registres.sh, pas un artefact de pose
     scripts/.vibeflow-installed)  return 0 ;;  # état du moteur, pas contenu de module
+    scripts/.vibeflow-offered)    return 0 ;;  # idem : modules déjà proposés par /vf-update, état du moteur
     scripts/.vibeflow-manifest-*) return 0 ;;  # le manifeste ne se consigne jamais lui-même (boucle de convergence)
+    scripts/.vibeflow-sha256-*)   return 0 ;;  # empreintes de pose (#166), nom HORS du motif du manifeste : jamais découvert par glob
     .backups/*)                   return 0 ;;  # filet de sécurité, jamais candidat à suppression automatique
     settings.json)                return 0 ;;  # M5 (revue 31-03) : fichier MERGÉ par merge_module_hooks, pas posé — était
                                                  # neutralisé par un second filtre privé sous T6, hors du point UNIQUE D-31-03
     settings.local.json)          return 0 ;;  # idem, miroir --settings-local (scope project|local)
   esac
   return 1
+}
+
+# ---------- Patches locaux des modules (#166) ----------
+# Un fichier de module posé sur un fichier du lab qui a été modifié à la main perdait la
+# modification sans un mot. La détection vit dans la couture de pose (vf_place_file, boucle de
+# vf_place_tree), jamais site par site. Minimum viable : détecter, sauvegarder, avertir — le
+# moteur pose TOUJOURS la version du cache, pas d'overlay. Elle couvre TOUTE pose qui écrase un
+# fichier de module : l'install, l'update à version changée ET la resync à version égale
+# (sync_module_governance), en pose réelle comme en --dry-run (`[plan] !`).
+#
+# Une SESSION de pose par module (vf_lp_begin … vf_lp_end) porte tout l'état : jamais d'état qui
+# fuit d'un module au suivant, donc le plan et la pose ne dépendent ni de l'ordre ni du mode.
+# Référence, par priorité : (1) l'empreinte sha256 enregistrée à la pose précédente
+# (scripts/.vibeflow-sha256-<mod>, une ligne « <sha256>  <chemin relatif> », nom HORS du motif
+# .vibeflow-manifest-* que la convergence découvre par glob) ; (2) faute d'empreinte, le même
+# fichier dans le cache de la version installée du module, passé par les MÊMES retouches que la
+# pose (réécriture --target, injection MCP des agents) ; (3) sinon aucune conclusion — jamais un
+# « inchangé » affirmé, et une ligne par module et par run le dit. Hors détection : tout ce que
+# vf_manifest_excluded exclut.
+# Coût : le cas nominal (aucun patch local) ne fourche rien par fichier — un hachage PAR LOTS des
+# fichiers du lab présents dans l'empreinte précédente, au début de la session, donne l'ensemble
+# des CANDIDATS ; cmp, diff et sauvegarde ne concernent que ceux-là.
+PYX="-Xutf8"
+VF_LP_HASH=""                                # outil de hachage retenu par la sonde (ou none) ; vide = pas encore sondé
+VF_LP_TS="$(date +%Y%m%d-%H%M%S)"            # un seul dossier de sauvegarde par run
+VF_LP_RUNDIR=""                              # posé à la première détection, dossier créé paresseusement
+VF_LP_COUNT=0
+VF_LP_LIST=""                                # chemins relatifs, un par ligne (annonce de fin de run)
+# --- État PAR SESSION (module), remis à zéro par vf_lp_begin / vf_lp_end ---
+VF_LP_MOD=""                                 # module en cours de pose ; vide = hors session, aucune détection
+VF_LP_OLD=""                                 # dossier du module dans le cache de l'ancienne version
+VF_LP_MODE=""                                # sha (empreintes) | old (ancien cache) | none (aucune référence)
+VF_LP_KNOWN=""                               # chemins de l'empreinte précédente, "\n<rel>\n<rel>\n"
+VF_LP_CAND=""                                # sous-ensemble dont l'empreinte du lab diffère de celle enregistrée
+VF_LP_NOREF_SAID=0                           # la ligne « aucune référence » est émise une fois par session
+VF_LP_SYNC=0                                 # 1 = resync (pose hors cycle manifeste) : les chemins posés sont collectés
+VF_LP_PLACED=""                              # fichier temporaire des chemins posés pendant la resync
+VF_LP_REL=""                                 # sortie de vf_lp_rel (sans sous-shell)
+VF_LP_SNAP=""                                # empreintes des agents avant l'injection MCP
+
+vf_sha_path() { echo "$TARGET_ROOT/scripts/.vibeflow-sha256-$1"; }
+
+# vf_lp_run <outil> — empreinte du stdin (une seule forme de lecture pour les trois outils).
+vf_lp_run() {
+  case "$1" in
+    sha256sum) sha256sum ;;
+    shasum)    shasum -a 256 ;;
+    python3)   python3 -I $PYX -c 'import hashlib,sys;print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest())' ;;
+  esac
+}
+
+# vf_lp_run_many <outil> <fichiers…> — « <sha256>  <chemin> » par fichier, UN appel d'outil.
+vf_lp_run_many() {
+  local t="$1"; shift
+  case "$t" in
+    sha256sum) sha256sum -- "$@" ;;
+    shasum)    shasum -a 256 -- "$@" ;;
+    python3)   python3 -I $PYX -c 'import hashlib,sys;print("\n".join(hashlib.sha256(open(p,"rb").read()).hexdigest()+"  "+p for p in sys.argv[1:]))' "$@" ;;
+  esac
+}
+
+# vf_lp_probe — choisit UNE fois par run le premier outil qui rend la bonne empreinte d'un témoin
+# connu (un binaire présent mais cassé ne compte pas). Appelée hors sous-shell (vf_lp_begin,
+# vf_manifest_flush) : sinon le choix se perdrait. Aucun outil → une ligne de log, aucune conclusion.
+vf_lp_probe() {
+  [ -z "$VF_LP_HASH" ] || return 0
+  local want="2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881" got t
+  for t in sha256sum shasum python3; do
+    command -v "$t" >/dev/null 2>&1 || continue
+    got="$(printf x | vf_lp_run "$t" 2>/dev/null)" || got=""
+    if [ "${got%% *}" = "$want" ]; then VF_LP_HASH="$t"; return 0; fi
+  done
+  VF_LP_HASH="none"
+  log "  détection des patches locaux indisponible : aucun outil sha256"
+  return 0
+}
+
+# vf_lp_sha <fichier> — empreinte (64 hex) sur stdout, rc 1 sans outil ou en cas d'échec.
+vf_lp_sha() {
+  case "$VF_LP_HASH" in ""|none) return 1 ;; esac
+  local out
+  out="$(vf_lp_run "$VF_LP_HASH" < "$1" 2>/dev/null)" || return 1
+  out="${out%% *}"
+  [ "${#out}" -eq 64 ] || return 1
+  printf '%s' "$out"
+}
+
+# vf_lp_hash_rels — lit des chemins relatifs à TARGET_ROOT (un par ligne) sur stdin, écrit
+# « <sha256>  <rel> » sur stdout : un appel d'outil par lot de 200, jamais un par fichier. Ignore
+# ce qui n'est pas un fichier régulier (liens compris). Un fichier illisible n'a pas de ligne.
+vf_lp_hash_rels() {
+  local rel n=0 batch
+  batch=()
+  while IFS= read -r rel; do
+    [ -n "$rel" ] || continue
+    if [ -f "$TARGET_ROOT/$rel" ] && [ ! -L "$TARGET_ROOT/$rel" ]; then
+      batch[$n]="$rel"; n=$((n + 1))
+    fi
+    if [ "$n" -ge 200 ]; then
+      ( cd "$TARGET_ROOT" && vf_lp_run_many "$VF_LP_HASH" "${batch[@]}" ) 2>/dev/null || true
+      batch=(); n=0
+    fi
+  done
+  if [ "$n" -gt 0 ]; then
+    ( cd "$TARGET_ROOT" && vf_lp_run_many "$VF_LP_HASH" "${batch[@]}" ) 2>/dev/null || true
+  fi
+  return 0
+}
+
+# vf_lp_rel <chemin> — chemin relatif à TARGET_ROOT dans VF_LP_REL, SANS sous-shell dans le cas
+# courant (chemin déjà propre sous TARGET_ROOT) ; forme à normaliser → vf_rel_to_target. rc 1 si
+# le chemin est hors de TARGET_ROOT.
+vf_lp_rel() {
+  local d="$1" r
+  VF_LP_REL=""
+  case "$d" in
+    "$TARGET_ROOT"/*)
+      r="${d#"$TARGET_ROOT"/}"
+      case "$r" in
+        ""|/*|./*|../*|*/./*|*/../*|*//*|*/.|*/..) ;;
+        *) VF_LP_REL="$r"; return 0 ;;
+      esac
+      ;;
+  esac
+  VF_LP_REL="$(vf_rel_to_target "$d")" || { VF_LP_REL=""; return 1; }
+  return 0
+}
+
+# vf_lp_recorded <mod> <rel> — empreinte enregistrée pour <rel>, rc 1 si absente. ENVIRON, pas
+# `-v` : awk interprète les antislashs d'une valeur passée par -v.
+vf_lp_recorded() {
+  local f
+  f="$(vf_sha_path "$1")"
+  [ -f "$f" ] && [ -r "$f" ] || return 1
+  VF_LP_P="$2" awk 'length($0) > 66 && substr($0, 65, 2) == "  " && substr($0, 67) == ENVIRON["VF_LP_P"] { print substr($0, 1, 64); f = 1; exit } END { exit !f }' "$f" 2>/dev/null
+}
+
+# vf_lp_find_old <mod> — retrouve le module dans le cache de la version INSTALLÉE : la version du
+# registre est celle du MODULE (≠ celle du plugin), on balaie donc les caches frères de CACHE_DIR
+# et on compare leur $mod/VERSION. Best-effort : rien de trouvé → VF_LP_OLD vide.
+vf_lp_find_old() {
+  VF_LP_OLD=""
+  local inst d cur
+  inst="$(module_version_installed "$1")"
+  case "$inst" in ""|"—"|INCONSISTENT:*) return 0 ;; esac
+  cur="${CACHE_DIR%/}"
+  for d in "$(dirname "$cur")"/*; do
+    [ -d "$d" ] || continue
+    [ "${d%/}" = "$cur" ] && continue
+    [ -f "$d/$1/VERSION" ] || continue
+    if [ "$(cat "$d/$1/VERSION" 2>/dev/null)" = "$inst" ]; then VF_LP_OLD="$d/$1"; return 0; fi
+  done
+  return 0
+}
+
+# vf_lp_begin <mod> [sync] — ouvre la session de pose d'un module : remet TOUT l'état à zéro, puis
+# charge la référence. Avec une empreinte précédente, hache d'un seul lot les fichiers du lab
+# qu'elle nomme et en tire les candidats (empreinte différente) ; sinon repli sur l'ancien cache.
+# [sync] = resync à version égale : pas de cycle manifeste, les chemins posés sont collectés pour
+# mettre les empreintes à jour en fin de session (sinon l'update suivant lèverait une fausse alerte).
+vf_lp_begin() {
+  local mod="$1" f curf cand known="" nl=$'\n'
+  VF_LP_MOD=""; VF_LP_OLD=""; VF_LP_MODE="none"; VF_LP_KNOWN=""; VF_LP_CAND=""
+  VF_LP_NOREF_SAID=0; VF_LP_SYNC="${2:+1}"; VF_LP_SYNC="${VF_LP_SYNC:-0}"; VF_LP_PLACED=""
+  vf_lp_probe
+  case "$VF_LP_HASH" in ""|none) return 0 ;; esac
+  VF_LP_MOD="$mod"
+  if [ "$VF_LP_SYNC" = "1" ] && ! vf_dry_run; then
+    VF_LP_PLACED="$(mktemp 2>/dev/null)" || VF_LP_PLACED=""
+  fi
+  vf_lp_find_old "$mod"
+  f="$(vf_sha_path "$mod")"
+  # Détection best-effort : un fichier d'empreintes illisible (permissions, E/S) la DÉGRADE — repli sur
+  # l'ancien cache ou « aucune référence », une ligne de log — et ne fait jamais échouer la pose.
+  if [ -f "$f" ] && { [ ! -r "$f" ] || ! known="$(awk 'length($0) > 66 && substr($0, 65, 2) == "  " { print substr($0, 67) }' "$f" 2>/dev/null)"; }; then
+    log "  [local-patches] $mod : empreintes illisibles ($f) — détection dégradée à cette pose"
+    f=""
+  fi
+  if [ -n "$f" ] && [ -f "$f" ]; then
+    VF_LP_MODE="sha"
+    VF_LP_KNOWN="$known"
+    if [ -n "$VF_LP_KNOWN" ] && curf="$(mktemp 2>/dev/null)"; then
+      printf '%s\n' "$VF_LP_KNOWN" | vf_lp_hash_rels > "$curf" 2>/dev/null || true
+      if cand="$(awk 'NR == FNR { ok[$0] = 1; next } length($0) > 66 && !($0 in ok) { print substr($0, 67) }' "$curf" "$f" 2>/dev/null)"; then
+        VF_LP_CAND="$nl$cand$nl"
+        VF_LP_KNOWN="$nl$VF_LP_KNOWN$nl"
+      else
+        VF_LP_KNOWN=""    # lecture impossible : tout fichier passe par la vérification exacte
+      fi
+      rm -f "$curf"
+    else
+      VF_LP_KNOWN=""    # lot impossible : tout fichier passe par la vérification exacte
+    fi
+  elif [ -n "$VF_LP_OLD" ]; then
+    VF_LP_MODE="old"
+  fi
+  return 0
+}
+
+# vf_lp_end — referme la session : en resync, met à jour les empreintes des fichiers reposés ;
+# efface tout l'état (rien ne fuit vers le module suivant).
+vf_lp_end() {
+  if [ -n "$VF_LP_PLACED" ]; then
+    vf_lp_sync_merge
+    rm -f "$VF_LP_PLACED"
+  fi
+  VF_LP_MOD=""; VF_LP_OLD=""; VF_LP_MODE=""; VF_LP_KNOWN=""; VF_LP_CAND=""
+  VF_LP_NOREF_SAID=0; VF_LP_SYNC=0; VF_LP_PLACED=""
+  return 0
+}
+
+# vf_lp_inject_copy <fichier> <rel> — rejoue, sur une COPIE, la retouche que la pose fait ensuite
+# sur les agents (injection MCP, même injecteur, même .mcp.json) : la référence d'un agent est ce
+# que le moteur aurait posé, pas le cache brut. Sans effet hors agents/*.md, sans clé vf-mcp-* ou
+# sans injecteur ; jamais d'écriture ailleurs que dans <fichier>.
+vf_lp_inject_copy() {
+  local f="$1" rel="$2" injector
+  case "$rel" in agents/*.md) ;; *) return 0 ;; esac
+  grep -q 'vf-mcp-' "$f" 2>/dev/null || return 0
+  injector="$(find_mcp_injector)"
+  [ -n "$injector" ] || return 0
+  bash "$injector" --target "$f" --mcp-json "./.mcp.json" >/dev/null 2>&1 || true
+  return 0
+}
+
+# vf_lp_check <src> <dest> — appelée AVANT l'écrasement de <dest> par <src>. Détecte, si <dest>
+# existe, diffère du nouveau fichier ET diffère de la référence ; sauvegarde la version du lab,
+# écrit le diff « nouveau → lab » à côté (il se réapplique sur la version posée), puis rend la
+# main : la pose qui suit est normale. En --dry-run : la ligne [plan] ! seule, aucune écriture.
+# Best-effort : ne fait jamais échouer la pose (retours 0 partout). Le « nouveau » et l'ancien
+# sont les contenus tels que la pose les laisserait (réécriture --target, injection MCP).
+vf_lp_check() {
+  local src="$1" dest="$2" rel newp oldp oldc ref cur tmpd rcd=0 nl=$'\n'
+  [ -n "$VF_LP_MOD" ] || return 0
+  [ -f "$dest" ] && [ ! -L "$dest" ] || return 0
+  vf_lp_rel "$dest" || return 0
+  rel="$VF_LP_REL"
+  if vf_manifest_excluded "$rel"; then return 0; fi
+  # Chemin nominal : le fichier du lab porte l'empreinte posée la dernière fois — rien à lire,
+  # rien à fourcher.
+  if [ "$VF_LP_MODE" = "sha" ]; then
+    case "$VF_LP_KNOWN" in
+      *"$nl$rel$nl"*)
+        case "$VF_LP_CAND" in *"$nl$rel$nl"*) ;; *) return 0 ;; esac
+        ;;
+    esac
+  fi
+  tmpd="$(mktemp -d 2>/dev/null)" || return 0
+  mkdir "$tmpd/new" "$tmpd/old" 2>/dev/null || { rm -rf "$tmpd"; return 0; }
+  newp="$tmpd/new/${dest##*/}"
+  cp "$src" "$newp" 2>/dev/null || { rm -rf "$tmpd"; return 0; }
+  vf_rewrite_target_refs "$newp"
+  vf_lp_inject_copy "$newp" "$rel"
+  # Lab déjà identique au nouveau fichier : rien à perdre, rien à dire.
+  if cmp -s "$dest" "$newp"; then
+    rm -rf "$tmpd"
+    return 0
+  fi
+  ref="$(vf_lp_recorded "$VF_LP_MOD" "$rel")" || ref=""
+  if [ -z "$ref" ] && [ -n "$VF_LP_OLD" ]; then
+    case "$src" in
+      "$CACHE_DIR/$VF_LP_MOD"/*)
+        oldp="$VF_LP_OLD/${src#"$CACHE_DIR/$VF_LP_MOD"/}"
+        if [ -f "$oldp" ]; then
+          oldc="$tmpd/old/${dest##*/}"
+          if cp "$oldp" "$oldc" 2>/dev/null; then
+            vf_rewrite_target_refs "$oldc"
+            vf_lp_inject_copy "$oldc" "$rel"
+            ref="$(vf_lp_sha "$oldc")" || ref=""
+          fi
+        fi
+        ;;
+    esac
+  fi
+  if [ -z "$ref" ]; then
+    if [ "$VF_LP_MODE" = "none" ] && [ "$VF_LP_NOREF_SAID" -eq 0 ]; then
+      VF_LP_NOREF_SAID=1
+      log "[local-patches] $VF_LP_MOD : aucune référence connue, détection non concluante à cette pose"
+    fi
+    rm -rf "$tmpd"
+    return 0
+  fi
+  cur="$(vf_lp_sha "$dest")" || cur=""
+  if [ -z "$cur" ] || [ "$cur" = "$ref" ]; then
+    rm -rf "$tmpd"
+    return 0
+  fi
+  if vf_dry_run; then
+    printf '[plan] ! %s  (patch local)\n' "$dest"
+    rm -rf "$tmpd"
+    return 0
+  fi
+  [ -n "$VF_LP_RUNDIR" ] || VF_LP_RUNDIR="$BACKUP_DIR/local-patches-$VF_LP_TS"
+  if mkdir -p "$(dirname "$VF_LP_RUNDIR/$rel")" 2>/dev/null && cp -p "$dest" "$VF_LP_RUNDIR/$rel" 2>/dev/null; then
+    diff -u -L "a/$rel" -L "b/$rel" "$newp" "$dest" > "$VF_LP_RUNDIR/$rel.patch" 2>/dev/null || rcd=$?
+    if [ "$rcd" -gt 1 ]; then
+      rcd=0
+      diff -u "$newp" "$dest" > "$VF_LP_RUNDIR/$rel.patch" 2>/dev/null || rcd=$?
+    fi
+    if [ "$rcd" -gt 1 ]; then
+      rm -f "$VF_LP_RUNDIR/$rel.patch"
+      log "  [local-patches] diff indisponible pour $rel — sauvegarde seule"
+    fi
+    VF_LP_COUNT=$((VF_LP_COUNT + 1))
+    VF_LP_LIST="$VF_LP_LIST$rel"$'\n'
+  else
+    log "  [local-patches] sauvegarde impossible pour $rel — fichier remplacé sans copie"
+  fi
+  rm -rf "$tmpd"
+  return 0
+}
+
+# vf_lp_report — annonce des patches remplacés pendant ce run, UNE fois (le compteur est remis à
+# zéro) même sur `update --all` multi-modules. Rien si aucun fichier. Posée en `trap … EXIT` : elle
+# sort sur TOUTE sortie qui suit un écrasement, abort `set -e` ou err() compris.
+vf_lp_report() {
+  [ "${VF_LP_COUNT:-0}" -gt 0 ] || return 0
+  log "[local-patches] $VF_LP_COUNT fichier(s) modifié(s) localement ont été remplacés — sauvegardes et diffs : $VF_LP_RUNDIR"
+  local p
+  while IFS= read -r p; do
+    if [ -n "$p" ]; then log "  $p"; fi
+  done <<EOF_LP
+$VF_LP_LIST
+EOF_LP
+  VF_LP_COUNT=0
+  VF_LP_LIST=""
+  return 0
+}
+trap 'vf_lp_report || :' EXIT
+
+# vf_lp_ignore_rule — l'empreinte d'un agent injecté dépend du .mcp.json de CETTE machine : le
+# fichier d'empreintes est un état propre à la machine, il ne se commite pas. Règle unique dans
+# ./.gitignore (scope project compris, comme le fichier de poste), posée AVANT le fichier. Rien en
+# scope user ni sous --target. Best-effort : un .gitignore inutilisable est dit, jamais fatal.
+vf_lp_ignore_rule() { vf_local_ignore_rule ".claude/scripts/.vibeflow-sha256-*" "local-patches"; }
+
+# vf_local_ignore_rule <règle> <étiquette> — corps partagé : une règle d'ignorance d'un état local de la machine.
+vf_local_ignore_rule() {
+  local rule="$1" label="$2" f="./.gitignore" cr eol=""
+  case "$VF_SCOPE" in project|local) ;; *) return 0 ;; esac
+  if [ -n "$VF_TARGET_OVERRIDE" ]; then return 0; fi
+  cr="$(printf '\r')"
+  if vf_dry_run; then
+    if [ -f "$f" ] && grep -qxF -e "$rule" -e "$rule$cr" "$f"; then return 0; fi
+    vf_declare_write "~" "$f" "$rule"
+    return 0
+  fi
+  if [ -L "$f" ] || { [ -e "$f" ] && [ ! -f "$f" ]; }; then
+    log "  [$label] ./.gitignore inutilisable (lien ou non régulier) — règle $rule non écrite"
+    return 0
+  fi
+  if [ -f "$f" ]; then
+    if grep -qxF -e "$rule" -e "$rule$cr" "$f"; then return 0; fi
+    if LC_ALL=C grep -q "$cr" "$f"; then eol="$cr"; fi
+    if [ -s "$f" ] && [ "$(tail -c 1 "$f" | wc -l | tr -d ' ')" -eq 0 ]; then
+      printf '%s\n' "$eol" >> "$f" 2>/dev/null || { log "  [$label] écriture de ./.gitignore échouée"; return 0; }
+    fi
+  fi
+  if printf '%s%s\n' "$rule" "$eol" >> "$f" 2>/dev/null; then
+    log "  gitignore += $rule"
+  else
+    log "  [$label] écriture de ./.gitignore échouée — règle $rule non écrite"
+  fi
+  return 0
+}
+
+# vf_sha_write <mod> <liste triée de chemins relatifs> — écrit, atomiquement (tmp + mv, hors du
+# motif du manifeste), l'empreinte de chaque fichier tel qu'il est sur disque MAINTENANT : après
+# réécriture --target et après les retouches faites par install_module (injection MCP des agents),
+# donc la référence du prochain passage. Hachage PAR LOTS. Sans outil sha256 : aucun fichier (un
+# ancien fichier serait périmé, on le retire plutôt que de laisser conclure faux).
+vf_sha_write() {
+  local mod="$1" list="$2" target tmp
+  target="$(vf_sha_path "$mod")"
+  if [ "$VF_LP_HASH" = "none" ]; then rm -f "$target"; return 0; fi
+  vf_lp_ignore_rule
+  tmp="$target.tmp.$$"
+  # Écriture best-effort : un échec (dossier ou disque non inscriptible) ne fait pas échouer la pose ; une
+  # ligne de log, et l'ancien fichier — devenu périmé — est retiré plutôt que de laisser conclure faux.
+  if vf_lp_hash_rels < "$list" > "$tmp" 2>/dev/null && LC_ALL=C sort "$tmp" > "$tmp.s" 2>/dev/null && mv "$tmp.s" "$target" 2>/dev/null; then
+    rm -f "$tmp"
+  else
+    rm -f "$tmp" "$tmp.s" 2>/dev/null || true
+    rm -f "$target" 2>/dev/null || true
+    log "  [local-patches] $mod : empreintes non écrites ($target) — détection indisponible au prochain passage"
+  fi
+  return 0
+}
+
+# vf_lp_sync_merge — fin d'une resync : les fichiers qu'elle vient de reposer reçoivent l'empreinte
+# de ce qui est sur disque (fusion dans le fichier existant, ou création). Un fichier posé hors
+# manifeste n'entre pas au manifeste, mais son empreinte est exacte : c'est la référence du prochain
+# passage. N'écrit rien si le contenu ne change pas.
+vf_lp_sync_merge() {
+  local d list newf tmp target
+  case "$VF_LP_HASH" in ""|none) return 0 ;; esac
+  [ -s "$VF_LP_PLACED" ] || return 0
+  list="$(mktemp 2>/dev/null)" || return 0
+  newf="$(mktemp 2>/dev/null)" || { rm -f "$list"; return 0; }
+  while IFS= read -r d; do
+    [ -n "$d" ] || continue
+    vf_lp_rel "$d" || continue
+    if vf_manifest_excluded "$VF_LP_REL"; then continue; fi
+    printf '%s\n' "$VF_LP_REL" >> "$list"
+  done < "$VF_LP_PLACED"
+  LC_ALL=C sort -u "$list" | vf_lp_hash_rels > "$newf" 2>/dev/null || true
+  if [ -s "$newf" ]; then
+    target="$(vf_sha_path "$VF_LP_MOD")"
+    tmp="$target.tmp.$$"
+    vf_lp_ignore_rule
+    mkdir -p "$TARGET_ROOT/scripts" 2>/dev/null || true
+    # Best-effort : une fusion impossible (fichier illisible, écriture refusée) est dite, jamais fatale.
+    if [ -f "$target" ]; then
+      if [ -r "$target" ] && awk 'NR == FNR { if (length($0) > 66) p[substr($0, 67)] = 1; print; next } length($0) > 66 && !(substr($0, 67) in p) { print }' "$newf" "$target" 2>/dev/null | LC_ALL=C sort > "$tmp" 2>/dev/null; then
+        if cmp -s "$tmp" "$target"; then rm -f "$tmp"
+        elif ! mv "$tmp" "$target" 2>/dev/null; then rm -f "$tmp"; log "  [local-patches] $VF_LP_MOD : empreintes non mises à jour (écriture refusée)"; fi
+      else
+        rm -f "$tmp" 2>/dev/null || true
+        log "  [local-patches] $VF_LP_MOD : empreintes illisibles ($target) — non mises à jour par la resync"
+      fi
+    elif LC_ALL=C sort "$newf" > "$tmp" 2>/dev/null && mv "$tmp" "$target" 2>/dev/null; then
+      :
+    else
+      rm -f "$tmp" 2>/dev/null || true
+      log "  [local-patches] $VF_LP_MOD : empreintes non écrites (écriture refusée)"
+    fi
+  fi
+  rm -f "$list" "$newf"
+  return 0
+}
+
+# vf_lp_snap_agents / vf_lp_refresh_agents — encadrent l'injection MCP. Elle réécrit TOUS les
+# agents du lab, ceux des modules posés plus tôt (ou non touchés par ce run) compris : leur
+# empreinte enregistrée devient périmée sans que personne n'y ait touché. Après l'injection, tout
+# agent que le SEUL injecteur a changé (empreinte d'avant == empreinte enregistrée) reçoit son
+# empreinte d'après. Un agent déjà modifié à la main avant l'injection garde l'ancienne : le patch
+# local reste détectable. Pas d'effet en --dry-run (l'injecteur n'y tourne pas).
+vf_lp_snap_agents() {
+  local f
+  VF_LP_SNAP=""
+  vf_dry_run && return 0
+  case "$VF_LP_HASH" in ""|none) return 0 ;; esac
+  VF_LP_SNAP="$(mktemp 2>/dev/null)" || { VF_LP_SNAP=""; return 0; }
+  for f in "$TARGET_ROOT/agents/"*.md; do
+    if [ -f "$f" ]; then printf 'agents/%s\n' "${f##*/}"; fi
+  done | vf_lp_hash_rels > "$VF_LP_SNAP" || true
+  return 0
+}
+
+vf_lp_refresh_agents() {
+  local f after chg sf tmp
+  [ -n "$VF_LP_SNAP" ] || return 0
+  after="$(mktemp 2>/dev/null)" || { rm -f "$VF_LP_SNAP"; VF_LP_SNAP=""; return 0; }
+  chg="$(mktemp 2>/dev/null)" || { rm -f "$VF_LP_SNAP" "$after"; VF_LP_SNAP=""; return 0; }
+  for f in "$TARGET_ROOT/agents/"*.md; do
+    if [ -f "$f" ]; then printf 'agents/%s\n' "${f##*/}"; fi
+  done | vf_lp_hash_rels > "$after" || true
+  awk 'NR == FNR { if (length($0) > 66) b[substr($0, 67)] = substr($0, 1, 64); next } length($0) > 66 { r = substr($0, 67); h = substr($0, 1, 64); if ((r in b) && b[r] != h) printf "%s\t%s\t%s\n", r, b[r], h }' "$VF_LP_SNAP" "$after" > "$chg" 2>/dev/null || : > "$chg"
+  if [ -s "$chg" ]; then
+    for sf in "$TARGET_ROOT/scripts/".vibeflow-sha256-*; do
+      [ -f "$sf" ] || continue
+      # Best-effort, module par module : un fichier d'empreintes illisible ou non réécrivable est dit et sauté.
+      if [ ! -r "$sf" ]; then
+        log "  [local-patches] empreintes illisibles ($sf) — non rafraîchies après l'injection MCP"
+        continue
+      fi
+      tmp="$sf.tmp.$$"
+      if awk -F'\t' 'NR == FNR { bef[$1] = $2; aft[$1] = $3; next } { r = substr($0, 67); if (length($0) > 66 && (r in bef) && substr($0, 1, 64) == bef[r]) print aft[r] "  " r; else print }' "$chg" "$sf" 2>/dev/null | LC_ALL=C sort > "$tmp" 2>/dev/null; then
+        if cmp -s "$tmp" "$sf"; then rm -f "$tmp"
+        elif ! mv "$tmp" "$sf" 2>/dev/null; then rm -f "$tmp"; log "  [local-patches] empreintes non rafraîchies ($sf) — écriture refusée"; fi
+      else
+        rm -f "$tmp" 2>/dev/null || true
+        log "  [local-patches] empreintes non rafraîchies ($sf) — lecture impossible"
+      fi
+    done
+  fi
+  rm -f "$VF_LP_SNAP" "$after" "$chg"
+  VF_LP_SNAP=""
+  return 0
 }
 
 # ---------- Lecteur validant du manifeste (D-31-07, 31-05) ----------
@@ -738,6 +1365,8 @@ vf_record() {
   # directement par T4b/T5b DANS un cycle ouvert : ce chemin n'est pas affecté.
   if [ -z "$VF_MANIFEST_TMP" ]; then
     VF_NOCYCLE_COUNT=$((VF_NOCYCLE_COUNT + 1))
+    # #166 : en resync, les chemins posés sont collectés pour rafraîchir leurs empreintes.
+    if [ -n "${VF_LP_PLACED:-}" ]; then printf '%s\n' "$dest" >> "$VF_LP_PLACED"; fi
     return 0
   fi
   rel="$(vf_rel_to_target "$dest")" || return 0
@@ -750,6 +1379,8 @@ vf_manifest_reset() {
   local mod="$1"
   VF_MANIFEST_MOD="$mod"
   VF_DEGRADED_COPIES_COUNT=0
+  # #166 : ouvre la session de détection des patches locaux de CE module (état remis à zéro).
+  vf_lp_begin "$mod"
   # 31-04 (D-31-06) : en dry-run, ne JAMAIS créer d'accumulateur ni de répertoire — seul
   # VF_MANIFEST_MOD est mémorisé, pour que vf_declare_write puisse afficher le suffixe
   # `(<module> <version>)` du verbe +. VF_MANIFEST_TMP reste vide : c'est ce qui garde
@@ -795,7 +1426,10 @@ vf_manifest_flush() {
   # suffixe module/version.
   if vf_dry_run; then
     target="$(vf_manifest_path "$VF_MANIFEST_MOD")"
+    # #166 : le fichier d'empreintes est annoncé comme le manifeste (égalité plan/pose), sauf sans outil.
+    case "$VF_LP_HASH" in ""|none) ;; *) vf_lp_ignore_rule; vf_declare_write + "$(vf_sha_path "$VF_MANIFEST_MOD")" ;; esac
     vf_declare_write + "$target"
+    vf_lp_end
     VF_MANIFEST_TMP=""
     VF_MANIFEST_MOD=""
     return 0
@@ -805,8 +1439,12 @@ vf_manifest_flush() {
   target="$(vf_manifest_path "$VF_MANIFEST_MOD")"
   sorted_tmp="${VF_MANIFEST_TMP}.sorted"
   LC_ALL=C sort -u "$VF_MANIFEST_TMP" > "$sorted_tmp"
+  # #166 : empreintes de pose écrites juste avant le manifeste, une empreinte par fichier posé.
+  vf_lp_probe
+  vf_sha_write "$VF_MANIFEST_MOD" "$sorted_tmp"
   mv "$sorted_tmp" "$target"
   rm -f "$VF_MANIFEST_TMP"
+  vf_lp_end
   VF_MANIFEST_TMP=""
   VF_MANIFEST_MOD=""
 }
@@ -934,6 +1572,7 @@ vf_rewrite_target_refs() {
 # dans ce cas aussi.
 vf_place_file() {
   local src="$1" dest="$2" mode="${3:-}"
+  vf_lp_check "$src" "$dest"   # #166 : patch local détecté AVANT l'écrasement (ou annoncé en dry-run)
   if vf_dry_run; then
     vf_declare_write + "$dest"
     return 0
@@ -1041,10 +1680,20 @@ vf_place_tree() {
       [ -n "$f" ] || continue
       rel="${f#"$src_dir"/}"
       dest_file="$dest_dir/$rel"
+      vf_lp_check "$f" "$dest_file"   # #166 : [plan] ! avant la ligne [plan] + du fichier
       vf_declare_write + "$dest_file"
     done < "$list_tmp"
     rm -f "$list_tmp"
     return 0
+  fi
+
+  # #166 : détection au grain fichier AVANT le cp -r qui écrase (même énumération source).
+  if [ -n "$VF_LP_MOD" ]; then
+    local lpf
+    while IFS= read -r lpf; do
+      [ -n "$lpf" ] || continue
+      vf_lp_check "$lpf" "$dest_dir/${lpf#"$src_dir"/}"
+    done < "$list_tmp"
   fi
 
   mkdir -p "$dest_dir"
@@ -1132,6 +1781,329 @@ gitignore_add_one() {
     echo "$path" >> .gitignore
     log "  gitignore += $path"
   fi
+}
+
+# ---------- Poste de l'humain (Phase 58, P58-D-01, P58-D-09, P58-D-13, P58-D-16) ----------
+# role_gitignore_rule — la règle d'ignorance du fichier de poste, par une fonction SÉPARÉE de
+# gitignore_add_paths() (qui reste octet pour octet celle de la base, P58-D-13). Chemin relatif au cwd
+# du lab, comme les autres lignes. Posée AVANT le fichier (T-58-20).
+#
+# Ce que gitignore_add_one ne fait pas, et que cette fonction fait (revue S4, audit L-1, T-58-20) :
+#  - refuser un .gitignore qui est un lien symbolique ou qui n'est pas un fichier régulier (un dossier),
+#    par une erreur bruyante : l'appelant n'a encore rien posé, le fichier de poste vient APRÈS ;
+#  - terminer la dernière ligne si elle n'a pas de fin de ligne, avant d'ajouter la règle (sinon `.env`
+#    devient `.env.claude/vibeflow-role` : la règle n'existe plus et une ligne légitime est corrompue) ;
+#  - reconnaître la règle d'un .gitignore en CRLF (`\r` final) au lieu de la dupliquer, et écrire la
+#    règle dans la même fin de ligne.
+role_gitignore_rule() {
+  local rule=".claude/vibeflow-role" f="./.gitignore" eol=""
+  if vf_dry_run; then
+    gitignore_add_one "$rule"
+    return 0
+  fi
+  if [ -L "$f" ]; then
+    err "poste : ./.gitignore est un lien symbolique — règle d'ignorance non écrite, rien n'a été posé"
+  fi
+  if [ -e "$f" ] && [ ! -f "$f" ]; then
+    err "poste : ./.gitignore n'est pas un fichier régulier — règle d'ignorance non écrite, rien n'a été posé"
+  fi
+  if [ -f "$f" ]; then
+    # Sans tube : `grep -q` sort au premier match et un `tr` en amont meurt de SIGPIPE au-delà de ~16 Kio
+    # — sous pipefail la condition devenait fausse et la règle était ré-ajoutée à chaque install.
+    local cr; cr="$(printf '\r')"
+    if grep -qxF -e "$rule" -e "$rule$cr" "$f"; then return 0; fi
+    if LC_ALL=C grep -q "$cr" "$f"; then eol="$cr"; fi
+    if [ -s "$f" ] && [ "$(tail -c 1 "$f" | wc -l | tr -d ' ')" -eq 0 ]; then
+      printf '%s\n' "$eol" >> "$f" || err "poste : écriture de ./.gitignore échouée"
+    fi
+  fi
+  printf '%s%s\n' "$rule" "$eol" >> "$f" || err "poste : écriture de ./.gitignore échouée"
+  log "  gitignore += $rule"
+}
+
+# role_write_file <poste> — pose le fichier de poste : une ligne + LF, écriture tmp puis mv -f
+# (patron write_target_marker, T-58-23). En --dry-run : la ligne de plan avec sa note (aucun module
+# n'est ouvert, la note est obligatoire).
+role_write_file() {
+  local poste="$1" dest="$TARGET_ROOT/vibeflow-role" tmp dir
+  if vf_dry_run; then
+    vf_declare_write + "$dest" "(poste du lab : $poste, fichier local non versionné)"
+    return 0
+  fi
+  dir="$(dirname "$dest")"
+  mkdir -p "$dir" 2>/dev/null || err "poste : impossible de créer $dir"
+  # Destination répertoire : `mv -f` y déplacerait le temporaire au lieu de le remplacer (audit L-2).
+  [ ! -d "$dest" ] || err "poste : $dest est un répertoire — écriture refusée"
+  # Temporaire créé par mktemp dans le dossier de destination (nom imprévisible, O_EXCL), jamais un
+  # nom prévisible `$dest.tmp.$$` qu'un lien posé d'avance ferait suivre (audit L-2).
+  tmp="$(mktemp "$dir/.vibeflow-role.XXXXXX" 2>/dev/null)" || err "poste : fichier temporaire non créable dans $dir"
+  if printf '%s\n' "$poste" > "$tmp" 2>/dev/null && chmod 644 "$tmp" 2>/dev/null && mv -f "$tmp" "$dest" 2>/dev/null; then
+    vf_declare_write + "$dest"
+    log "  [poste] $poste posé dans $dest"
+    return 0
+  fi
+  rm -f "$tmp" 2>/dev/null || true
+  err "poste : écriture de $dest échouée"
+}
+
+# find_role_gate — la porte du cache du plugin, et elle seule. Vide si absente. Aucun repli sur
+# $TARGET_ROOT/scripts : ce serait exécuter du code du dépôt jugé (audit M-2) ; l'échec est fermé.
+find_role_gate() {
+  local c="$CACHE_DIR/conductor/scripts/check-role-consistency.sh"
+  [ -f "$c" ] && { echo "$c"; return 0; }
+  echo ""
+}
+
+# find_divergence_hook — le script du filet de divergence, depuis le cache du plugin, et lui seul. Vide
+# si absent. Aucun repli sur $TARGET_ROOT ni sur le dossier de l'engine : le hook posé dans le clone
+# n'exécute jamais du code de l'arbre du lab (audit M-2, P61-D-03).
+find_divergence_hook() {
+  local c="$CACHE_DIR/conductor/scripts/vf-divergence-hook.sh"
+  [ -f "$c" ] && { echo "$c"; return 0; }
+  echo ""
+}
+
+# divergence_off — vrai si la sortie explicite est demandée (VF_DIVERGENCE_HOOK=off, P61-D-06). La valeur a
+# déjà été validée (ou ignorée) à l'entrée : seule la valeur exacte `off` désarme, tout le reste vaut `on`.
+divergence_off() { [ "$VF_DIVERGENCE_HOOK" = "off" ]; }
+
+# divergence_hook_present — vrai si un hook NÔTRE (marqueur en ligne 2) est posé dans le clone courant. Ne sert
+# qu'à décider s'il vaut la peine de dire « script absent du cache » quand le retrait ou le rafraîchissement
+# ne peut pas se faire : un lab jamais armé ne reçoit aucune ligne (poste solo inchangé).
+divergence_hook_present() {
+  local d n f
+  d="$(git rev-parse --git-path hooks 2>/dev/null)" || return 1
+  [ -n "$d" ] || return 1
+  for n in post-merge post-rewrite post-commit; do
+    f="$d/$n"
+    [ -f "$f" ] && [ ! -L "$f" ] || continue
+    if awk 'NR == 2 && index($0, "# vibeflow:vf-divergence-hook") == 1 { f = 1 } END { exit !f }' "$f" 2>/dev/null; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+# divergence_hook_plan <~|-> <ours-seulement 0|1> — déclare au plan (--dry-run) chaque cible du script
+# (arm --check) ; avec ours-seulement=1 (rafraîchissement, retrait), seulement les hooks déjà nôtres (status).
+# N'écrit rien.
+divergence_hook_plan() {
+  local verb="$1" only="$2" hk out st line tgt name note nl
+  nl="$(printf '\nx')"; nl="${nl%x}"
+  hk="$(find_divergence_hook)"
+  [ -n "$hk" ] || return 0
+  out="$(bash "$hk" arm --check --path "$(pwd -P)" 2>/dev/null </dev/null)" || true
+  st=""
+  if [ "$only" = "1" ]; then st="$(bash "$hk" status --path "$(pwd -P)" 2>/dev/null </dev/null)" || true; fi
+  if [ "$verb" = "-" ]; then
+    note="(filet de divergence : hook VibeFlow retiré)"
+  else
+    note="(filet de divergence : hook git du clone, hors de l'arbre versionné)"
+  fi
+  while IFS= read -r line; do
+    case "$line" in
+      "CIBLE "*)
+        tgt="${line#CIBLE }"
+        name="${tgt##*/}"
+        if [ "$only" = "1" ]; then
+          case "$nl$st$nl" in
+            *"${nl}HOOK $name ARME${nl}"*|*"${nl}HOOK $name NON-EXECUTABLE${nl}"*) : ;;
+            *) continue ;;
+          esac
+        fi
+        vf_declare_write "$verb" "$tgt" "$note"
+        ;;
+    esac
+  done <<EOF_DIVERGENCE_PLAN
+$out
+EOF_DIVERGENCE_PLAN
+}
+
+# divergence_hook_disarm — retire les hooks NÔTRES du clone courant (verbe disarm du script du cache), jamais un
+# hook tiers (P61-D-02). Le journal survit. Codes relayés sur stderr, JAMAIS un échec du verbe hôte (P61-PL-03).
+# Dry-run : déclare `[plan] -` par hook nôtre, n'écrit rien.
+divergence_hook_disarm() {
+  local hk rc=0 out removed=0
+  hk="$(find_divergence_hook)"
+  if [ -z "$hk" ]; then
+    if divergence_hook_present; then
+      log "[divergence] NON VERIFIABLE : vf-divergence-hook.sh absent du cache du plugin — hook VibeFlow laissé en place, à retirer à la main"
+    fi
+    return 0
+  fi
+  if vf_dry_run; then
+    divergence_hook_plan "-" 1
+    return 0
+  fi
+  out="$(bash "$hk" disarm --path "$(pwd -P)" 2>&1 >/dev/null </dev/null)" || rc=$?
+  case "$out" in *"desarme : "*) removed=1 ;; esac
+  case "$rc" in
+    0) if [ "$removed" = "1" ]; then log "[divergence] filet retiré"; fi ;;
+    1)
+      if [ -n "$out" ]; then printf '%s\n' "$out" >&2; fi
+      log "[divergence] retrait INCOMPLET (code 1) — ligne tierce à retirer à la main (voir ci-dessus)" ;;
+    2) log "[divergence] retrait NON VERIFIABLE (code 2) — le hook VibeFlow est peut-être encore posé" ;;
+    3) : ;;
+    *) log "[divergence] code inattendu ($rc) de vf-divergence-hook.sh disarm — retrait non vérifié" ;;
+  esac
+  return 0
+}
+
+# divergence_hook_apply <poste> — pose ou retire le filet selon le poste (P61-H-01, P61-PL-08). product et dev
+# ARMENT (sauf sous VF_DIVERGENCE_HOOK=off : retrait) ; solo RETIRE ; sans poste, rien. Le script du cache fait
+# le travail ; ses codes sont relayés sur stderr et JAMAIS un échec de l'installation (P61-PL-03). Dry-run :
+# arm --check déclare chaque cible par vf_declare_write, rien n'est écrit.
+divergence_hook_apply() {
+  local poste="${1:-}" hk rc=0
+  case "$poste" in
+    product|dev) : ;;
+    solo) divergence_hook_disarm; return 0 ;;
+    *) return 0 ;;
+  esac
+  if divergence_off; then divergence_hook_disarm; return 0; fi
+  hk="$(find_divergence_hook)"
+  if [ -z "$hk" ]; then
+    log "[divergence] NON VERIFIABLE : vf-divergence-hook.sh absent du cache du plugin — filet non armé"
+    return 0
+  fi
+  if vf_dry_run; then
+    divergence_hook_plan "~" 0
+    return 0
+  fi
+  bash "$hk" arm --path "$(pwd -P)" </dev/null >&2 || rc=$?
+  case "$rc" in
+    0) log "[divergence] filet armé" ;;
+    1) log "[divergence] ARMEMENT REFUSE (code 1) — voir ci-dessus ; l'installation continue" ;;
+    2) log "[divergence] armement NON VERIFIABLE (code 2) — filet non armé ; l'installation continue" ;;
+    3) log "[divergence] pas de dépôt git : filet non armé" ;;
+    *) log "[divergence] code inattendu ($rc) de vf-divergence-hook.sh arm — filet non armé ; l'installation continue" ;;
+  esac
+  return 0
+}
+
+# divergence_hook_scope_ok — le filet ne vit qu'en scope project ou local, jamais en scope user ni sous --target.
+divergence_hook_scope_ok() { [ "$VF_SCOPE" != "user" ] && [ -z "$VF_TARGET_OVERRIDE" ]; }
+
+# divergence_hook_disarm_scoped — fin de `uninstall --all` : retire le filet du clone (scope project/local).
+divergence_hook_disarm_scoped() {
+  divergence_hook_scope_ok || return 0
+  divergence_hook_disarm
+}
+
+# divergence_hook_refresh_scoped — fin de `update --all` : réécrit un hook NÔTRE déjà posé avec le chemin du
+# cache courant (le cache est versionné : sans cela le hook resterait sur une version purgée, P61-PL-08). N'ARME
+# JAMAIS un clone qui ne l'était pas. Sous VF_DIVERGENCE_HOOK=off : retrait.
+divergence_hook_refresh_scoped() {
+  local hk rc=0 out refreshed=0
+  divergence_hook_scope_ok || return 0
+  if divergence_off; then divergence_hook_disarm; return 0; fi
+  hk="$(find_divergence_hook)"
+  if [ -z "$hk" ]; then
+    if divergence_hook_present; then
+      log "[divergence] NON VERIFIABLE : vf-divergence-hook.sh absent du cache du plugin — chemin du filet non rafraîchi"
+    fi
+    return 0
+  fi
+  if vf_dry_run; then
+    divergence_hook_plan "~" 1
+    return 0
+  fi
+  out="$(bash "$hk" arm --refresh --path "$(pwd -P)" 2>&1 >/dev/null </dev/null)" || rc=$?
+  case "$out" in *"rafraichi : "*) refreshed=1 ;; esac
+  case "$rc" in
+    0) if [ "$refreshed" = "1" ]; then log "[divergence] chemin du filet rafraîchi"; fi ;;
+    1)
+      if [ -n "$out" ]; then printf '%s\n' "$out" >&2; fi
+      log "[divergence] rafraîchissement REFUSE (code 1) — voir ci-dessus ; la mise à jour continue" ;;
+    2) log "[divergence] rafraîchissement NON VERIFIABLE (code 2) — chemin du filet inchangé ; la mise à jour continue" ;;
+    3) : ;;
+    *) log "[divergence] code inattendu ($rc) de vf-divergence-hook.sh arm --refresh — chemin du filet inchangé" ;;
+  esac
+  return 0
+}
+
+# find_module_roles — cascade comme find_resolver : cache (prod), puis à côté de l'engine (source). Vide si absent.
+find_module_roles() {
+  local candidate
+  candidate="$CACHE_DIR/_internal/module-roles.sh"
+  if [ -f "$candidate" ]; then echo "$candidate"; return 0; fi
+  candidate="$(dirname "$0")/module-roles.sh"
+  if [ -f "$candidate" ]; then echo "$candidate"; return 0; fi
+  echo ""
+}
+
+# role_visible <module> — vrai si le module est dans la vue du poste VF_ROLE. Sans poste ou en solo : vrai,
+# aucun appel. Sinon le prédicat unique (module-roles.sh visible, P58-D-03) décide ; un code non nul
+# (roles invalide, module inconnu) est une ERREUR, jamais « visible » (T-58-37).
+role_visible() {
+  local mod="$1" mr out
+  case "${VF_ROLE:-}" in ""|solo) return 0 ;; esac
+  mr="$(find_module_roles)"
+  [ -n "$mr" ] || err "poste : module-roles.sh introuvable — un poste ne filtre jamais sans son prédicat"
+  out="$(VF_MODULES_ROOT="$CACHE_DIR" bash "$mr" visible "$mod" "$VF_ROLE" 2>/dev/null)" \
+    || err "poste : la vue du module $mod est illisible (clé roles invalide ?) — jamais traitée comme visible"
+  case "$out" in
+    yes) return 0 ;;
+    no) return 1 ;;
+    *) err "poste : réponse inattendue du prédicat de vue pour $mod" ;;
+  esac
+}
+
+# role_notice — avis du verbe role (P58-D-07) : sur stdout, les modules du registre hors du poste VF_ROLE.
+# Lecture seule : ni désinstallation, ni écriture du registre.
+role_notice() {
+  local mod _ver n=0 hors=""
+  printf 'Poste : %s — un poste est une vue, pas un droit.\n' "$VF_ROLE"
+  if [ -f "$INSTALLED_REGISTRY" ]; then
+    while IFS='=' read -r mod _ver || [ -n "$mod" ]; do
+      [ -n "$mod" ] || continue
+      if [ ! -f "$CACHE_DIR/$mod/module.json" ]; then
+        log "avis : $mod absent du cache, non jugé"
+        continue
+      fi
+      if ! role_visible "$mod"; then n=$((n+1)); hors="$hors  - $mod
+"; fi
+    done < "$INSTALLED_REGISTRY"
+  fi
+  if [ "$n" -eq 0 ]; then
+    printf 'Avis : aucun module installé hors du poste %s.\n' "$VF_ROLE"
+  else
+    printf 'Avis : %s module(s) installé(s) hors du poste %s, conservé(s) — aucune désinstallation (ADR-031) :\n' "$n" "$VF_ROLE"
+    printf '%s' "$hors"
+  fi
+}
+
+# role_apply [--changement] — pose le poste VF_ROLE. Ordre, et AVANT toute écriture (P58-PL-07) :
+# scope user, --target, solo sans fichier, refus à la pose (P58-D-09), puis règle d'ignorance,
+# fichier, drapeau. --changement : réécriture inconditionnelle, même `solo` sans fichier (verbe
+# `role`, plan 58-08). Ne touche jamais .planning/config.json (P58-D-02).
+role_apply() {
+  local changement=0 poste="$VF_ROLE" gate rc=0
+  if [ "${1:-}" = "--changement" ]; then changement=1; fi
+  [ -n "$poste" ] || return 0
+  if [ "$VF_SCOPE" = "user" ]; then
+    [ "$poste" = "solo" ] && return 0
+    err "en scope user le poste vaut solo (P58-D-04) — poser le poste en scope project ou local"
+  fi
+  if [ -n "$VF_TARGET_OVERRIDE" ]; then
+    log "  [poste] $poste : fichier de poste non posé sous --target"
+    return 0
+  fi
+  if [ "$poste" = "solo" ] && [ "$changement" = "0" ] && [ ! -f "./.claude/vibeflow-role" ]; then
+    return 0
+  fi
+  gate="$(find_role_gate)"
+  [ -n "$gate" ] || err "poste : check-role-consistency.sh absent du cache du plugin (conductor) — un poste explicite ne se pose jamais sans son contrôle, et le code du dépôt n'est jamais exécuté à sa place"
+  bash "$gate" --role "$poste" --path "$(pwd -P)" >/dev/null 2>&1 || rc=$?
+  case "$rc" in
+    0|3) : ;;
+    1) err "poste hors de la liste vf_roles du projet (.planning/config.json) — rien n'a été posé ; un poste est une vue, pas un droit" ;;
+    *) err "liste des postes du projet illisible — rien n'a été posé" ;;
+  esac
+  role_gitignore_rule
+  role_write_file "$poste"
+  VF_ROLE_WILL_EXIST="1"
+  divergence_hook_apply "$poste"
 }
 
 # vf_gitignore_target_prefix — préfixe RELATIF AU CWD à écrire dans ./.gitignore (TGT-02).
@@ -1848,7 +2820,10 @@ ensure_worktreeinclude_entries() {
   # (le plan doit dire ce que l'install pose, test-manifest TD1 compare les deux ensembles).
   local f="./.worktreeinclude" line verb missing="" eol=""
   if [ -f "$f" ] && LC_ALL=C grep -q "$(printf '\r')" "$f"; then eol="$(printf '\r')"; fi
-  for line in ".claude/hooks/" ".claude/scripts/"; do
+  local candidates=".claude/hooks/ .claude/scripts/"
+  # P58-D-01 : la ligne du poste n'entre que si un poste est (ou sera, plan comme pose) posé, ou déjà là.
+  if [ "$VF_ROLE_WILL_EXIST" = "1" ] || [ -f "./.claude/vibeflow-role" ]; then candidates="$candidates .claude/vibeflow-role"; fi
+  for line in $candidates; do
     # Comparaison modulo fin de ligne CRLF : un fichier édité sous Windows ne reçoit pas de doublon.
     if [ -f "$f" ] && tr -d '\r' < "$f" | grep -qxF -- "$line"; then continue; fi
     missing="$missing$line
@@ -1892,6 +2867,29 @@ scripts_prefix_for_scope() {
   esac
 }
 
+# run_merger <merger> <mode> <args…> — lance merge-hooks.sh, relaie son stderr SAUF la ligne
+# `[merge-hooks] local: N` (N entrées routées vers settings.local.json, compté par merge-hooks.sh
+# sur sa propre partition) et pose N dans VF_LOCAL_ROUTED. stdout (lignes [plan]) inchangé.
+VF_LOCAL_ROUTED=0
+run_merger() {
+  local errf rc=0
+  VF_LOCAL_ROUTED=0
+  errf="$(mktemp)" || return 1
+  bash "$@" 2>"$errf" || rc=$?
+  VF_LOCAL_ROUTED="$(sed -n 's/^\[merge-hooks\] local: \([0-9][0-9]*\)$/\1/p' "$errf" | tail -1)"
+  : "${VF_LOCAL_ROUTED:=0}"
+  grep -v '^\[merge-hooks\] local: ' "$errf" >&2 || true
+  rm -f "$errf"
+  return "$rc"
+}
+# Annonce explicite du routage ADR-071 (#166 volet 6) ; rien si N=0 (scope user, module sans {{VF_BASH}}).
+log_local_routing() {
+  if [ "${VF_LOCAL_ROUTED:-0}" -gt 0 ]; then
+    log "  $VF_LOCAL_ROUTED entrée(s) de hook routée(s) vers $TARGET_ROOT/settings.local.json — chemin de bash propre à cette machine (ADR-071) ; sur un autre poste, lancez /vf-update pour les poser"
+  fi
+  return 0
+}
+
 merge_module_hooks() {
   local mod="$1"
   # ROLL-02 (38-03) : 2e paramètre optionnel — un chemin de fragment explicite (ex. celui
@@ -1931,8 +2929,9 @@ merge_module_hooks() {
     esac
     local plan_rc=0
     if [ "${#plan_settings_local_args[@]}" -gt 0 ]; then
-      bash "$merger" plan "$fragment" --settings "$TARGET_ROOT/settings.json" \
+      run_merger "$merger" plan "$fragment" --settings "$TARGET_ROOT/settings.json" \
         --scripts-prefix "$(scripts_prefix_for_scope)" "${plan_settings_local_args[@]}" || plan_rc=$?
+      [ "$plan_rc" -eq 0 ] && log_local_routing
     else
       bash "$merger" plan "$fragment" --settings "$TARGET_ROOT/settings.json" \
         --scripts-prefix "$(scripts_prefix_for_scope)" || plan_rc=$?
@@ -1973,7 +2972,7 @@ merge_module_hooks() {
   esac
   local merge_rc=0
   if [ "${#settings_local_args[@]}" -gt 0 ]; then
-    bash "$merger" merge "$fragment" --settings "$TARGET_ROOT/settings.json" \
+    run_merger "$merger" merge "$fragment" --settings "$TARGET_ROOT/settings.json" \
       --scripts-prefix "$(scripts_prefix_for_scope)" "${settings_local_args[@]}" || merge_rc=$?
   else
     bash "$merger" merge "$fragment" --settings "$TARGET_ROOT/settings.json" \
@@ -1981,6 +2980,7 @@ merge_module_hooks() {
   fi
   if [ "$merge_rc" -eq 0 ]; then
     log "  hooks mergés → $TARGET_ROOT/settings.json"
+    log_local_routing
     # D-38-J (correction ciblée post-ROLL), révisé Phase 38 (T6/TD1 + D-31-16) : persiste le
     # fragment RÉELLEMENT mergé, PAR MODULE, sous TARGET_ROOT. C'est l'unique source de vérité de
     # ce qui est VRAIMENT dans settings.json à cet instant : $CACHE_DIR n'est JAMAIS rafraîchi PAR
@@ -2167,6 +3167,9 @@ sync_module_governance() {
   if vf_dry_run; then
     VF_MANIFEST_MOD="$mod"
   fi
+  # #166 : la resync à version égale écrase scripts, données et tests du lab — même détection que
+  # l'install, en pose réelle comme en --dry-run ; une session par module, aucun état hérité.
+  vf_lp_begin "$mod" sync
   VF_NOCYCLE_COUNT=0
   # Chemin « version inchangée » (D-04) : sans cet appel, un lab déjà à jour n'obtiendrait JAMAIS
   # la lib de portabilité — idempotent au sein du même processus (VF_ENGINE_LIB_COPIED).
@@ -2180,6 +3183,7 @@ sync_module_governance() {
   # rendrait le resync inerte sur un lab où le script n'a jamais été installé — exactement le cas
   # qu'on cherche à rattraper.
   seed_module_registres "$mod"
+  vf_lp_end   # #166 : les empreintes des fichiers reposés par la resync sont mises à jour
   if [ "$VF_NOCYCLE_COUNT" -gt 0 ]; then
     log "  $VF_NOCYCLE_COUNT chemin(s) posé(s) hors cycle manifeste, non consigné(s)"
   fi
@@ -2504,7 +3508,9 @@ install_module() {
   # global (~/.claude.json, ADR-051-B). Le balayage est filtré par ces deux clés → les agents
   # planif/revue/audit qui n'en portent aucune restent inchangés.
   if [ -f "$module_dir/AGENT.md" ] || [ -d "$module_dir/agents" ]; then
+    vf_lp_snap_agents      # #166 : l'injecteur réécrit TOUS les agents du lab — leurs empreintes suivent
     inject_lab_mcp_into_agents
+    vf_lp_refresh_agents
   fi
 
   # Hooks de gouvernance (ADR-043) : fragment hooks/hooks.json → mergé dans settings.json.
@@ -2586,7 +3592,7 @@ backup_module() {
   # backuppé avant) → .version absent, rollback_module traite ce cas sans version devinée.
   if [ -f "$INSTALLED_REGISTRY" ]; then
     local captured_version
-    captured_version=$(grep "^$mod=" "$INSTALLED_REGISTRY" 2>/dev/null | cut -d= -f2 || true)
+    captured_version=$(strip_final_cr < "$INSTALLED_REGISTRY" | grep "^$mod=" 2>/dev/null | cut -d= -f2 || true)
     [ -n "$captured_version" ] && printf '%s' "$captured_version" > "$bdir/.version"
   fi
   # ROLL-01 (38-03), corrigé D-38-J (correction ciblée post-ROLL) : hooks — la source n'est PLUS
@@ -2607,6 +3613,13 @@ backup_module() {
     # jamais tu — c'est le gate de fidélité appliqué à notre propre rollback (ne pas restaurer est
     # acceptable, ne pas le dire ne l'est pas).
     log "  ⚠ fragment hooks non restaurable pour $mod : .vibeflow-fragments/$mod.json absent (lab installé avant la persistance par-module) — le rollback des hooks sera un no-op pour ce backup ; réinstaller régénère le fragment"
+  fi
+  # #166 : les empreintes de pose décrivent le lab TEL QU'IL EST avant l'écrasement — le rollback les
+  # restaure avec les fichiers (la preuve de réversibilité de verify-runtime-reversibility.sh compare des
+  # ensembles de fichiers : un fichier d'empreintes présent avant, absent après, la rougit).
+  if [ -f "$(vf_sha_path "$mod")" ] && ! cp -p "$(vf_sha_path "$mod")" "$bdir/.vibeflow-sha256" 2>/dev/null; then
+    rm -f "$bdir/.vibeflow-sha256" 2>/dev/null || true
+    log "  [local-patches] $mod : empreintes non sauvegardées (illisibles) — le rollback ne les restituera pas"
   fi
   vf_declare_write + "$bdir"
   log "  backup → $bdir"
@@ -2752,6 +3765,13 @@ rollback_module() {
     log "  ⚠ version restaurée inconnue — registre inchangé, vérifier manuellement"
   fi
 
+  # #166 : empreintes de pose restaurées avec le backup (même instant que les fichiers) ; un backup sans
+  # empreintes (lab posé avant #166) retire celles que la version annulée avait écrites.
+  if [ -f "$latest/.vibeflow-sha256" ] && cp -p "$latest/.vibeflow-sha256" "$(vf_sha_path "$mod").tmp.$$" 2>/dev/null; then
+    mv -f "$(vf_sha_path "$mod").tmp.$$" "$(vf_sha_path "$mod")" 2>/dev/null || { rm -f "$(vf_sha_path "$mod").tmp.$$" 2>/dev/null; log "  [local-patches] $mod : empreintes non restaurées (écriture refusée)"; }
+  else
+    rm -f "$(vf_sha_path "$mod")" 2>/dev/null || true
+  fi
   trap - ERR
   [ "$rollback_had_errtrace" -eq 1 ] || set +E
   log "✓ $mod rollback OK"
@@ -2958,9 +3978,156 @@ uninstall_module() {
   local manifest_file
   manifest_file="$(vf_manifest_path "$mod")"
   [ -f "$manifest_file" ] && rm -f "$manifest_file" && log "  removed $manifest_file"
+  rm -f "$(vf_sha_path "$mod")" 2>/dev/null || true   # #166 : les empreintes partent avec le manifeste
 
   mark_uninstalled "$mod"
   log "✓ $mod désinstallé"
+}
+
+# ---------- Modules nouveaux du catalogue (lab déjà posé) ----------
+# `update --all` ne suit que le registre : un module apparu dans une release (cockpit en v2.75.0) n'y
+# entre jamais et n'est signalé à personne. Deux verbes, sobres, pour que /vf-update le PROPOSE :
+#   new-modules                  (lecture seule) un `module=version` par ligne : dans le catalogue, absent du
+#                                registre, jamais déjà proposé, proposable (pas `proposable:false`) et visible
+#                                du poste du lab. Registre absent = lab non posé : rien à proposer.
+#   mark-offered --pending       inscrit ce que new-modules listerait (appelé par /vibeflow-install en fin de pose).
+#   mark-offered <module>...     inscrit, dans scripts/.vibeflow-offered, les modules EFFECTIVEMENT présentés à
+#                                l'humain (union avec l'existant), jamais le catalogue entier : un module que
+#                                personne n'a vu n'est pas « déjà proposé ». Sans argument : rien n'est écrit.
+# Le moteur ne traçait pas les retraits (uninstall retire juste la ligne du registre) ; ce fichier est la
+# trace minimale, sans toucher à uninstall. Premier passage sans fichier : tout module non posé est proposé
+# une fois (un retrait antérieur n'a pas laissé de trace), puis le fichier existe.
+VF_OFFERED_RELPATH="scripts/.vibeflow-offered"
+
+# module_is_proposable <mod> — faux si le manifeste porte `"proposable": false` (module WIP, caché du
+# catalogue de l'installeur : build-module-catalog.sh, INST-02bis). Défaut vrai. Même lecture textuelle que
+# module_is_mandatory (l'engine n'exige pas jq) ; manifeste absent = non proposable (jamais « par défaut »).
+module_is_proposable() {
+  local mj="$CACHE_DIR/$1/module.json"
+  [ -f "$mj" ] || return 1
+  ! grep -Eq '"proposable"[[:space:]]*:[[:space:]]*false' "$mj"
+}
+
+# resolve_lab_role — pose VF_ROLE depuis le poste du lab quand l'environnement n'en porte pas. Lecteur
+# unique vf-role.sh (cache du plugin, jamais le dépôt jugé : audit M-2), sur le fichier que role_write_file
+# écrit (<cible>/vibeflow-role). Pas de fichier = solo, sans lecteur. Fichier présent mais illisible ou
+# lecteur absent : ERREUR, jamais « visible » (un filtre de poste ne se replie pas). Réservé à new-modules :
+# install/update/uninstall gardent leur règle (VF_ROLE explicite seulement).
+resolve_lab_role() {
+  [ -z "${VF_ROLE:-}" ] || return 0
+  local file="$TARGET_ROOT/vibeflow-role" reader root out rc=0
+  [ -e "$file" ] || [ -L "$file" ] || return 0
+  reader="$CACHE_DIR/conductor/scripts/vf-role.sh"
+  [ -f "$reader" ] || err "poste : vf-role.sh absent du cache du plugin (conductor) — un poste posé ne se lit jamais à la main"
+  root="$(cd "$TARGET_ROOT" 2>/dev/null && cd .. && pwd -P)" || err "poste : racine du lab illisible"
+  out="$(env -u VF_ROLE bash "$reader" get --path "$root" 2>/dev/null)" || rc=$?
+  [ "$rc" -eq 0 ] || err "poste : fichier de poste du lab illisible ou invalide (code $rc) — nouveaux modules non calculés"
+  VF_ROLE="$out"
+}
+
+# other_scope_registry — registre de l'AUTRE scope posé (user <-> project/local), vide s'il n'existe pas.
+# Ne sert qu'à new-modules (BL35-Q2) : install/update/uninstall restent mono-scope.
+other_scope_registry() {
+  local f
+  case "$VF_SCOPE" in
+    user) f="./.claude/scripts/.vibeflow-installed" ;;
+    *)    f="$HOME/.claude/scripts/.vibeflow-installed" ;;
+  esac
+  if [ -f "$f" ] && ! [ "$f" -ef "$INSTALLED_REGISTRY" ]; then echo "$f"; fi
+}
+
+list_new_modules() {
+  require_cache
+  [ -f "$INSTALLED_REGISTRY" ] || return 0
+  resolve_lab_role
+  local mod offered="$TARGET_ROOT/$VF_OFFERED_RELPATH" other
+  other="$(other_scope_registry)"
+  for mod in $(list_available_modules); do
+    [ "$(module_version_installed "$mod")" = "—" ] || continue
+    # Jamais en double : un module posé dans l'autre scope (user <-> project) n'est pas reproposé ici.
+    if [ -n "$other" ] && grep -q "^${mod}=" "$other"; then continue; fi
+    if [ -f "$offered" ] && grep -qx "$mod" <(strip_final_cr < "$offered"); then continue; fi
+    module_is_proposable "$mod" || continue
+    role_visible "$mod" || continue
+    echo "$mod=$(module_version_available "$mod")"
+  done
+}
+
+mark_offered() {
+  require_cache
+  [ -f "$INSTALLED_REGISTRY" ] || { log "lab non posé (pas de registre) : rien à inscrire"; return 0; }
+  local offered="$TARGET_ROOT/$VF_OFFERED_RELPATH" mod avail old pending
+  local tmp="${TARGET_ROOT}/${VF_OFFERED_RELPATH}.tmp"
+  # --pending : l'installeur (/vibeflow-install) inscrit ce qu'il laisse non posé et visible du poste, soit
+  # exactement ce que new-modules listerait : un lab neuf ne revoit pas au premier /vf-update ce qu'il a écarté.
+  # Le calcul est capturé SANS pipeline : un échec (poste illisible…) est une erreur, jamais « rien à proposer ».
+  if [ "${1:-}" = "--pending" ]; then
+    [ "$#" -eq 1 ] || err "mark-offered --pending ne prend aucun module"
+    pending="$(list_new_modules)" || err "mark-offered --pending : calcul des modules nouveaux en échec — rien n'est inscrit"
+    set --
+    while IFS= read -r mod; do [ -z "$mod" ] || set -- "$@" "${mod%%=*}"; done <<< "$pending"
+  fi
+  [ "$#" -gt 0 ] || { log "aucun module présenté : rien à inscrire"; return 0; }
+  for mod in "$@"; do
+    case "$mod" in ''|*[!a-z0-9-]*) err "mark-offered : nom de module refusé" ;; esac
+  done
+  # Aucune écriture ne suit un lien symbolique : ni l'état ni son temporaire (un lien posé par un dépôt jugé
+  # ferait écraser un fichier de l'humain). Refus bruyant, rien d'écrit.
+  [ ! -L "$offered" ] || err "mark-offered : $VF_OFFERED_RELPATH est un lien symbolique — refus, rien n'est écrit"
+  [ ! -L "$tmp" ] || err "mark-offered : ${VF_OFFERED_RELPATH}.tmp est un lien symbolique — refus, rien n'est écrit"
+  avail="$(list_available_modules)"
+  old=""
+  if [ -e "$offered" ]; then
+    [ -f "$offered" ] && [ -r "$offered" ] || err "mark-offered : $VF_OFFERED_RELPATH illisible — rien n'est écrit"
+    # L'ancien état n'est recopié que pour les lignes qui sont des noms de module valides.
+    old="$(strip_final_cr < "$offered" | grep -E '^[a-z0-9-]+$' || true)"
+  fi
+  rm -f "$tmp"
+  # BL35-A2 (arbitrage Samuel, AskUserQuestion session principale, 2026-11-05 : « Local, ignoré par git ») :
+  # en scope project, l'état « proposé » est propre au poste de l'humain, même régime que vibeflow-role —
+  # règle d'ignorance posée AVANT le fichier. Scope user inchangé (hors dépôt).
+  vf_local_ignore_rule ".claude/$VF_OFFERED_RELPATH" "offered"
+  # Un nom syntaxiquement valide mais hors catalogue est écarté, quelle que soit sa position dans la liste.
+  # Création exclusive (noclobber) : un lien apparu entre le contrôle et l'écriture n'est pas suivi.
+  if ! ( set -C
+         { printf '%s\n' "$old"
+           for mod in "$@"; do if printf '%s\n' "$avail" | grep -qx "$mod"; then echo "$mod"; fi; done
+         } | grep -v '^$' | LC_ALL=C sort -u > "$tmp" ) 2>/dev/null; then
+    rm -f "$tmp"; err "mark-offered : écriture de ${VF_OFFERED_RELPATH}.tmp impossible — rien n'est inscrit"
+  fi
+  mv "$tmp" "$offered" || { rm -f "$tmp"; err "mark-offered : remplacement de $VF_OFFERED_RELPATH impossible"; }
+  log "modules inscrits comme proposés : $* ($offered)"
+}
+
+# unmark_offered <module>... — retire la marque « proposé » des modules nommés (BL35-A1, arbitrage Samuel,
+# AskUserQuestion session principale, 2026-11-05 : « Le reproposer ») : une pose en échec dans `offer` ne doit
+# pas valoir « déjà proposé », le module revient au prochain /vf-update. Même primitive sûre que mark_offered :
+# lien symbolique refusé (état ET temporaire), lignes filtrées sur le format d'un nom de module, création
+# exclusive, aucun .tmp résiduel. Fichier absent : rien à retirer. Un nom absent du fichier est sans effet.
+unmark_offered() {
+  local offered="$TARGET_ROOT/$VF_OFFERED_RELPATH" tmp="${TARGET_ROOT}/${VF_OFFERED_RELPATH}.tmp" mod l skip old
+  [ "$#" -gt 0 ] || { log "aucun module à dé-marquer"; return 0; }
+  for mod in "$@"; do
+    case "$mod" in ''|*[!a-z0-9-]*) err "unmark-offered : nom de module refusé" ;; esac
+  done
+  [ ! -L "$offered" ] || err "unmark-offered : $VF_OFFERED_RELPATH est un lien symbolique — refus, rien n'est écrit"
+  [ ! -L "$tmp" ] || err "unmark-offered : ${VF_OFFERED_RELPATH}.tmp est un lien symbolique — refus, rien n'est écrit"
+  [ -e "$offered" ] || { log "$VF_OFFERED_RELPATH absent : rien à retirer"; return 0; }
+  [ -f "$offered" ] && [ -r "$offered" ] || err "unmark-offered : $VF_OFFERED_RELPATH illisible — rien n'est écrit"
+  old="$(strip_final_cr < "$offered" | grep -E '^[a-z0-9-]+$' || true)"
+  rm -f "$tmp"
+  if ! ( set -C
+         { while IFS= read -r l; do
+             [ -n "$l" ] || continue
+             skip=0
+             for mod in "$@"; do [ "$l" = "$mod" ] && skip=1; done
+             [ "$skip" = 1 ] || echo "$l"
+           done <<< "$old"
+         } | LC_ALL=C sort -u > "$tmp" ) 2>/dev/null; then
+    rm -f "$tmp"; err "unmark-offered : écriture de ${VF_OFFERED_RELPATH}.tmp impossible — rien n'est retiré"
+  fi
+  mv "$tmp" "$offered" || { rm -f "$tmp"; err "unmark-offered : remplacement de $VF_OFFERED_RELPATH impossible"; }
+  log "marque « proposé » retirée : $*"
 }
 
 # ---------- Status ----------
@@ -3251,9 +4418,22 @@ arg="${2:-}"
 
 case "$cmd" in
   install)
+    # P58 : le poste se pose UNE fois, en tête, avant les modules (les erreurs d'usage restent levées
+    # comme avant : pas de poste posé sans module visé).
+    if [ -n "$VF_ROLE" ] && [ -n "$arg" ] && { [ "$arg" != "--with-deps" ] || [ -n "${3:-}" ]; }; then
+      require_cache
+      role_apply
+    fi
     if [ "$arg" = "--all" ]; then
       require_cache
-      for m in $(list_available_modules); do install_module "$m"; done
+      # P58-D-08 : le filtre ne joue que sur --all et que si un poste est posé explicitement.
+      for m in $(list_available_modules); do
+        if role_visible "$m"; then
+          install_module "$m"
+        else
+          log "  [poste] $m hors de la vue du poste $VF_ROLE : non posé"
+        fi
+      done
     elif [ "$arg" = "--with-deps" ]; then
       # install --with-deps <mod> : installe la fermeture transitive (résolveur câblé).
       deps_target="${3:-}"
@@ -3288,6 +4468,8 @@ case "$cmd" in
       else
         log "Aucun module installé"
       fi
+      # Filet de divergence (P61-PL-08) : le chemin du cache suit la mise à jour ; un clone non armé ne l'est jamais.
+      divergence_hook_refresh_scoped
     elif [ -n "$arg" ]; then
       update_module "$arg"
     else
@@ -3313,6 +4495,9 @@ case "$cmd" in
       else
         log "Aucun module installé (pas de registre) — rien à désinstaller."
       fi
+      # Filet de divergence (P61-PL-08) : le hook vit du cache, pas d'un module ; `uninstall <module>` seul n'y
+      # touche pas, `uninstall --all` le retire (scope project/local). Le journal du clone reste.
+      divergence_hook_disarm_scoped
     elif [ -n "$arg" ]; then
       uninstall_module "$arg"
     else
@@ -3323,8 +4508,29 @@ case "$cmd" in
     [ -n "$arg" ] || err "Usage: rollback <module>"
     rollback_module "$arg"
     ;;
+  role)
+    # P58-D-07 : changement de poste. Même écrivain unique que la pose (refus à la pose, règle d'ignorance).
+    [ -n "$arg" ] || err "Usage: role <solo|product|dev>"
+    [ "$VF_SCOPE" != "user" ] || err "le verbe role n'a pas de sens en scope user (le poste y vaut solo, P58-D-04)"
+    [ -z "$VF_TARGET_OVERRIDE" ] || err "le verbe role n'a pas de sens sous --target"
+    require_cache
+    role_apply --changement
+    ensure_worktreeinclude_entries
+    role_notice
+    ;;
   status)
     show_status
+    ;;
+  new-modules)
+    list_new_modules
+    ;;
+  mark-offered)
+    shift
+    mark_offered "$@"
+    ;;
+  unmark-offered)
+    shift
+    unmark_offered "$@"
     ;;
   sync)
     # No-op explicite (SCOPE-02) : la source est le cache fourni, plus de sync git.
@@ -3335,3 +4541,5 @@ case "$cmd" in
     exit 1
     ;;
 esac
+
+# #166 : l'annonce des patches locaux remplacés sort du trap EXIT posé avec vf_lp_report (abort compris).

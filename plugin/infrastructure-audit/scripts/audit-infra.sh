@@ -12,13 +12,30 @@
 #   ./audit-infra.sh --quick                    # audit minimal (~5s)
 #   ./audit-infra.sh --axis=runtime|hooks|scripts|drift
 #   ./audit-infra.sh --snapshot                 # genere INFRASTRUCTURE_SNAPSHOT.md
+#   ./audit-infra.sh --no-tests                 # axe scripts sans executer les suites tests/test-*.sh
+#                                               #   (ou VF_SKIP_TESTS=1) — utile sous Git Bash, ou chaque
+#                                               #   fork coute 50-200 ms ; JSON : "tests_skipped": true.
+#                                               #   Combine a --strict : exit 3 INDETERMINE (voir ci-dessous)
 #   ./audit-infra.sh --diff                     # compare snapshot courant vs .prev
 #   ./audit-infra.sh --if-older-than=14d        # skip si dernier audit (stamp ou snapshot) < 14j
 #   ./audit-infra.sh --strict                   # GATE (VG-5, F13) : cible absente → exit 3 ·
 #                                               #   findings ERROR/tests KO → exit 1 (sinon advisory exit 0)
 #
 # Codes de sortie : 0 = OK (ou advisory) · 1 = findings bloquants (--strict) ·
-#   3 = INDÉTERMINÉ (--strict et $CLAUDE_DIR absent : rien d'audité, aucun verdict)
+#   3 = INDÉTERMINÉ (--strict et $CLAUDE_DIR absent : rien d'audité, aucun verdict ; OU --strict
+#       avec l'axe scripts évalué, au moins une suite découverte ($SCRIPTS_DIR/tests/test-*.sh,
+#       fichiers réguliers — la même découverte que l'exécution) et ces suites sautées par
+#       --no-tests / VF_SKIP_TESTS=1 : le gate ne peut pas dire « conforme » sans avoir exécuté
+#       les suites — JSON : "strict_indeterminate": true, "strict_indeterminate_reason": "tests_skipped".
+#       Arbitrage Samuel, AskUserQuestion session principale, 2026-10-22, précisé par délégation
+#       explicite (« corrige et prends les meilleures décisions »), session principale, 2026-10-23
+#       (#153) : SANS suite découverte (pas de tests/, ou aucun test-*.sh) rien n'est sauté, le
+#       verdict est normal (0, ou 1 sur finding bloquant) — "strict_indeterminate": false,
+#       "strict_indeterminate_reason": "no_suites". Raison : "ran" (suites exécutées), null hors
+#       --strict ; "suites_found" donne le compte. Un finding bloquant (exit 1) reste prioritaire
+#       sur l'indéterminé : un rouge établi n'est pas dilué.
+#       Le saut compte dès que audit_scripts s'exécute (modes full et --axis=scripts) ; --quick,
+#       --axis=hooks|runtime, --snapshot et --diff n'évaluent pas cet axe : inchangés.)
 # NB : --strict s'applique aux modes full/quick/axis (pas snapshot/diff, qui restent advisory).
 #
 # --hook (D-06/D-07, Portabilité Windows II) — PARITÉ D'INTERFACE avec les autres scripts de hook
@@ -41,6 +58,8 @@
 # Reference : skill infrastructure-audit + ADR-031
 
 set -uo pipefail
+# Mode UTF-8 inconditionnel sous -I (qui ignore PYTHON*), Windows cp1252 compris (#153) : forme courte commune, vérifiée par check-python-isolation.sh.
+PYX="-Xutf8"
 
 CLAUDE_DIR="${CLAUDE_DIR:-.claude}"
 SCRIPTS_DIR="$CLAUDE_DIR/scripts"
@@ -57,9 +76,13 @@ AXIS=""
 IF_OLDER_THAN=""
 STRICT=false
 HOOK=false
+# #153 §6.3 : saute la boucle des suites de l'axe scripts (--no-tests ou VF_SKIP_TESTS=1).
+SKIP_TESTS=false; [ "${VF_SKIP_TESTS:-}" != "1" ] || SKIP_TESTS=true
 # Accumulateur strict (VG-5) : les axes y versent leurs findings bloquants. Portée globale —
 # valable pour les modes qui appellent les axes DANS le shell courant (full/quick/axis).
 STRICT_ERRORS=0
+# Verdict indéterminé (--strict + suites sautées) : posé par audit_scripts, lu au verdict final.
+STRICT_INDETERMINATE=false
 
 for arg in "$@"; do
   case "$arg" in
@@ -68,6 +91,7 @@ for arg in "$@"; do
     --diff)              MODE="diff" ;;
     --strict)            STRICT=true ;;
     --hook)              HOOK=true ;;
+    --no-tests)          SKIP_TESTS=true ;;
     --axis=*)            AXIS="${arg#*=}"; MODE="axis" ;;
     --if-older-than=*)   IF_OLDER_THAN="${arg#*=}" ;;
     -h|--help)
@@ -108,7 +132,7 @@ hook_render() { # <buffer>
     ''|*WindowsApps*) command -v python >/dev/null 2>&1 && pybin=python || pybin="" ;;
   esac
   [ -n "$pybin" ] || return 0
-  "$pybin" - "$buf" 2>/dev/null <<'PYEOF' || true
+  "$pybin" -I $PYX - "$buf" 2>/dev/null <<'PYEOF' || true
 import json, sys
 
 try:
@@ -244,7 +268,7 @@ audit_runtime() {
   "version_ref_present": $version_ref_present,
   "version_note": "$version_note",
   "tools_natifs_hardcoded": ["Read", "Write", "Edit", "Bash", "Skill", "Task", "WebFetch"],
-  "hooks_events_hardcoded": ["SessionStart", "SessionEnd", "PreCompact", "Stop", "PreToolUse", "PostToolUse", "Notification", "UserPromptSubmit"]
+  "hooks_events_hardcoded": ["SessionStart", "SessionEnd", "PreCompact", "Stop", "PreToolUse", "PostToolUse", "Notification", "UserPromptSubmit", "SubagentStop", "FileChanged"]
 }
 EOF
 }
@@ -260,7 +284,7 @@ det_add() {
 audit_hooks() {
   log "Axe 2 — Hooks contract"
 
-  local known_events="SessionStart SessionEnd PreCompact Stop PreToolUse PostToolUse Notification UserPromptSubmit"
+  local known_events="SessionStart SessionEnd PreCompact Stop PreToolUse PostToolUse Notification UserPromptSubmit SubagentStop FileChanged"
   local errors_count=0
   local warnings_count=0
   local detections=""
@@ -273,7 +297,7 @@ audit_hooks() {
     files_audited+=("$sf")
 
     # JSON valide ?
-    if ! python3 -c "import json; json.load(open('$sf'))" 2>/dev/null; then
+    if ! python3 -I $PYX -c "import json; json.load(open('$sf', encoding='utf-8'))" 2>/dev/null; then
       errors_count=$((errors_count + 1))
       det_add "ERR json_invalid : $sf"
       continue
@@ -282,7 +306,7 @@ audit_hooks() {
     # Parse hooks via python — sortie CAPTUREE puis comptee (INF-02) : avant, les
     # lignes ERR|/WARN| fuyaient brutes sur stdout et errors_count restait a 0
     # (l'audit mentait). Le format d'echange reste SEV|code|detail|source.
-    py_out="$(python3 - "$sf" "$known_events" 2>/dev/null <<'PYEOF'
+    py_out="$(python3 -I $PYX - "$sf" "$known_events" 2>/dev/null <<'PYEOF'
 import json
 import sys
 import os
@@ -290,7 +314,7 @@ import os
 sf = sys.argv[1]
 known = sys.argv[2].split()
 
-with open(sf) as f:
+with open(sf, encoding='utf-8') as f:
     data = json.load(f)
 
 hooks = data.get("hooks", {})
@@ -316,7 +340,8 @@ for event, configs in hooks.items():
                 tokens = cmd.split()
                 for tok in tokens:
                     if tok.endswith(".sh") and "/" in tok:
-                        path = tok.replace("$CLAUDE_PROJECT_DIR/", "")
+                        # #153 §3 : la forme "$CLAUDE_PROJECT_DIR"/x.sh garde ses guillemets dans le jeton.
+                        path = tok.replace('"', "").replace("'", "").replace("$CLAUDE_PROJECT_DIR/", "")
                         if not os.path.exists(path):
                             print(f"ERR|script_missing|{path}|{sf}")
                         elif not os.access(path, os.X_OK):
@@ -324,6 +349,9 @@ for event, configs in hooks.items():
                         break
 PYEOF
 )"
+    # #153 §6.7 : sous Windows print() termine par CRLF et $(…) ne retire que le \n final —
+    # un \r resterait dans `src` et rendrait le JSON des détections invalide.
+    py_out="${py_out//$'\r'/}"
 
     # Comptage + formatage des detections (boucle dans le shell courant via heredoc,
     # pas de pipe : un `| while` perdrait les compteurs dans un sous-shell).
@@ -341,10 +369,10 @@ EOF_DET
   # Count hooks
   if [ ${#files_audited[@]} -gt 0 ]; then
     for sf in "${files_audited[@]}"; do
-      hc=$(python3 -c "
+      hc=$(python3 -I $PYX -c "
 import json
 try:
-    d = json.load(open('$sf'))
+    d = json.load(open('$sf', encoding='utf-8'))
     h = d.get('hooks', {})
     if isinstance(h, dict):
         print(sum(len(v) if isinstance(v, list) else 0 for v in h.values()))
@@ -381,12 +409,27 @@ EOF
 }
 
 # ---------- Axe 3 : Scripts ----------
+# Decouverte des suites de l'axe scripts : source unique pour le decompte et l'execution
+# (fichiers reguliers $SCRIPTS_DIR/tests/test-*.sh). Remplit le tableau global SUITES.
+SUITES=()
+discover_suites() {
+  SUITES=()
+  [ -d "$SCRIPTS_DIR/tests" ] || return 0
+  local t
+  for t in "$SCRIPTS_DIR/tests/"test-*.sh; do
+    [ -f "$t" ] || continue
+    SUITES+=("$t")
+  done
+}
+
 audit_scripts() {
   log "Axe 3 — Scripts integrite"
 
   local total=0
   local syntax_ok=0
   local exec_ok=0
+  local libs_sourced=0
+  local libs_files="" shebang_ok=false
   local syntax_errs=()
   local deps=("bash" "awk" "grep" "sed" "python3" "jq" "git" "date")
   local deps_missing=()
@@ -396,7 +439,22 @@ audit_scripts() {
       [ -f "$f" ] || continue
       total=$((total + 1))
       bash -n "$f" 2>/dev/null && syntax_ok=$((syntax_ok + 1)) || syntax_errs+=("$f")
-      [ -x "$f" ] && exec_ok=$((exec_ok + 1))
+      # Lib SOURCEE (1re ligne sans shebang) : jamais lancee seule, donc non tenue d'etre
+      # executable (#153 §6.6) — hors numerateur ET denominateur de executable_ok, mais comptee
+      # dans scripts_total et soumise a `bash -n`. Un script a shebang sans bit x reste signale.
+      # Un BOM UTF-8 devant `#!` ne fait pas d'un script une lib (octets 2321 ou efbbbf2321) ; les
+      # libs sont NOMMEES (libs_sourced_files) : un script execute dont le shebang a ete oublie
+      # y apparait au lieu de disparaitre dans un compteur.
+      case "$(head -c 5 "$f" 2>/dev/null | od -An -tx1 | tr -d ' \n')" in
+        2321*|efbbbf2321*) shebang_ok=true ;;
+        *) shebang_ok=false ;;
+      esac
+      if [ "$shebang_ok" = false ]; then
+        libs_sourced=$((libs_sourced + 1))
+        libs_files="$libs_files\"$(basename "$f" | sed 's/\\/\\\\/g; s/"/\\"/g')\","
+      elif [ -x "$f" ]; then
+        exec_ok=$((exec_ok + 1))
+      fi
     done
   fi
 
@@ -404,12 +462,17 @@ audit_scripts() {
     command -v "$cmd" >/dev/null 2>&1 || deps_missing+=("$cmd")
   done
 
-  # Run tests si presents
+  # Suites decouvertes (UNE seule decouverte, partagee avec la boucle d'execution : « decouvertes »
+  # et « executees » ne peuvent pas diverger) ; executees sauf --no-tests / VF_SKIP_TESTS=1.
+  discover_suites
+  local suites_found=${#SUITES[@]}
   local tests_pass=0
   local tests_fail=0
-  if [ -d "$SCRIPTS_DIR/tests" ]; then
-    for t in "$SCRIPTS_DIR/tests/"test-*.sh; do
-      [ -f "$t" ] || continue
+  if [ "$SKIP_TESTS" = true ]; then
+    log "axe tests : non execute (--no-tests)"
+  else
+    local t
+    for t in ${SUITES[@]+"${SUITES[@]}"}; do
       if "$t" >/dev/null 2>&1; then
         tests_pass=$((tests_pass + 1))
       else
@@ -418,10 +481,29 @@ audit_scripts() {
     done
   fi
 
+  # --strict : INDETERMINE seulement si au moins une suite AURAIT tourne et a ete sautee (vert par
+  # absence). Sans suite decouverte rien n'est saute : verdict normal, raison "no_suites".
+  # strict_reason : null hors --strict · "ran" (suites executees) · "no_suites" · "tests_skipped".
+  local strict_indet=false
+  local strict_reason="null"
+  if [ "$STRICT" = true ]; then
+    if [ "$suites_found" -eq 0 ]; then
+      strict_reason='"no_suites"'
+    elif [ "$SKIP_TESTS" = true ]; then
+      strict_indet=true
+      strict_reason='"tests_skipped"'
+      STRICT_INDETERMINATE=true
+      log "✗ INDÉTERMINÉ : --strict avec $suites_found suite(s) sautée(s) (--no-tests / VF_SKIP_TESTS=1) — aucun verdict conforme possible (exit 3)"
+    else
+      strict_reason='"ran"'
+    fi
+  fi
+
   local deps_json="[]"
   if [ ${#deps_missing[@]} -gt 0 ]; then
     deps_json="[$(printf '"%s",' "${deps_missing[@]}" | sed 's/,$//')]"
   fi
+  local libs_json="[${libs_files%,}]"
   local syntax_errs_count=0
   [ ${#syntax_errs[@]} -gt 0 ] && syntax_errs_count=${#syntax_errs[@]}
   cat <<EOF
@@ -431,7 +513,14 @@ audit_scripts() {
   "syntax_ok": $syntax_ok,
   "syntax_errors": $syntax_errs_count,
   "executable_ok": $exec_ok,
+  "scripts_shebang": $((total - libs_sourced)),
+  "libs_sourced": $libs_sourced,
+  "libs_sourced_files": $libs_json,
   "deps_missing": $deps_json,
+  "tests_skipped": $SKIP_TESTS,
+  "strict_indeterminate": $strict_indet,
+  "strict_indeterminate_reason": $strict_reason,
+  "suites_found": $suites_found,
   "tests_pass": $tests_pass,
   "tests_fail": $tests_fail
 }
@@ -460,6 +549,7 @@ generate_snapshot() {
 **Date** : $ts
 **Generated by** : audit-infra.sh
 **Mode** : full snapshot
+**Tests** : $([ "$SKIP_TESTS" = true ] && echo "non exécutés (--no-tests)" || echo "exécutés")
 
 ## Runtime Claude Code
 
@@ -566,4 +656,9 @@ fi
 if $STRICT && [ "$STRICT_ERRORS" -gt 0 ]; then
   log "✗ --strict : $STRICT_ERRORS finding(s) bloquant(s) (voir JSON ci-dessus)"
   exit 1
+fi
+
+# Verdict INDÉTERMINÉ (--strict + suites découvertes sautées) : après les findings bloquants, qui restent prioritaires.
+if $STRICT && [ "$STRICT_INDETERMINATE" = true ]; then
+  hook_exit 3
 fi

@@ -29,6 +29,8 @@
 # Fail-open : toute erreur interne → allow (exit 0 silencieux).
 
 set -uo pipefail
+# Mode UTF-8 inconditionnel sous -I (qui ignore PYTHON*), Windows cp1252 compris (#153) : forme courte commune, vérifiée par check-python-isolation.sh.
+PYX="-Xutf8"
 
 # CSL-13 : préfiltre pur bash AVANT le spawn python3 (~80-120 ms payés sinon sur CHAQUE
 # commande Bash, même sans rapport avec un registre). SURENSEMBLE STRICT du domaine de
@@ -53,7 +55,7 @@ case "$(command -v python3 2>/dev/null)" in
   ''|*WindowsApps*) if command -v python >/dev/null 2>&1; then PYBIN=python; else exit 0; fi ;;
 esac
 
-printf '%s' "$PAYLOAD" | "$PYBIN" -c '
+printf '%s' "$PAYLOAD" | "$PYBIN" -I $PYX -c '
 import json, os, re, sys
 
 try:

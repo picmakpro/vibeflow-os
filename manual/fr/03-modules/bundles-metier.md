@@ -40,6 +40,13 @@ Les trois se posent **par-dessus** le socle, jamais à sa place : chacun déclar
 installer plusieurs, mais [choisir-ses-modules.md](./choisir-ses-modules.md) explique pourquoi c'est
 rarement une bonne idée au début.
 
+Une note sur **`product-team-bundle`**, l'équipe produit (BRIEF, PRD, juge `prd-gate` à quatre-vingts
+sur cent). Elle suit la même ossature mais n'est pas comptée parmi ces trois bundles : elle ne pilote
+pas un métier, elle cadre un produit avant que le dev ne le découpe. Elle est livrée mais
+`proposable:false`, donc absente du catalogue et des presets, et ne basculera qu'après un run réel
+complet (BRIEF, PRD, juge au-dessus du seuil). Ce que le [catalogue](./catalogue.md) en dit vaut
+pour la façon de la poser.
+
 ## Ce qui les distingue d'un paquet de prompts
 
 C'est la vraie question, et elle mérite une réponse nette. On pourrait croire qu'un bundle n'est
@@ -70,6 +77,19 @@ Chaque bundle expose une entrée unique et simple, un skill au nom du métier �
 `vf-business`, `vf-growth`. Tu décris ta mission en langage naturel, le skill route vers le manager
 du bundle, et le manager fait le reste : il planifie, distribue aux workers, fait passer le juge,
 et s'arrête pour te demander ton avis aux endroits prévus.
+
+### Le planning par cycles (opt-in)
+
+Les trois bundles s'appuient sur le module `planning-core`, qui sait aussi tenir un planning
+métier **par cycles** : l'état d'un cycle, d'une phase ou d'un plan n'y est jamais déclaré, il est
+recalculé depuis les fichiers présents sur le disque. C'est une **commande**, pas un automatisme :
+`recalc-planning.sh`, que tu lances toi-même, régénère `INDEX.md`, `STATE.md` et un journal de
+clôture (`cloture.log`, en ajout seul). Aucun hook ni skill ne l'appelle à ta place.
+
+Elle n'écrit que si ton lab y a adhéré en posant `"planning_version": "cycles-v1"` dans
+`.planning/config.json`, et refuse net un planning tenu par le moteur de développement. Avec
+`--read-only`, elle affiche l'état calculé en JSON sans rien écrire — le moyen sûr de voir ce
+qu'elle dirait.
 
 ### Ce qu'un bundle ne fait pas
 

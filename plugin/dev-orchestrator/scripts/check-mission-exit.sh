@@ -30,8 +30,17 @@
 # Usage :
 #   check-mission-exit.sh [--root <dir>] [--report <path>] [--step <phase>]... [--hook|--quiet]
 #   check-mission-exit.sh --budget-snapshot [--root <dir>]   # DÉBUT de mission, une fois (voir E7)
+#   Lab PARTITIONNÉ (Phase 57) : ajouter --ws <sujet>, le compartiment de la mission (P57-D-35).
 # Defaults : --root .   (pas de --report ni --step par défaut : leur absence est INDÉTERMINÉE,
 #            jamais un vert — le gate n'a alors aucune source de vérité sur ce qu'il devait lire.)
+#
+# --ws <sujet> désigne le compartiment de la mission (valeur séparée ; absente : exit 64). Il couvre E1, l'identité
+# d'E7 et la surcharge d'E4 (premier canal de la résolution, devant GSD_WORKSTREAM). Lab PLAT : accepté, sans effet.
+# Lab PARTITIONNÉ sans --ws : E1 INDÉTERMINÉ (jamais un vert), `--budget-snapshot` exit 4, avant toute écriture.
+#
+# --phase <N> (verrou de phase, règle de Samuel session principale 2026-11-03 + arbitrage « Un verrou par phase »,
+# AskUserQuestion session principale, 2026-11-03) : avec --ws, E1 et l'identité d'E7 jugent le verrou de CETTE phase
+# (`driver-lock.sh status --ws=<sujet> --phase=<N>`) au lieu du verrou de compartiment nu. Sans effet en lab plat.
 #
 # --hook ne change que le format d'affichage (parité d'interface avec les autres gates du dépôt) ;
 # --quiet supprime les diagnostics informatifs sur la sortie d'erreur. Mutuellement exclusifs.
@@ -43,10 +52,19 @@
 #        des agents dispatchés (issue #82) : un verrou relâché avec `children_running` > 0 est
 #        un manque (mission terminée mais pas inerte) ; champ absent = kernel antérieur, le
 #        sous-contrôle est dit non applicable sur la sortie d'erreur.
+#        Lab partitionné (P57-D-15, P57-D-22) : le verrou jugé est celui du compartiment `--ws`, lu par
+#        `driver-lock.sh status --ws=<sujet>` depuis --root, VF_DRIVER_LOCK vidé ; un verrou de DÉPÔT tenu est dit sur
+#        la sortie d'erreur, jamais compté comme un manque (il peut appartenir à une autre session).
 #   E2 — l'arbre de travail est propre (`git status --porcelain` capturé en variable, JAMAIS
 #        canalisé dans un compteur de lignes — une sortie vide y devient une ligne sous un hook
 #        de proxy de commandes actif, piège déjà tracé de ce dépôt).
-#   E3 — une branche dédiée existe et sa PR est ouverte.
+#   E3 — une branche dédiée existe, sa PR est ouverte et son corps porte un merge-danger call
+#        conforme (POCK-06 : section « ## Merge-danger call », ligne « Porte : sens unique|double
+#        sens », ligne « Rayon d'explosion : » d'au moins 10 caractères — forme au contrat
+#        `references/mission-contracts.md` §Isolation de branche). Corps absent ou non chaîne :
+#        INDÉTERMINÉ ; section absente ou incomplète : MANQUE nommé. Le corps de PR est une donnée
+#        NON FIABLE : extrait par jq, analysé par awk sur stdin, comparé à une énumération fermée,
+#        messages fixes — aucune interpolation, aucune évaluation dynamique de chaîne, aucun écho.
 #   E4 — la feuille de route et le fichier d'état portent la marque du travail, pour chaque
 #        étape déclarée en argument.
 #   E5 — le rapport détaillé de mission est présent et lisible sur disque.
@@ -72,7 +90,8 @@
 #
 # Résolution des scripts frères ($S) : cascade de `references/mission-flow.md` (§Résolution des
 # scripts), sentinelle testée `dag.sh` — PAS `driver-lock.sh`, qui est cherché SEULEMENT une fois
-# le dossier $S résolu, à une étape distincte. Divergence assumée et documentée en commentaire à
+# le dossier $S résolu, à une étape distincte. Dépôt SOURCE du plugin (Phase 57, C1) : le module conductor voisin
+# du gate passe devant $HOME/.claude/scripts (voir src_conductor). Divergence assumée et documentée en commentaire à
 # l'endroit de la résolution : le premier candidat est relatif à --root, pas au répertoire courant
 # du process — sans cette adaptation ce gate ne serait jamais testable sur une fixture jetable.
 #
@@ -97,6 +116,8 @@ STEPS=""
 HOOK=0
 QUIET=0
 BUDGET_SNAPSHOT=0
+WS=""
+PHASE=""
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -118,6 +139,18 @@ while [ "$#" -gt 0 ]; do
         exit 64
       fi
       STEPS="${STEPS}${2}"$'\n'; shift 2 ;;
+    --ws)
+      if [ "$#" -lt 2 ]; then
+        echo "[check-mission-exit] --ws nécessite une valeur" >&2
+        exit 64
+      fi
+      WS="$2"; shift 2 ;;
+    --phase)
+      if [ "$#" -lt 2 ]; then
+        echo "[check-mission-exit] --phase nécessite une valeur" >&2
+        exit 64
+      fi
+      PHASE="$2"; shift 2 ;;
     --hook) HOOK=1; shift ;;
     --quiet) QUIET=1; shift ;;
     --budget-snapshot) BUDGET_SNAPSHOT=1; shift ;;
@@ -155,9 +188,22 @@ git_safe() { # <args...> — toute invocation git de ce script passe par ici, ja
 # lieu de celui qu'on lui désigne, et ne serait jamais testable sur une fixture jetable. Les
 # candidats suivants (scope utilisateur, puis les deux dossiers de scripts du plugin) restent
 # inchangés ; le lab local prime toujours.
+# Phase 57, réserve C1 : dans le dépôt SOURCE du plugin, le module conductor voisin du gate passe devant
+# `$HOME/.claude/scripts`, dont les scripts peuvent dater d'avant la phase (driver-lock.sh sans --ws : rc 1, E1
+# indéterminé, identité d'E7 « ? »). Critère vérifiable de « dépôt source » : le dossier `../../conductor/scripts` du
+# script lui-même, canonicalisé, est exactement `<--root canonicalisé>/plugin/conductor/scripts` et porte dag.sh.
+# Un lab installé (scripts à plat, pas de plugin/ sous la racine) ne remplit jamais ce critère : ordre inchangé.
+src_conductor() {
+  local n r
+  n="$(cd "$(dirname "$0")/../../conductor/scripts" 2>/dev/null && pwd -P)" || return 1
+  r="$(cd "$ROOT" 2>/dev/null && pwd -P)" || return 1
+  [ "$n" = "$r/plugin/conductor/scripts" ] && [ -f "$n/dag.sh" ] || return 1
+  printf '%s' "$n"
+}
 resolve_S() {
-  local candidate
-  for candidate in "$ROOT/.claude/scripts" "$HOME/.claude/scripts" \
+  local candidate src
+  src="$(src_conductor || true)"
+  for candidate in "$ROOT/.claude/scripts" "$src" "$HOME/.claude/scripts" \
                    "${CLAUDE_PLUGIN_ROOT:-}/conductor/scripts" \
                    "${CLAUDE_PLUGIN_ROOT:-}/dev-orchestrator/scripts"; do
     [ -n "$candidate" ] && [ -f "$candidate/dag.sh" ] && { printf '%s' "$candidate"; return 0; }
@@ -179,25 +225,67 @@ budget_snap_path() { # chemin absolu du snapshot, sous le répertoire git commun
   case "$g" in /*) ;; *) g="$ROOT/$g" ;; esac
   printf '%s/vf-mission-budget.snap' "$g"
 }
+# Lab partitionné (Phase 57) : le dossier des compartiments existe sous --root (dossier, lien ou
+# fichier : un état illisible est jugé par driver-lock.sh, jamais replié sur le lab plat ici).
+# P57-D-56 (revise P57-D-25) : sans aucun compartiment (dossier vide, ou seulement des fichiers comme .gitkeep) le lab
+# est plat, comme pour driver-lock.sh ; lien, fichier regulier ou dossier illisible restent « partitionne ».
+is_partitioned() {
+  local w="$ROOT/.planning/workstreams" e
+  [ -e "$w" ] || [ -L "$w" ] || return 1
+  if [ -L "$w" ] || [ ! -d "$w" ] || [ ! -r "$w" ] || [ ! -x "$w" ]; then return 0; fi
+  for e in "$w"/*; do
+    if [ -L "$e" ] || [ -d "$e" ]; then return 0; fi
+  done
+  return 1  # D56-VIDE
+}
 BUDGET_TOK='RANGEABLE|ARCHIVABLE|ARCHIVAGE REFUSÉ'
 budget_lines() { { grep -E "$BUDGET_TOK" || true; } | sed 's/^\[budget\] *//' | LC_ALL=C sort -u; }
 # Identité de la mission : le NOM de la génération du verrou de driver courant (lien DRIVER.lock → DRIVER.lock.gen.<epoch>.<pid>),
 # « - » sans verrou. Même chemin que E1 (le verrou du dépôt jugé), jamais une variable d'environnement.
 cur_lock_gen() {
-  local l="$ROOT/.planning/DRIVER.lock" t
+  local l="$ROOT/.planning/DRIVER.lock" t sd out pr gn
+  if is_partitioned; then # CURGEN
+    # Lab partitionné (P57-D-35) : l'identité de la mission est la génération du verrou du compartiment DÉSIGNÉ,
+    # lue par le driver-lock.sh du lab depuis --root, VF_DRIVER_LOCK vidé. « - » seulement si le verrou est
+    # relâché ; toute lecture impossible (pas de --ws, script absent, rc non nul, JSON illisible) rend « ? ».
+    [ -n "$WS" ] || { printf '?'; return 0; }
+    sd="$(resolve_S)" || { printf '?'; return 0; }
+    [ -f "$sd/driver-lock.sh" ] || { printf '?'; return 0; }
+    out="$( cd "$ROOT" 2>/dev/null && VF_DRIVER_LOCK= "$sd/driver-lock.sh" status --ws="$WS" ${PHASE:+--phase="$PHASE"} 2>/dev/null )" || { printf '?'; return 0; }
+    pr="$(printf '%s' "$out" | jq -r 'if has("present") then (.present | tostring) else "" end' 2>/dev/null)"
+    case "$pr" in
+      false) printf -- '-' ;;
+      true) gn="$(printf '%s' "$out" | jq -r '.generation // ""' 2>/dev/null)"
+            if [ -n "$gn" ]; then printf '%s' "$gn"; else printf '?'; fi ;;
+      *) printf '?' ;;
+    esac
+    return 0
+  fi
   if [ -L "$l" ]; then t="$(readlink "$l" 2>/dev/null)"; printf '%s' "${t##*/}"
   elif [ -e "$l" ]; then printf 'legacy'
   else printf -- '-'; fi
 }
 
 if [ "$BUDGET_SNAPSHOT" -eq 1 ]; then
+  if is_partitioned && [ -z "$WS" ]; then # SNAPWS
+    # Lab partitionné sans compartiment désigné : l'identité de la mission serait illisible (P57-D-35). Refus AVANT
+    # toute résolution du script de budget et toute écriture.
+    echo "[check-mission-exit] --budget-snapshot : lab partitionné : --ws <sujet> requis pour poser le snapshot de la mission" >&2
+    exit 4
+  fi
   # Geste du manager, UNE fois, au démarrage de la mission : photographie SANS ÉCRITURE (--auto --dry-run : la
   # décision d'archivage est prise, rien n'est écrit) de ce qui est déjà rangeable ; écrit hors de l'arbre de travail.
   SNAP_BUDGET="$(resolve_budget)" || { echo "[check-mission-exit] --budget-snapshot : check-method-budget.sh introuvable" >&2; exit 4; }
   SNAP_PATH="$(budget_snap_path)" || { echo "[check-mission-exit] --budget-snapshot : $ROOT n'est pas un dépôt git" >&2; exit 4; }
   # --auto --dry-run : la MÊME décision que celle d'E7, rien d'écrit ; un ARCHIVAGE REFUSÉ déjà là au démarrage
   # (source non commitée…) est donc dans la référence et n'est pas imputé à la mission.
+  # Phase 57, réserve C2 : --ws <sujet> est transmis au script de budget (sans quoi un lab partitionné sans GSD_WORKSTREAM
+  # exporté rend « ARCHIVAGE NON TENTÉ »). Sans --ws, la ligne d'origine, inchangée : la suite du lab plat la mute telle quelle.
+  if [ -z "$WS" ]; then
   SNAP_OUT="$(bash "$SNAP_BUDGET" --root "$ROOT" --no-remote --quiet --auto --dry-run 2>/dev/null)"; SNAP_RC=$?
+  else
+  SNAP_OUT="$(bash "$SNAP_BUDGET" --root "$ROOT" --no-remote --quiet --auto --dry-run --ws "$WS" 2>/dev/null)"; SNAP_RC=$?
+  fi
   if [ "$SNAP_RC" -ge 2 ]; then
     echo "[check-mission-exit] --budget-snapshot : check-method-budget.sh a rendu $SNAP_RC, snapshot non posé" >&2
     exit 4
@@ -224,15 +312,26 @@ E7_STATUS="sain"; E7_MSG=""
 # E1 — verrou de driver relâché. Lecture SEULE (D-11) : ce script n'invoque que le sous-verbe qui
 # rend l'état courant, jamais un verbe qui modifierait le verrou.
 E1_S_DIR="$(resolve_S || true)"
-if [ -z "$E1_S_DIR" ]; then
+if is_partitioned && [ -z "$WS" ]; then
+  E1_STATUS="indet"
+  E1_MSG="[E1] lab partitionné : --ws <sujet> requis pour juger le verrou de la mission"
+elif [ -z "$E1_S_DIR" ]; then
   E1_STATUS="indet"
   E1_MSG="[E1] cascade non résolue : aucun candidat ne porte dag.sh"
 elif [ ! -x "$E1_S_DIR/driver-lock.sh" ] && [ ! -f "$E1_S_DIR/driver-lock.sh" ]; then
   E1_STATUS="indet"
   E1_MSG="[E1] \$S résolu, driver-lock.sh absent (dossier : $E1_S_DIR)"
 else
-  E1_OUT="$(VF_DRIVER_LOCK="$ROOT/.planning/DRIVER.lock" "$E1_S_DIR/driver-lock.sh" status 2>/dev/null)"
-  E1_RC=$?
+  if is_partitioned && [ -n "$WS" ]; then
+    # Lab partitionné (P57-D-15, P57-D-22) : le verrou jugé est celui du compartiment DÉSIGNÉ, lu par le
+    # driver-lock.sh du lab depuis --root, VF_DRIVER_LOCK vidé (un export hérité forcerait le mode verrou
+    # unique et déplacerait la cible). Un driver-lock.sh d'avant la phase rend rc 1 : indéterminé, jamais sain.
+    E1_OUT="$( cd "$ROOT" 2>/dev/null && VF_DRIVER_LOCK= "$E1_S_DIR/driver-lock.sh" status --ws="$WS" ${PHASE:+--phase="$PHASE"} 2>/dev/null )"
+    E1_RC=$?
+  else
+    E1_OUT="$(VF_DRIVER_LOCK="$ROOT/.planning/DRIVER.lock" "$E1_S_DIR/driver-lock.sh" status 2>/dev/null)"
+    E1_RC=$?
+  fi
   if [ "$E1_RC" -ne 0 ]; then
     E1_STATUS="indet"
     E1_MSG="[E1] driver-lock.sh status a rendu un code non nul ($E1_RC)"
@@ -274,6 +373,16 @@ else
         E1_MSG="[E1] champ present ni true ni false ($E1_PRESENT)"
         ;;
     esac
+    if is_partitioned && [ -n "$WS" ]; then
+      # Verrou de DÉPÔT (P57-D-01, P57-D-35) : peut appartenir à une autre session ; dit sur stderr, jamais compté
+      # comme un manque de la mission. Lecture seule, même sous-shell, VF_DRIVER_LOCK vidé ; échec de lecture : tu.
+      E1_DEPOT="$( cd "$ROOT" 2>/dev/null && VF_DRIVER_LOCK= "$E1_S_DIR/driver-lock.sh" status --depot 2>/dev/null )" && {
+        if [ "$(printf '%s' "$E1_DEPOT" | jq -r 'if has("present") then (.present | tostring) else "" end' 2>/dev/null)" = "true" ]; then
+          E1_DEPOT_OWNER="$(printf '%s' "$E1_DEPOT" | jq -r '.owner // "?"' 2>/dev/null | tr -d '[:cntrl:]')"
+          say "[E1] verrou de dépôt tenu (owner=$E1_DEPOT_OWNER) — non imputé à la mission"
+        fi
+      }
+    fi
   fi
 fi
 # <<< E1
@@ -295,8 +404,63 @@ else
 fi
 # <<< E2
 
+# e3_merge_danger — analyse du corps de PR LU SUR L'ENTRÉE STANDARD (POCK-06). Rend 0 structure
+# conforme (alors IMPRIME, une par ligne, la valeur de chaque ligne « Rayon d'explosion : » de la
+# section — jamais réémise, seulement mesurée par e3_charcount) · 11 section « ## Merge-danger call »
+# absente · 12 section répétée, ligne « Porte : » absente, hors énumération fermée (sens unique |
+# double sens), répétée ou contradictoire. Codes de CONTENU réservés (11, 12) : une erreur d'awk sort
+# en 2 et ne se confond jamais avec un verdict de contenu (branche « indéterminé » de l'appelant).
+# Section = du titre exact (blancs de fin tolérés) au titre « ## » suivant ou à la fin du corps ; ce
+# qui n'est pas rendu à la relecture humaine n'existe pas : un bloc de code (``` ou ~~~, indenté de
+# 0 à 3 espaces, retirés par strip3 : jamais de quantificateur « ? » répété ni d'intervalle {n,m}, que
+# mawk 1.3.4 n'applique pas comme BWK awk) et un commentaire HTML (<!-- -->) sont ignorés. Un bloc ne se ferme que par une fence
+# du MÊME caractère et de longueur au moins égale ; un « <!-- » dans un bloc de code ou entre accents
+# graves (code inline) ne masque rien. L'apostrophe droite s'écrit en octal (\047) : le programme
+# awk vit entre apostrophes ; l'apostrophe typographique est admise en alternative.
+e3_merge_danger() {
+  awk '
+    function mask(s,   o, p) {
+      o = ""
+      while (match(s, /`[^`]*`/)) { p = sprintf("%" RLENGTH "s", ""); gsub(/ /, "x", p); o = o substr(s, 1, RSTART - 1) p; s = substr(s, RSTART + RLENGTH) }
+      return o s
+    }
+    function strip3(s,   k) {
+      k = 0
+      while (k < 3 && substr(s, k + 1, 1) == " ") k++
+      return substr(s, k + 1)
+    }
+    BEGIN { ntit = 0; insec = 0; infence = 0; incom = 0; ptot = 0; pval = 0; fch = ""; flen = 0 }
+    { l = $0 }
+    infence { m = strip3(l); n = 0; while (substr(m, n + 1, 1) == fch) n++; if (n >= flen && substr(m, n + 1) ~ /^[ \t]*$/) infence = 0; next }
+    incom { k = index(l, "-->"); if (k == 0) next; l = substr(l, k + 3); incom = 0 }
+    { while ((i = index(mask(l), "<!--")) > 0) { j = index(substr(l, i + 4), "-->"); if (j == 0) { l = substr(l, 1, i - 1); incom = 1; break }; l = substr(l, 1, i - 1) substr(l, i + j + 6) } }
+    (m = strip3(l)) ~ /^(```|~~~)/ { fch = substr(m, 1, 1); flen = 0; while (substr(m, flen + 1, 1) == fch) flen++; infence = 1; next }
+    l ~ /^## / { if (l ~ /^## Merge-danger call[ \t]*$/) { ntit++; insec = (ntit == 1) } else { insec = 0 }; next }
+    insec && l ~ /^Porte ?:/ { ptot++; if (l ~ /^Porte ?:[ \t]*(sens unique|double sens)[ \t]*$/) pval++ }
+    insec && l ~ /^Rayon d(\047|’)explosion ?:/ { v = l; sub(/^[^:]*:/, "", v); print v }
+    END {
+      if (ntit == 0) exit 11
+      if (ntit > 1) exit 12
+      if (ptot != 1 || pval != 1) exit 12
+      exit 0
+    }
+  '
+}
+
+# e3_charcount — longueur d'une valeur en CARACTÈRES (codepoints UTF-8, jamais d'octets, sans dépendre
+# d'aucune locale), hors blancs : espaces, tabulations, espace insécable U+00A0, espaces U+2000-200B,
+# U+202F et U+3000. Même règle que `charcount` de check-ajout-retrait.sh.
+E3_BLANCS_SED="s/$(printf '\302\240')//g;s/$(printf '\342\200')[$(printf '\200-\213\257')]//g;s/$(printf '\343\200\200')//g"
+e3_charcount() {
+  printf '%s' "$1" \
+    | LC_ALL=C sed -e "$E3_BLANCS_SED" \
+    | LC_ALL=C tr -d '[:space:]' \
+    | od -v -An -tu1 | tr -s ' \n' '\n' \
+    | awk 'NF && ($1 < 128 || $1 >= 192) { n++ } END { print n + 0 }'
+}
+
 # >>> E3
-# E3 — branche dédiée et PR ouverte.
+# E3 — branche dédiée, PR ouverte et merge-danger call conforme (POCK-06).
 E3_CURRENT="$(git_safe symbolic-ref --quiet --short HEAD 2>/dev/null || true)"
 if [ -z "$E3_CURRENT" ]; then
   E3_STATUS="indet"
@@ -325,14 +489,36 @@ else
       E3_STATUS="indet"
       E3_MSG="[E3] client GitHub non authentifié — état de la PR invérifiable"
     else
-      E3_PR_JSON="$(cd "$ROOT" && gh pr view --json state 2>/dev/null)"
+      E3_PR_JSON="$(cd "$ROOT" && gh pr view --json state,body 2>/dev/null)"
       E3_PR_RC=$?
       E3_PR_STATE="$(printf '%s' "$E3_PR_JSON" | jq -r '.state // empty' 2>/dev/null)"
       if [ "$E3_PR_RC" -ne 0 ] || [ -z "$E3_PR_STATE" ]; then
         E3_STATUS="indet"
         E3_MSG="[E3] aucune PR lisible pour la branche courante ($E3_CURRENT)"
       elif [ "$E3_PR_STATE" = "OPEN" ]; then
-        E3_STATUS="sain"
+        # Merge-danger call (POCK-06). Corps = donnée NON FIABLE : type testé (jamais un vert par défaut
+        # sur une clé absente), extraction par jq, analyse sur stdin, énumération fermée, messages fixes.
+        E3_BODY_TYPE="$(printf '%s' "$E3_PR_JSON" | jq -r '.body | type' 2>/dev/null)"
+        if [ "$E3_BODY_TYPE" != "string" ]; then
+          E3_STATUS="indet"
+          E3_MSG="[E3] corps de PR illisible (clé body absente ou non chaîne) — merge-danger call invérifiable"
+        else
+          E3_BODY="$(printf '%s' "$E3_PR_JSON" | jq -r '.body' 2>/dev/null | tr -d '\r')"
+          E3_RAYONS="$(printf '%s\n' "$E3_BODY" | e3_merge_danger)"; E3_MD_RC=$?
+          case "$E3_MD_RC" in
+            0)
+              E3_STATUS="manque"; E3_MSG="[E3] PR ouverte sans merge-danger call conforme (POCK-06) : rayon d'explosion de moins de 10 caractères"
+              while IFS= read -r E3_V; do
+                if [ "$(e3_charcount "$E3_V")" -ge 10 ]; then E3_STATUS="sain"; E3_MSG=""; fi
+              done <<EOF_RAYONS
+$E3_RAYONS
+EOF_RAYONS
+              ;;
+            11) E3_STATUS="manque"; E3_MSG="[E3] PR ouverte sans merge-danger call conforme (POCK-06) : section « ## Merge-danger call » absente" ;;
+            12) E3_STATUS="manque"; E3_MSG="[E3] PR ouverte sans merge-danger call conforme (POCK-06) : section répétée, ligne « Porte : sens unique|double sens » absente, invalide ou répétée" ;;
+            *) E3_STATUS="indet"; E3_MSG="[E3] analyse du merge-danger call impossible (outil d'analyse en échec) — invérifiable" ;;
+          esac
+        fi
       else
         E3_STATUS="manque"
         E3_MSG="[E3] PR de la branche courante en état $E3_PR_STATE (attendu OPEN)"
@@ -369,7 +555,7 @@ else
   E4_ROADMAP="$E4_PLANNING_DIR/ROADMAP.md"
   E4_STATE_OVERRIDE=""
   if command -v vf_ws_resolve >/dev/null 2>&1; then
-    vf_ws_resolve "$E4_PLANNING_DIR"
+    vf_ws_resolve "$E4_PLANNING_DIR" "$WS"
     if [ -n "${VF_WS_NAME:-}" ] && command -v vf_ws_dir_resolve >/dev/null 2>&1; then
       vf_ws_dir_resolve "$E4_PLANNING_DIR" "$VF_WS_NAME"
       if [ -n "${VF_WS_DIR:-}" ]; then
@@ -564,7 +750,12 @@ else
   else
   if [ "$E7_SGEN" = "-" ]; then say "[E7] snapshot posé le ${E7_SDATE:-?} SANS verrou de driver : aucune identité de mission, seule la date le situe"
   else say "[E7] snapshot posé le ${E7_SDATE:-?}, génération du verrou « $E7_SGEN » (verrou courant : $E7_CGEN ; relâché, l'identité n'est plus recontrôlable : seule la date la situe)"; fi
+  # Réserve C2 : même transmission de --ws qu'au snapshot ; la ligne sans --ws reste celle d'origine.
+  if [ -z "$WS" ]; then
   E7_OUT="$(bash "$E7_BUDGET" --root "$ROOT" --no-remote --quiet --strict --auto 2>/dev/null)"; E7_RC=$?
+  else
+  E7_OUT="$(bash "$E7_BUDGET" --root "$ROOT" --no-remote --quiet --strict --auto --ws "$WS" 2>/dev/null)"; E7_RC=$?
+  fi
   E7_ARCHIVE="$({ printf '%s\n' "$E7_OUT" | grep 'ARCHIVÉ' || true; } | sed 's/^\[budget\] *//')"
   E7_NONTENTE="$({ printf '%s\n' "$E7_OUT" | grep 'ARCHIVAGE NON TENTÉ' || true; } | sed 's/^\[budget\] *//')"
   E7_NOW="$(mktemp "${TMPDIR:-/tmp}/vf-e7.XXXXXX")"

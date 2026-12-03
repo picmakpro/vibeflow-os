@@ -80,7 +80,7 @@ Chaque module = un dossier `plugin/<module>/` avec la triade `VERSION` + `module
 |---|---|---|---|---|
 | **conductor** | v1.45.1 | agent + skills + scripts + references | **Mandatory.** Orchestrateur méta / gardien du lab (`AGENT.md`, `vibeflow-conductor`), skills `vf-new-lab` (Lab Factory), `vf-update`, `vf-calibrate`, `vf-notify`. **Hôte du team-kernel** et de la majorité des gates machine (`scripts/check-*.sh`) | planning-core, validator, skill-creator |
 | **consolidator** | v1.10.0 | single-skill + scripts | **Mandatory.** Mémoire projet sur **5 piliers** (indexation, archivage, fusion, promotion, mémoire vivante ADR-052) + hooks de gouvernance mémoire ADR-032/043 | — |
-| **planning-core** | v2.9.0 | skill + references + scripts | Socle `.planning/` universel + altitude lab (compartiments, index, dette) + **moteur de planning par cycles `cycles-v1`** (`recalc-planning.sh`) + **hook central PreToolUse par rôle et gates d'écriture** (`planning-hook.sh`). Frontière ADR-055 : ses hooks de fraîcheur se retirent (`--defer-to-gsd`) quand un moteur GSD tient le projet. **Non releasé** (pas de bump racine, ADR-073) | — |
+| **planning-core** | v2.11.0 | skill + references + scripts | Socle `.planning/` universel + altitude lab (compartiments, index, dette) + **moteur de planning par cycles `cycles-v1`** (`recalc-planning.sh`) + **hook central PreToolUse par rôle et gates d'écriture** (`planning-hook.sh`). Frontière ADR-055 : ses hooks de fraîcheur se retirent (`--defer-to-gsd`) quand un moteur GSD tient le projet. **Non releasé** (pas de bump racine, ADR-073) | — |
 | **validator** | v1.3.5 | agent-only | Agent garant de l'alignement lab ↔ méthodologie (5 audits), incarné par `/vf-audit` | consolidator, infrastructure-audit, audit-architecture |
 | **skill-creator** | v1.1.1 | agent + skills | Pattern agent minimal + 2 skills composables (`skill-creator`, `skill-creator-workflow`) | — |
 | **audit-architecture** | v1.0.3 | single-skill + references | Méta-skill concepteur d'architectures d'audit multi-couches (ADR-036) | — |
@@ -106,7 +106,7 @@ Inventaire d'agents : 25 définitions d'équipe sous `plugin/*/agents/*.md` + 6 
 `plugin/<module>/AGENT.md` (conductor, dev-orchestrator, design-orchestrator, validator,
 kpi-analyst, skill-creator).
 
-## Le moteur de planning par cycles (planning-core v2.9.0, Phase 44-45)
+## Le moteur de planning par cycles (planning-core v2.11.0, Phase 44-45)
 
 Second modèle de données de `planning-core`, **additif** au socle v2 (profils
 léger/standard/complet, `plugin/planning-core/references/templates/*.template.*` inchangés).
@@ -158,7 +158,7 @@ jamais un `exit 2` (P45-D-08).
 
 **Table d'armement** (constantes `ARMEMENT_*` du code livré, jamais un fichier du lab ni une
 variable d'environnement — P45-D-03a). Armement en cascade, un commit par étape, état livré en
-v2.9.0 :
+v2.11.0 :
 
 | Gate | Étape | État | Rôle |
 |---|---|---|---|
@@ -274,7 +274,7 @@ qui ne précise rien résout `fiabilite` ; pour gouvernance : `--ws gouvernance`
 1. `scripts/bump.sh` — même numéro dans `VERSION`, `plugin/.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, badges des 2 README + squelette CHANGELOG
 2. `scripts/check-version-sync.sh` — gate de cohérence
 3. PR → 4 checks requis → merge sur `main` → tag annoté `vX.Y.Z` + release GitHub → `scripts/check-release-tag.sh --remote`
-4. **Une release ne se déclenche que pour une évolution fonctionnelle** (ADR-073) : doc, specs, planning, et `planning-core` v2.9.0 (livré sans bump racine) partent avec la prochaine release fonctionnelle
+4. **Une release ne se déclenche que pour une évolution fonctionnelle** (ADR-073) : doc, specs, planning, et `planning-core` v2.11.0 (livré sans bump racine) partent avec la prochaine release fonctionnelle
 
 **State Management:**
 - Repo : `.planning/` (GSD, partitionné en workstreams) — non distribué.
@@ -361,7 +361,7 @@ qui ne précise rien résout `fiabilite` ; pour gouvernance : `--ws gouvernance`
 
 **What happens:** bump de `VERSION` mergé sans tag `vX.Y.Z`, ou release déclenchée par une PR de doc/planning/specs.
 **Why it's wrong:** version non traçable, ou mise à jour qui ne contient rien (ADR-073).
-**Do this instead:** `scripts/bump.sh` puis tag annoté + `bash scripts/check-release-tag.sh --remote` pour une évolution fonctionnelle seulement ; sinon merge sans release (cas de `planning-core` v2.9.0).
+**Do this instead:** `scripts/bump.sh` puis tag annoté + `bash scripts/check-release-tag.sh --remote` pour une évolution fonctionnelle seulement ; sinon merge sans release (cas de `planning-core` v2.11.0).
 
 ### Agent non natif ou non cloisonné
 

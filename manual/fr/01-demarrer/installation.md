@@ -77,18 +77,58 @@ raisonnable t'est déjà proposé selon le contexte détecté (par exemple si le
 un dépôt git). Une page dédiée de ce même thème détaille chaque option et comment choisir ; cette
 page-ci ne fait que confirmer ton choix.
 
-**3. Choix des modules.** Le socle de gouvernance minimal (le module `conductor`) est posé
-automatiquement — ce n'est pas un choix, c'est la base sans laquelle rien d'autre ne peut
-fonctionner correctement. Ensuite, un seul choix structurant t'est proposé : un lab de
-développement (code), ou un nouveau lab pour un autre métier. La liste complète des modules
-disponibles est dérivée du catalogue présent sur ton disque, jamais recopiée en dur ici — consulte
-toujours `module.json` de chaque module ou le `CHANGELOG.md` du dépôt pour l'état exact du
-catalogue à l'instant où tu lis ce manuel.
+**3. Choix des modules.** Le socle — les modules que le catalogue marque comme obligatoires,
+aujourd'hui `conductor` (le gardien de gouvernance) et `consolidator` (la mémoire du lab), avec
+leurs dépendances — est posé automatiquement. Ce n'est pas un choix : un lab sans eux n'a ni filet
+de cohérence ni registre où capitaliser. Ensuite, un seul choix structurant t'est proposé : un lab
+de développement, ou un nouveau lab pour un autre métier.
+
+- **Lab de développement** : trois presets, `dev` pré-coché par défaut (le cycle de dev complet :
+  head, équipe de mission, design croisé), `dev-mobile` (le lab de dev plus la boucle de test sur
+  simulateur ou émulateur, pour un projet Expo, React Native ou iOS) et `dev-audite` (le lab de dev
+  plus l'audit d'architecture logicielle et le validateur de conformité, pour un dépôt qui vit
+  longtemps ou à plusieurs). Un preset est une liste de modules de départ ; ses dépendances sont
+  ajoutées pour toi.
+- **Nouveau lab (autre métier)** : l'installeur ne pose rien de plus, et la suite passe par
+  `/vf-new-lab`, qui clarifie ton métier et câble lui-même les modules pertinents.
+
+Un utilisateur averti peut aussi demander explicitement un module précis (à la carte), mais ce
+n'est pas le chemin du premier usage. Sans réponse exploitable, l'installeur retombe sur le seul
+module `dev-orchestrator`. La liste des modules et des presets vient toujours du catalogue présent
+sur ton disque (`module.json` de chaque module, `presets.json`), jamais recopiée en dur ici.
 
 **4. Récapitulatif puis installation.** Avant de poser quoi que ce soit, on te montre un récapitulatif
 de tout ce qui va être installé (le module que tu as choisi entraîne parfois d'autres modules dont
 il dépend) — tu vois exactement ce qui va se passer avant que ça se passe. Une fois confirmé, les
 modules choisis sont posés à l'emplacement (le scope) que tu as retenu à l'étape 2.
+
+### Ton poste
+
+En scope projet ou local, l'étape 2 te demande aussi ton **poste** : `solo` (pré-coché : tu vois tout,
+comme avant), `product` ou `dev`. L'étape est sautée en scope compte, où le poste vaut `solo`, et dès
+que `VF_ROLE` est posée.
+
+- **Non interactif** : `VF_ROLE=solo|product|dev` ; le drapeau `--role` l'emporte sur la variable.
+- **Où il vit** : le fichier local `.claude/vibeflow-role`, non versionné, une seule valeur.
+- **Liste du projet** : la clé `vf_roles` de `.planning/config.json`, éditée à la main, dit quels postes
+  le projet admet ; VibeFlow n'y écrit rien.
+- **Changer plus tard** : `vibeflow-update.sh role <poste>`.
+- **Ce que ça change au quotidien** : aux postes `product` et `dev`, une étape ajoutée par l'équipe naît
+  **proposée** et attend qu'un dev la valide, et, quand un `BRIEF.md` existe, le head refuse de découper
+  tant que `.planning/ARCHITECTURE.md` n'est pas validée. Au poste `solo`, rien ne change. Détail dans
+  [gates et validation humaine](../02-concepts/gates-et-validation-humaine.md).
+- **Filet de divergence** : aux postes `product` et `dev`, l'install arme dans ton clone git un filet
+  qui contrôle la numérotation du planning après chaque fusion (voir
+  [sujets en parallèle](../05-equipe-agents/sujets-en-parallele.md)). Jamais au poste `solo`.
+  `VF_DIVERGENCE_HOOK=off` pour ne pas l'armer. Un poste posé avant cette capacité s'arme par
+  `vibeflow-update.sh role <poste>`. Si un hook ou un `core.hooksPath` existe déjà, rien n'est
+  écrasé : l'install imprime « ARMEMENT REFUSE » avec la ligne à ajouter à la main, et aboutit quand
+  même.
+
+Un poste est une vue, pas un droit : il filtre ce qu'on te propose à la pose, rien n'est cloisonné —
+git, le scope projet et un GSD déjà installé au scope compte restent visibles. En poste `product`, la chaîne
+design pose superpowers, qui apporte aussi des skills orientés dev (TDD, débogage). Voir le
+[glossaire](../02-concepts/glossaire.md).
 
 ### Ce que tu vois à l'écran quand ça marche
 

@@ -100,6 +100,8 @@
 # d'un oracle de présence PROPRE au rejeu (lstat, aucun lien suivi), jamais du prédicat du hook. `G4` : mêmes unités, `SUMMARY.md`, verdicts posés par
 # la vraie `poser-verdict.sh`. `G4P` (P46-D-02) : par agent du lab copié, un `SubagentHandback` et un `SubagentStop` sans, puis avec, sortie brute.
 set -uo pipefail
+# Mode UTF-8 inconditionnel sous -I (qui ignore PYTHON*), Windows cp1252 compris (#153) : forme courte commune, vérifiée par check-python-isolation.sh.
+PYX="-Xutf8"
 
 for arg in "$@"; do
   case "$arg" in
@@ -132,7 +134,7 @@ if [ "$HOOK_DONNE" -eq 0 ]; then
 fi
 
 # shellcheck disable=SC2086
-exec $PY_INVOKE -I -S - "$SCRIPT_DIR_SELF" "$@" <<'PY_REJEU_GATES_EOF'
+exec $PY_INVOKE -I $PYX -S - "$SCRIPT_DIR_SELF" "$@" <<'PY_REJEU_GATES_EOF'
 import hashlib
 import json
 import os
