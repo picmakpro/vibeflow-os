@@ -272,3 +272,24 @@ export function buildRoleReferences({ snapshot, composed, rewriter, noticeTrigge
   }
   return out;
 }
+
+// Agent primaire `vibeflow` : frontmatter dérivé de la topologie, corps = gabarit écrit à la main (P90-D-02).
+// Pas de notice ni de contrat de fin ; la description est celle de la topologie (écrite à la main, une ligne,
+// sans guillemet ni barre oblique inverse). Rend { text, digest }.
+export function composePrimary({ topology, template, perimeter }) {
+  const id = (perimeter && perimeter.primary) || 'vibeflow';
+  const entry = topology.agents[id];
+  if (!entry || entry.mode !== 'primary') throw new Error(`agents: ${id} n'est pas le primaire de topology.json`);
+  const description = entry.description;
+  if (typeof description !== 'string' || description === '' || /["\\\n]/.test(description)) {
+    throw new Error('agents: description du primaire absente ou contenant un guillemet, une barre oblique inverse ou un saut de ligne');
+  }
+  const { rules } = derivePermissions({ id, tools: null, disallowedTools: null, allow: entry.allow, isSubagent: false });
+  const fm = ['---', `description: "${description}"`, `mode: ${entry.mode}`, `steps: ${entry.steps}`, ...formatPermissionsYaml(rules), '---'];
+  const text = assembleDocument({ frontmatter: fm.join('\n'), blocks: [], body: template });
+  const digest = [
+    { field: 'description', status: 'MAPPED', note: `source "écrite à la main, agent composé" cible description "${id}"` },
+    { field: 'mode', status: 'MAPPED', note: `source "composition de quatre rôles" cible mode "${entry.mode}"` },
+  ];
+  return { text, digest };
+}

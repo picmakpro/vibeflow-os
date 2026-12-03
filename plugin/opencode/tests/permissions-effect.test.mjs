@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { convertSubagent } from '../generator/lib/agents.mjs';
+import { convertSubagent, composePrimary } from '../generator/lib/agents.mjs';
 import { loadRules, compileRewriter } from '../generator/lib/rewrite.mjs';
 import { splitFrontmatter } from '../generator/lib/frontmatter.mjs';
 import { parsePermissionsYaml } from '../generator/lib/permissions.mjs';
@@ -183,3 +183,59 @@ test('oracle : jamais d\'action task dans les permissions générées', () => {
     for (const r of relire(generated(id))) assert.notEqual(r.action, 'task', id);
   }
 });
+
+// --- primaire `vibeflow` : attendu = union des quatre sources composées (truth 3, 9 agents) --------
+const COMPOSED_SOURCES = [
+  'dev-orchestrator/AGENT.md',
+  'dev-orchestrator/agents/vf-dev-manager.md',
+  'design-orchestrator/AGENT.md',
+  'design-orchestrator/agents/vf-design-manager.md',
+];
+const PRIMARY = 'vibeflow';
+
+function primaryExpected() {
+  // les quatre sources nommées par ce test sont celles de perimeter.composed
+  const names = COMPOSED_SOURCES.map((rel) => sourceKey(read(PLUGIN + rel), 'name')).sort();
+  assert.deepEqual(names, Object.keys(perimeter.composed).sort());
+  const union = new Set();
+  for (const rel of COMPOSED_SOURCES) {
+    const src = read(PLUGIN + rel);
+    const toolsStr = sourceKey(src, 'tools');
+    const denied = toolActions(sourceKey(src, 'disallowedTools'));
+    const acts = toolsStr === null ? BASE_ACTIONS : [...toolActions(toolsStr), 'external_directory'];
+    for (const a of acts) if (!denied.includes(a)) union.add(a);
+  }
+  const { actions, resources, subs } = universeFor(PRIMARY, [...union]);
+  const out = {};
+  for (const a of actions) {
+    for (const r of resources) out[`${a}|${r}`] = union.has(a) ? 'allow' : 'deny'; // question permise : le primaire n'est pas un sous-agent
+  }
+  for (const t of subs) out[`subagent|${t}`] = topology.agents[PRIMARY].allow.includes(t) ? 'allow' : 'deny';
+  return out;
+}
+function primaryEffective(rules) {
+  const { actions, resources, subs } = universeFor(PRIMARY, []);
+  const out = {};
+  for (const a of actions) for (const r of resources) out[`${a}|${r}`] = oracleEvaluate(rules, a, r);
+  for (const t of subs) out[`subagent|${t}`] = oracleEvaluate(rules, 'subagent', t);
+  return out;
+}
+const primaryRules = () => relire(composePrimary({ topology, template: 'corps\n', perimeter }).text);
+
+test('oracle : effet final de vibeflow = union des quatre sources composées', () => {
+  assert.deepEqual(primaryEffective(primaryRules()), primaryExpected());
+});
+
+const PRIMARY_MUTANTS = {
+  'retrait d\'une règle subagent <t> allow': (r) => {
+    const i = r.findIndex((x) => x.action === 'subagent' && x.effect === 'allow');
+    return r.filter((_, k) => k !== i);
+  },
+  'ajout de read * deny en fin': (r) => r.concat([{ action: 'read', resource: '*', effect: 'deny' }]),
+  'ordre inversé (subagent * deny en dernier)': (r) => r.slice().reverse(),
+};
+for (const [name, mutate] of Object.entries(PRIMARY_MUTANTS)) {
+  test(`oracle : mutant du primaire « ${name} » tué`, () => {
+    assert.notDeepEqual(primaryEffective(mutate(primaryRules())), primaryExpected());
+  });
+}
