@@ -124,7 +124,7 @@ copiée-collée).
 | software-architecture | `plugin/software-architecture/hooks/hooks.json` | PreToolUse(Edit\|Write) | `guard-file-size.sh` — porte blindée Iron Law 300L (ADR-035) |
 | infrastructure-audit | `plugin/infrastructure-audit/hooks/hooks.json` | SessionStart | `audit-infra.sh --quick --if-older-than=14d` (drift si snapshot > 14 jours) |
 
-### Hook central de planning-core (Phase 45, planning-core v2.9.0, non publié)
+### Hook central de planning-core (Phase 45, planning-core v2.11.0, non publié)
 
 Fragment : `plugin/planning-core/hooks/hooks.json`.
 
