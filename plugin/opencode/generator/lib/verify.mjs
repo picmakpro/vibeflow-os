@@ -1,7 +1,7 @@
 // verify.mjs — gate de forme de dist/ (P90-D-13) : composition des contrôleurs des bibliothèques en refus nommés
 // `{ code, path, detail }`. Pure : reçoit l'arbre généré (Map), le manifeste et la configuration.
 // Codes : task model mode primaire primaire-lignes agent-lignes steps hidden contrat-fin profondeur skill-lignes
-// skill-nom permission-effet dispatch-role residu exception-perimee source-sans-cible cle-api.
+// skill-nom permission-effet dispatch-role chemin-actif chemin-donnee residu exception-perimee source-sans-cible cle-api.
 
 import { splitFrontmatter, fieldValue } from './frontmatter.mjs';
 import { checkAgentForm, planAgents } from './agents.mjs';
@@ -84,7 +84,7 @@ export function verifyDist({ distFiles, manifest, topology, perimeter, rules, ex
   }
   const rewritten = new Map();
   for (const [p, f] of distFiles) if (!p.startsWith('scripts/') && p.endsWith('.md')) rewritten.set(p, text(f));
-  const { uncovered, stale } = checkExceptions(rewritten, exceptions, rules.residualTokens);
+  const { uncovered, stale } = checkExceptions(rewritten, exceptions, rules.residualTokens, rules.labData);
   for (const u of uncovered) add('residu', u.path, `ligne ${u.line} : ${u.tokens.join(', ')}`);
   for (const s of stale) add('exception-perimee', s.path, `ligne ${s.line} : ${s.raison}`);
   // S1 : le primaire et ses rôles composés ne se dispatchent jamais — un `subagent(vibeflow…)` est un dispatch vers soi
@@ -94,6 +94,23 @@ export function verifyDist({ distFiles, manifest, topology, perimeter, rules, ex
     const lines = t.split('\n');
     for (let i = 0; i < lines.length; i += 1) {
       if (dispatchRole.test(lines[i])) add('dispatch-role', p, `ligne ${i + 1} : dispatch vers le primaire ou un rôle composé (bascule de rôle attendue)`);
+    }
+  }
+  // OC-D-21 : aucun actif ni donnée sous .opencode/ (actifs par ${VF_OPENCODE_ROOT}/dist, données au chemin que lisent les
+  // scripts), et un seul chemin pour la liste de protection de l'archivage entre le script et les textes
+  const underOpencode = /\.opencode\/(?:scripts|references|memory)/;
+  const archive = distFiles.get('scripts/archive.sh');
+  const allowlistDefault = archive ? /ALLOWLIST="\$\{ALLOWLIST:-([^}]+)\}"/.exec(text(archive)) : null;
+  if (!allowlistDefault) add('chemin-donnee', 'scripts/archive.sh', 'chemin par défaut de archive.allowlist introuvable : cohérence non vérifiable');
+  for (const [p, t] of rewritten) {
+    const lines = t.split('\n');
+    for (let i = 0; i < lines.length; i += 1) {
+      if (underOpencode.test(lines[i])) add('chemin-actif', p, `ligne ${i + 1} : chemin sous .opencode/ (OC-D-21 : actifs par \${VF_OPENCODE_ROOT}/dist, données au chemin lu par les scripts)`);
+      if (allowlistDefault) {
+        for (const m of lines[i].match(/[A-Za-z0-9_.${}/-]*\/archive\.allowlist/g) || []) {
+          if (m !== allowlistDefault[1]) add('chemin-donnee', p, `ligne ${i + 1} : archive.allowlist cité « ${m} », le script lit « ${allowlistDefault[1]} »`);
+        }
+      }
     }
   }
   const plan = planAgents(snapshot, perimeter, topology);

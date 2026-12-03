@@ -14,9 +14,9 @@ Le pipeline `learning -> rule` est dormant alors que c'est le mecanisme qui tran
 
 ## Vigilance ADR-031
 
-> **Aucune primitive native Anthropic ne fait la promotion automatique**. Le pattern le plus proche publie est MindStudio "Learnings Loop" (semi-auto, validation humaine). Auto-write dans `.opencode/rules/` sans validation = anti-pattern (risque pollution silencieuse, drift comportemental non-trace).
+> **Aucune primitive native Anthropic ne fait la promotion automatique**. Le pattern le plus proche publie est MindStudio "Learnings Loop" (semi-auto, validation humaine). Auto-write dans `.claude/rules/` sans validation = anti-pattern (risque pollution silencieuse, drift comportemental non-trace).
 
-**Iron Law promotion** : *Aucun ecriture dans `.opencode/rules/*.md` final sans validation humaine. Les drafts vont exclusivement dans `.opencode/rules/_draft/`.*
+**Iron Law promotion** : *Aucun ecriture dans `.claude/rules/*.md` final sans validation humaine. Les drafts vont exclusivement dans `.claude/rules/_draft/`.*
 
 ## Pipeline 4 phases
 
@@ -73,11 +73,11 @@ Output JSON :
 }
 ```
 
-`findings` est un tableau (vide quand le depot porte au moins un garde-fou). `depot_sans_garde_fou` est **mesure** par le script sur la racine du lab du registre analyse (parent de `.opencode/memory`) : aucun `.github/workflows/*.yml|*.yaml`, aucun `check-*.sh` sous `.opencode/scripts/` ou `scripts/`, aucune configuration `.pre-commit-config.yaml`, `.husky/pre-commit` ou `.githooks/pre-commit`, aucun `.opencode/settings.json` (ou `settings.local.json`) declarant au moins une **entree de hook non vide** — `{"hooks": {}}` n'en est pas une.
+`findings` est un tableau (vide quand le depot porte au moins un garde-fou). `depot_sans_garde_fou` est **mesure** par le script sur la racine du lab du registre analyse (parent de `.claude/memory`) : aucun `.github/workflows/*.yml|*.yaml`, aucun `check-*.sh` sous `${VF_OPENCODE_ROOT}/dist/scripts/` ou `scripts/`, aucune configuration `.pre-commit-config.yaml`, `.husky/pre-commit` ou `.githooks/pre-commit`, aucun `.claude/settings.json` (ou `settings.local.json`) declarant au moins une **entree de hook non vide** — `{"hooks": {}}` n'en est pas une.
 
 ### Phase B — Draft auto (LLM)
 
-Pour chaque candidat de nature `jugement`, l'agent (Claude) genere un draft `.opencode/rules/_draft/[slug].md`. Pour un candidat `mecanique`, il genere un **brouillon de check** dans le meme dossier `_draft/`, sous `check-[slug].md` — jamais une prose de regle. Le brouillon nomme : le **type** (lint, hook ou job CI), le **motif exact** detecte, la **commande** qui le verifie et l'**emplacement cible** du controle (ex. `scripts/check-[slug].sh`, une entree de hook dans `.opencode/settings.json`, un job de `.github/workflows/*.yml`). Il est soumis a la validation humaine (Phase C). Le draft de rule porte :
+Pour chaque candidat de nature `jugement`, l'agent (Claude) genere un draft `.claude/rules/_draft/[slug].md`. Pour un candidat `mecanique`, il genere un **brouillon de check** dans le meme dossier `_draft/`, sous `check-[slug].md` — jamais une prose de regle. Le brouillon nomme : le **type** (lint, hook ou job CI), le **motif exact** detecte, la **commande** qui le verifie et l'**emplacement cible** du controle (ex. `scripts/check-[slug].sh`, une entree de hook dans `.claude/settings.json`, un job de `.github/workflows/*.yml`). Il est soumis a la validation humaine (Phase C). Le draft de rule porte :
 
 - **Frontmatter** : `paths:` (scope where the rule applies)
 - **Contenu** : reformulation imperative du learning (instructions courtes, claires)
@@ -108,11 +108,11 @@ paths:
 
 ### Phase C — Validation humaine
 
-Le user revoit chaque draft dans `.opencode/rules/_draft/` :
+Le user revoit chaque draft dans `.claude/rules/_draft/` :
 
 - ✅ Accepter, selon la nature :
   - `jugement` -> `mv _draft/[slug].md ../[slug].md` (la rule devient active) ;
-  - `mecanique` -> le brouillon `check-[slug].md` est la **proposition de controle** : l'acceptation valide le controle et son emplacement cible, elle ne deplace **rien** sous `.opencode/rules/`. Le controle (script `check-*.sh`, entree de hook, job CI) est ensuite pose a l'emplacement nomme par un geste humain ou un mandat de dev — jamais par la promotion — avec sa suite de test (trois issues et un mutant rouge) ; le brouillon est supprime une fois le controle pose.
+  - `mecanique` -> le brouillon `check-[slug].md` est la **proposition de controle** : l'acceptation valide le controle et son emplacement cible, elle ne deplace **rien** sous `.claude/rules/`. Le controle (script `check-*.sh`, entree de hook, job CI) est ensuite pose a l'emplacement nomme par un geste humain ou un mandat de dev — jamais par la promotion — avec sa suite de test (trois issues et un mutant rouge) ; le brouillon est supprime une fois le controle pose.
 - ❌ Rejeter -> garder en draft ou supprimer
 - 🔄 Editer puis accepter
 
@@ -122,11 +122,11 @@ Cette etape est **obligatoire** et **non-automatisable** : rien n'est pose autom
 
 Pour chaque rule promue :
 
-1. Les learnings sources sont mis a jour : `Encode dans: .opencode/rules/[slug].md`
+1. Les learnings sources sont mis a jour : `Encode dans: .claude/rules/[slug].md`
 2. Si les learnings sont strictement contenus dans la rule -> archivage (pilier 2)
 3. Sinon -> conserves en L2 (peuvent etre referenced dans contextes precis hors rule)
 
-Pour chaque **controle pose** (candidate `mecanique`) : les learnings sources sont mis a jour avec `Encode dans: [chemin du controle]` (ex. `scripts/check-[slug].sh`) — jamais `.opencode/rules/…`. Tant que le controle n'est pas pose a son emplacement, les learnings restent `Non encode` : une proposition acceptee mais non posee n'encode rien.
+Pour chaque **controle pose** (candidate `mecanique`) : les learnings sources sont mis a jour avec `Encode dans: [chemin du controle]` (ex. `scripts/check-[slug].sh`) — jamais `.claude/rules/…`. Tant que le controle n'est pas pose a son emplacement, les learnings restent `Non encode` : une proposition acceptee mais non posee n'encode rien.
 
 ## Criteres pour une bonne rule (jugement)
 
@@ -163,8 +163,8 @@ Pour un brouillon de **check** (mecanique) : [ ] type et emplacement cible nomme
 ## Pilier 4 — Promotion
 
 ### Candidats detectes (3)
-- LRN-032 (operational, mecanique) -> brouillon de check .opencode/rules/_draft/check-no-console-in-prod.md
-- LRN-099 + LRN-100 (cluster density, jugement) -> draft .opencode/rules/_draft/agent-density-ceiling.md
+- LRN-032 (operational, mecanique) -> brouillon de check .claude/rules/_draft/check-no-console-in-prod.md
+- LRN-099 + LRN-100 (cluster density, jugement) -> draft .claude/rules/_draft/agent-density-ceiling.md
 - LRN-019 (operational mais deja partiellement encode dans ADR-009) -> skip
 
 ### Findings
@@ -176,7 +176,7 @@ Pour un brouillon de **check** (mecanique) : [ ] type et emplacement cible nomme
 - [ ] agent-density-ceiling.md (en attente validation user)
 
 ### Action user requise
-Revoir .opencode/rules/_draft/, valider/rejeter, deplacer vers .opencode/rules/
+Revoir .claude/rules/_draft/, valider/rejeter, deplacer vers .claude/rules/
 ```
 
 #### Findings
@@ -195,7 +195,7 @@ Deux constats vont au rapport, sous « Findings », en plus des candidats :
 2. User revoit chaque draft
    -> edite si necessaire
 
-3. mv .opencode/rules/_draft/<slug>.md .opencode/rules/<slug>.md
+3. mv .claude/rules/_draft/<slug>.md .claude/rules/<slug>.md
    -> promotion effective
 
 4. /consolidate --pillar=promote --finalize

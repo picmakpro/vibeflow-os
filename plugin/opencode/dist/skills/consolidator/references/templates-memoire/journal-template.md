@@ -4,11 +4,11 @@
   IDs `Session N`). Si un template journal apparaît un jour côté
   plugin/reference/content/methodology/templates/memory/, il devient la source méthodo et cette
   copie se synchronise dessus. Posé dans le lab sous
-  `.opencode/skills/consolidator/references/templates-memoire/`.
+  `${VF_OPENCODE_ROOT}/dist/skills/consolidator/references/templates-memoire/`.
 -->
 # Template : Registre Journal (trace chronologique des sessions)
 
-> Fichier cible : `.opencode/memory/JOURNAL.md`
+> Fichier cible : `.claude/memory/JOURNAL.md`
 > Source : VibeFlow Core — Registre 4 (JOURNAL) · canon machine (check-registres, IDs `Session N`)
 > Scalabilite : Index + Archive + Rotation aux Jalons
 
@@ -17,7 +17,7 @@
 ## Instructions de gestion
 
 ### Index obligatoire (format canonique v2)
-Le fichier commence toujours par le tableau index ci-dessous. L'agent lit l'index d'abord, puis charge une session precise avec `offset`/`limit` (colonne `#Ligne`). Index maintenu par la machine : `bash .opencode/scripts/reindex.sh --register=JOURNAL --apply` — ne jamais le rediger a la main.
+Le fichier commence toujours par le tableau index ci-dessous. L'agent lit l'index d'abord, puis charge une session precise avec `offset`/`limit` (colonne `#Ligne`). Index maintenu par la machine : `bash ${VF_OPENCODE_ROOT}/dist/scripts/reindex.sh --register=JOURNAL --apply` — ne jamais le rediger a la main.
 
 Chaque entree du body commence par un header `## Session N — [titre]` (N = entier croissant : c'est l'ID que la machine indexe).
 
@@ -25,7 +25,7 @@ Chaque entree du body commence par un header `## Session N — [titre]` (N = ent
 Le journal capture CE QUI S'EST PASSE : objectif initial, ce qui a ete fait, ce qui n'a pas marche, registres modifies, prochaine session. **Pas de synthese** — la synthese va dans LEARNINGS ; une decision va dans DECISIONS ; un obstacle va dans BLOCKERS. Le journal les REFERENCE (IDs), il ne les duplique pas.
 
 ### Archivage
-Les sessions de plus de ~20 entrees ou d'un jalon revolu sont candidates a l'archivage dans `.opencode/memory/archive/journal-archive.md` (l'index garde la trace).
+Les sessions de plus de ~20 entrees ou d'un jalon revolu sont candidates a l'archivage dans `.claude/memory/archive/journal-archive.md` (l'index garde la trace).
 
 ### Rotation aux jalons
 A chaque jalon majeur : archiver les sessions du jalon clos, garder les 5 dernieres en L2.

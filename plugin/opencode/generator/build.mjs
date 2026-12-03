@@ -142,7 +142,7 @@ export function buildDist({ pluginRoot, moduleRoot }) {
     if (path.startsWith('scripts/') || !path.endsWith('.md')) continue;
     rewritten.set(path, f.bytes.toString('utf8'));
   }
-  const { uncovered, stale } = checkExceptions(rewritten, exceptions, rules.residualTokens);
+  const { uncovered, stale } = checkExceptions(rewritten, exceptions, rules.residualTokens, rules.labData);
 
   const manifest = buildManifest({
     perimeter,

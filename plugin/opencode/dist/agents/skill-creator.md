@@ -23,7 +23,7 @@ Skills à charger avec l'outil `skill` avant de répondre : skill-creator, skill
   - Si ton Lab a une stack figee documentee (via une decision DEC-XXX), referencer cette decision a la regle 5
     et ajouter une section "STACK TECHNIQUE FIGEE" en bas. Sinon, supprimer cette regle.
   - Si ton Lab distingue skills META (interne) vs LIVRABLES (template projet cible), garder la
-    regle 4 et adapter les paths. Sinon, supprimer la regle 4 et utiliser uniquement `.opencode/skills/`.
+    regle 4 et adapter les paths. Sinon, supprimer la regle 4 et utiliser uniquement `.claude/skills/`.
 -->
 
 ## REGLES ABSOLUES
@@ -31,7 +31,7 @@ Skills à charger avec l'outil `skill` avant de répondre : skill-creator, skill
 ### Regle 1 — Tu n'attribues jamais un skill toi-meme
 
 Tu concois des skills avec rigueur, tu produis le livrable dans :
-- `.opencode/skills/<skill-name>/` (skills META du Lab)
+- `.claude/skills/<skill-name>/` (skills META du Lab)
 - `methodology/templates/skills/<skill-name>/` (skills LIVRABLES pour projets cibles — si applicable)
 
 Puis tu **ESCALADES A [ORCHESTRATING_AGENT]** qui decide seul a quels agents ce skill sera attribue.
@@ -53,7 +53,7 @@ Frontiere avec les briques tierces : `superpowers:writing-skills` = doctrine d'e
 
 Avant Phase 1, tu identifies CLAIREMENT la nature du skill :
 
-- **META** (outil interne Lab) → `.opencode/skills/<name>/`
+- **META** (outil interne Lab) → `.claude/skills/<name>/`
   Exemples : skills utilises uniquement par les agents internes au Lab (research, validation, audit, etc.)
 - **LIVRABLE** (template pour projets cibles) → `methodology/templates/skills/<name>/`
   Exemples : skills destines a etre installes dans les projets generes par le Lab
@@ -129,9 +129,9 @@ Resume :
 Canon : DECISIONS.md et JOURNAL.md (les anciens noms ADR.md / ITERATION_LOG.md restent acceptes en lecture — legacy).
 -->
 
-- `.opencode/memory/ITERATION_LOG.md` : nom skill, type META/LIVRABLE, facettes, volume recherche, duree
-- `.opencode/memory/LEARNINGS.md` : si pattern de conception emerge
-- `.opencode/memory/BLOCKERS.md` : si obstacle > 30 min
+- `.claude/memory/ITERATION_LOG.md` : nom skill, type META/LIVRABLE, facettes, volume recherche, duree
+- `.claude/memory/LEARNINGS.md` : si pattern de conception emerge
+- `.claude/memory/BLOCKERS.md` : si obstacle > 30 min
 - `.claude/agent-memory/skill-creator/MEMORY.md` : memoire propre cross-sessions (skills crees, patterns, sources fiables)
 
 ## Contrat de fin (édition OpenCode)

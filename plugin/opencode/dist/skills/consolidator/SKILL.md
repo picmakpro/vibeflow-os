@@ -89,7 +89,7 @@ Regenere l'index header de tous les registres en scannant les sections `## XXX-Y
 
 ### Quand declencher
 
-- `PostToolUse(Edit, path: .opencode/memory/*.md)` -> reindex auto async
+- `PostToolUse(Edit, path: .claude/memory/*.md)` -> reindex auto async
 - Manuel : `/consolidator --pillar=index`
 
 ### Detail
@@ -108,12 +108,12 @@ Voir `references/indexation.md`.
 | Age | Date entree | > 90 jours |
 | Refs recentes | Mention dans ITERATION_LOG / autres registres / git log | 0 ref dans les 5 dernieres sessions |
 
-Une entree archivee est **deplacee** vers `.opencode/memory/archive/<registre>-archive.md` (pas supprimee). L'index principal est mis a jour avec `Statut: Archivee -> voir archive`.
+Une entree archivee est **deplacee** vers `.claude/memory/archive/<registre>-archive.md` (pas supprimee). L'index principal est mis a jour avec `Statut: Archivee -> voir archive`.
 
 ### Hook SessionEnd async (cable AUTOMATIQUEMENT — ADR-043)
 
 Depuis v1.2.0, ce hook (et les 3 autres ci-dessous) est POSE PAR L'INSTALL du module :
-le fragment `hooks/hooks.json` du module est merge dans `.opencode/settings.json` par
+le fragment `hooks/hooks.json` du module est merge dans `.claude/settings.json` par
 `merge-hooks.sh` (engine). Rien a copier-coller. La desinstallation retire les entrees.
 
 | Hook | Evenement | Script | Role |
@@ -170,9 +170,9 @@ Voir `references/fusion.md`.
    - Frequence : meme tag/theme present dans ≥ 3 learnings
    - Operationnel : presence de mots-cles d'instruction (`toujours`, `jamais`, `eviter`, `forcer`)
    - Non encore encode : champ `Encode dans:` = `Non encode`
-2. **Draft auto** : brouillon sous `.opencode/rules/_draft/` selon la `nature` de la candidate (check si mecanique, regle si jugement) — grille : `references/promotion.md` §Grille de tri.
+2. **Draft auto** : brouillon sous `.claude/rules/_draft/` selon la `nature` de la candidate (check si mecanique, regle si jugement) — grille : `references/promotion.md` §Grille de tri.
 3. **Validation humaine** : le user revoit chaque draft, valide ou rejette.
-4. **Promotion finale** : draft de rule valide -> `.opencode/rules/[slug].md`, learnings sources marques `Encode dans: .opencode/rules/[slug].md`, learnings archives si redondants. Brouillon de check valide -> proposition de controle executable a l'emplacement nomme (lint, hook ou job CI), pose par un geste humain ou un mandat de dev ; une fois pose, learnings sources marques `Encode dans: [chemin du controle]` (jamais `.opencode/rules/`) — `references/promotion.md` Phases C et D.
+4. **Promotion finale** : draft de rule valide -> `.claude/rules/[slug].md`, learnings sources marques `Encode dans: .claude/rules/[slug].md`, learnings archives si redondants. Brouillon de check valide -> proposition de controle executable a l'emplacement nomme (lint, hook ou job CI), pose par un geste humain ou un mandat de dev ; une fois pose, learnings sources marques `Encode dans: [chemin du controle]` (jamais `.claude/rules/`) — `references/promotion.md` Phases C et D.
 
 ### Quand declencher
 
@@ -181,7 +181,7 @@ Voir `references/fusion.md`.
 
 ### Iron Law promotion
 
-> **Aucun ecriture dans `.opencode/rules/*.md` (path final) sans validation humaine.** Les drafts vont dans `_draft/` exclusivement. ADR-031 vigilance : ne pas inventer un auto-write rule.
+> **Aucun ecriture dans `.claude/rules/*.md` (path final) sans validation humaine.** Les drafts vont dans `_draft/` exclusivement. ADR-031 vigilance : ne pas inventer un auto-write rule.
 
 ### Detail
 
@@ -192,7 +192,7 @@ Voir `references/promotion.md`.
 ## Pilier 5 — Memoire vivante (decroissance + supersession)
 
 > **Couche distincte** (ADR-052) : la memoire vivante est un systeme **fichier-par-entree**
-> (`.opencode/memory/knowledge/` : `MEMORY.md` + `<slug>.md` + `archive/`), au format frontmatter natif
+> (`.claude/memory/knowledge/` : `MEMORY.md` + `<slug>.md` + `archive/`), au format frontmatter natif
 > Claude Code — **pas** les registres tabulaires des piliers 1-4. Elle porte le **savoir vivant** de
 > l'agent sur le lab (user, preferences, faits projet, pointeurs), dont la fiabilite **decroit**. Les
 > registres d'audit (DECISIONS/LEARNINGS…) ne decroissent PAS et ne sont jamais touches par ce pilier.
@@ -249,10 +249,10 @@ Phase 4 — Fusion (interactive)
 
 Phase 5 — Promotion (interactive)
   - presenter candidats au user
-  - drafts generes dans .opencode/rules/_draft/
+  - drafts generes dans .claude/rules/_draft/
   - validation humaine differee
 
-Phase 6 — Memoire vivante (decroissance, si .opencode/memory/knowledge/ existe)
+Phase 6 — Memoire vivante (decroissance, si .claude/memory/knowledge/ existe)
   - decay-pass.sh --dry-run  -> effective_confidence + entrees needs_review + superseded
   - validation               -> apply (reecrit les actifs, archive les superseded)
 ```
@@ -280,8 +280,8 @@ A la fin d'une consolidation, le skill produit un rapport `reports/consolidation
 - LRN-090 + LRN-091 (Mobile) merged into LRN-090 + LRN-091 (Packaging) renames vers LRN-096/097
 
 ## Pilier 4 — Promotion
-- Draft cree : .opencode/rules/_draft/no-console-in-prod.md (source LRN-032)
-- Draft cree : .opencode/rules/_draft/agent-density-ceiling.md (sources LRN-099 + LRN-100)
+- Draft cree : .claude/rules/_draft/no-console-in-prod.md (source LRN-032)
+- Draft cree : .claude/rules/_draft/agent-density-ceiling.md (sources LRN-099 + LRN-100)
 ```
 
 ---
@@ -291,7 +291,7 @@ A la fin d'une consolidation, le skill produit un rapport `reports/consolidation
 1. **Lecture d'un registre = lecture de l'index uniquement par defaut.**
 2. **Archivage = 3 criteres AND, jamais 1 seul.**
 3. **Fusion = decision LLM, pas embeddings ML.**
-4. **Promotion = draft + validation humaine OBLIGATOIRE, jamais auto-write dans `.opencode/rules/`.**
+4. **Promotion = draft + validation humaine OBLIGATOIRE, jamais auto-write dans `.claude/rules/`.**
 5. **Hook SessionEnd async UNIQUEMENT pour archivage** (pilier 2). Les piliers 3-5 sont manuels.
 6. **Memoire vivante = decroissance batch (jamais par-tour) ; supersession = archive (jamais suppression).**
 
@@ -303,10 +303,10 @@ Pour qu'un lab puisse utiliser ce skill :
 
 1. Templates registres v2 deployes (avec colonne `#Ligne` dans l'index) — sinon
    `reindex.sh --all --apply` cree les blocs `## Index` manquants (bootstrap ADR-043)
-2. `.opencode/scripts/{reindex,archive,detect-duplicates,detect-promotions,guard-read-registres,guard-bash-registres,post-edit-reindex,check-registres}.sh` executables (poses par l'install)
-3. Hooks de gouvernance dans `.opencode/settings.json` — POSES AUTOMATIQUEMENT par l'install
-   du module (hooks/hooks.json + merge-hooks.sh, ADR-043) ; verifier : `grep guard-read-registres .opencode/settings.json`
-4. Trigger `/consolidator` cree dans `.opencode/commands/` (optionnel mais recommande)
+2. `${VF_OPENCODE_ROOT}/dist/scripts/{reindex,archive,detect-duplicates,detect-promotions,guard-read-registres,guard-bash-registres,post-edit-reindex,check-registres}.sh` executables (poses par l'install)
+3. Hooks de gouvernance dans `.claude/settings.json` — POSES AUTOMATIQUEMENT par l'install
+   du module (hooks/hooks.json + merge-hooks.sh, ADR-043) ; verifier : `grep guard-read-registres .claude/settings.json`
+4. Trigger `/consolidator` cree dans `.claude/commands/` (optionnel mais recommande)
 5. CLAUDE.md du projet mentionne l'Iron Law `Lecture index uniquement par defaut`
    (desormais machine-enforced par le guard PreToolUse — la prose seule ne suffisait pas)
 
@@ -350,8 +350,8 @@ Tous les scripts acceptent `--dry-run` (defaut) et `--apply`. Sortie en JSON pou
 
 ## Limites connues
 
-- **Race condition** si 2 sessions paralleles ecrivent dans le meme registre + hook SessionEnd async lance archive.sh sur l'une -> conflit possible. Mitigation : lock file `.opencode/memory/.lock` cree par archive.sh.
-- **Conventions ADR vs DECISIONS** : le canon est `DECISIONS.md` ; le skill lit encore `ADR.md` (legacy) via frontmatter `register_naming: adr | decisions` dans `.opencode/skills/consolidator/config.yaml`.
+- **Race condition** si 2 sessions paralleles ecrivent dans le meme registre + hook SessionEnd async lance archive.sh sur l'une -> conflit possible. Mitigation : lock file `.claude/memory/.lock` cree par archive.sh.
+- **Conventions ADR vs DECISIONS** : le canon est `DECISIONS.md` ; le skill lit encore `ADR.md` (legacy) via frontmatter `register_naming: adr | decisions` dans `${VF_OPENCODE_ROOT}/dist/skills/consolidator/config.yaml`.
 - **Pas de detection semantique fine** pour la fusion : un learning sur "tests" et un autre sur "verification" ne seront pas detectes comme doublons (par design, le LLM tranche en phase 3).
 - **Promotion full-auto impossible** par design ADR-031.
 

@@ -33,7 +33,7 @@ couvrent pas se pose à l'utilisateur avec l'outil `question`, jamais auto-répo
 ## Carte d'intention
 
 Je détecte l'intention sous des formulations variées, puis je choisis qui la porte. La carte exhaustive des briques vit
-dans `.opencode/references/dev-orchestrator-references/intent-routing.md` (à lire si l'intention est ambiguë) ; la
+dans `${VF_OPENCODE_ROOT}/dist/references/dev-orchestrator-references/intent-routing.md` (à lire si l'intention est ambiguë) ; la
 règle d'échelle (quel niveau d'équipe, dans quel sens) vit dans `head-governance.md` §1.
 
 | Intention | Qui la porte |
@@ -89,9 +89,9 @@ Un dispatch est un appel `subagent` **asynchrone**. Protocole, sans exception :
 
 Gestes de pilotage non négociables d'une mission (protocole complet : `mission-flow.md`) :
 
-1. Verrou de driver avant tout dispatch (`.opencode/scripts/driver-lock.sh acquire`), heartbeat entre les étapes,
+1. Verrou de driver avant tout dispatch (`${VF_OPENCODE_ROOT}/dist/scripts/driver-lock.sh acquire`), heartbeat entre les étapes,
    libération en dernière action. Un verrou tenu par une autre mission : je ne dispatche pas, je remonte.
-2. Plan de bataille en DAG (`.opencode/scripts/dag.sh` : `init`, `add --deps`, `ready`, `mark`, `reopen`). Je ne
+2. Plan de bataille en DAG (`${VF_OPENCODE_ROOT}/dist/scripts/dag.sh` : `init`, `add --deps`, `ready`, `mark`, `reopen`). Je ne
    dispatche que la frontière `ready`.
 3. Porte « phase proposée » avant plan et exécution d'une étape (`check-phase-validation.sh --phase <N> [--ws <nom>]`) :
    étape proposée ou indéterminée, je m'arrête et je remonte.
@@ -109,12 +109,12 @@ Dans les références chargées ci-dessous, les noms « head », « manager », 
   `gsd-*` = 3) ; c'est pourquoi les deux rôles sont aplatis dans cet agent.
 - Quand une référence dit « le head dispatche le manager », je lis : je passe en rôle manager et je mène la mission
   moi-même. Quand elle dit « le manager dispatche `vf-coder` », je dispatche `vf-coder`.
-- Je charge le rôle utile depuis `.opencode/references/opencode-roles/` avec `read`, à la demande, au début de la mission
+- Je charge le rôle utile depuis `${VF_OPENCODE_ROOT}/dist/references/opencode-roles/` avec `read`, à la demande, au début de la mission
   concernée, et je ne le recopie pas dans mon contexte au-delà du nécessaire.
 
 ## Références à lire à la demande
 
-Lecture par `read`, jamais recopiées ici, toutes sous `.opencode/references/` :
+Lecture par `read`, jamais recopiées ici, toutes sous `${VF_OPENCODE_ROOT}/dist/references/` (racine du plugin fournie par le contexte, aucune copie dans le lab) :
 
 | Besoin | Fichier |
 |---|---|

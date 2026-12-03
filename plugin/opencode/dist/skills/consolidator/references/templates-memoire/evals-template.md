@@ -4,14 +4,14 @@
   (module `reference`, hors baseline — la doctrine vit là-bas). Le consolidator embarque cette
   copie parce qu'il possède la machinerie des registres (check-registres.sh, reindex.sh) et fait
   partie de la baseline : c'est CE fichier qui est POSÉ dans le lab, sous
-  `.opencode/skills/consolidator/references/templates-memoire/`.
+  `${VF_OPENCODE_ROOT}/dist/skills/consolidator/references/templates-memoire/`.
   Toute évolution de fond se fait côté reference PUIS se répercute ici (index normalisé v2).
   Rappel gouvernance proportionnée : en profil `leger`, EVALS n'est PAS posé à l'init — il est
   créé à la première éval réelle (EVAL-001).
 -->
 # Template : Registre des Evaluations Qualite Cognitive (EVALS)
 
-> Fichier cible : `.opencode/memory/EVALS.md`
+> Fichier cible : `.claude/memory/EVALS.md`
 > Source : VIBEFLOW_CORE, Principe P8  -  Evaluer la qualite cognitive (section 5)
 > Scalabilite : Index + Archive + Rotation aux jalons (meme logique que DECISIONS/LEARNINGS/BLOCKERS)
 
@@ -32,7 +32,7 @@ EVALS complete P5 (Verifier  -  gates formels) en ajoutant une couche de verific
 ## Instructions de gestion
 
 ### Index obligatoire (format canonique v2)
-Le fichier commence toujours par un tableau index. L'agent lit l'index d'abord pour verifier les evaluations recentes et identifier les patterns de derive (colonne `#Ligne` + `offset`/`limit` pour cibler). Index maintenu par la machine : `bash .opencode/scripts/reindex.sh --register=EVALS --apply` — ne jamais le rediger a la main. Methode, verdict et action vivent dans le body de chaque entree.
+Le fichier commence toujours par un tableau index. L'agent lit l'index d'abord pour verifier les evaluations recentes et identifier les patterns de derive (colonne `#Ligne` + `offset`/`limit` pour cibler). Index maintenu par la machine : `bash ${VF_OPENCODE_ROOT}/dist/scripts/reindex.sh --register=EVALS --apply` — ne jamais le rediger a la main. Methode, verdict et action vivent dans le body de chaque entree.
 
 ### Frequence minimale
 - Au moins 1 evaluation tracee par sprint de travail

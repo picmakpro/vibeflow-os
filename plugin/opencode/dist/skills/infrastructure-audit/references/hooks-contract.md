@@ -6,7 +6,7 @@
 
 ### 1. Fichiers settings JSON valides
 
-Pour chaque fichier dans `.opencode/`:
+Pour chaque fichier dans `.claude/`:
 - `settings.json`
 - `settings.local.json`
 
@@ -40,7 +40,7 @@ Pour chaque hook :
 # Exemple hook:
 {
   "type": "command",
-  "command": ".opencode/scripts/archive.sh --async"
+  "command": "${VF_OPENCODE_ROOT}/dist/scripts/archive.sh --async"
 }
 ```
 
@@ -67,7 +67,7 @@ Si matcher inconnu : WARNING.
   "timestamp": "2026-05-24T12:00:00+02:00",
   "settings_files": [
     {
-      "path": ".opencode/settings.local.json",
+      "path": ".claude/settings.local.json",
       "json_valid": true,
       "hooks_section_present": true
     }

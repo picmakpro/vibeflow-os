@@ -1,4 +1,4 @@
-# BRIDGE — `.planning/` (forward) ↔ `.opencode/memory/` (capitalisation)
+# BRIDGE — `.planning/` (forward) ↔ `.claude/memory/` (capitalisation)
 
 > Référence du skill `vf-planning`. Définit comment la couche planning et les registres mémoire
 > cohabitent **sans se dupliquer ni se cannibaliser**.
@@ -7,7 +7,7 @@
 
 ## Deux axes complémentaires
 
-| | `.planning/` | `.opencode/memory/` |
+| | `.planning/` | `.claude/memory/` |
 |---|---|---|
 | **Regarde** | l'avant + le présent | le passé (capitalisation) |
 | **Question** | « où va-t-on, où en est-on ? » | « qu'a-t-on décidé/appris/bloqué ? » |

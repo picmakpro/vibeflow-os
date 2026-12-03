@@ -15,7 +15,7 @@ dialogue direct), pas un sous-agent qui répond puis disparaît. C'est ce que pr
 
 ## Le pattern (DRY — source de vérité = le fichier agent)
 
-`.opencode/commands/<agent>.md` :
+`.claude/commands/<agent>.md` :
 
 ```markdown
 ---
@@ -27,12 +27,12 @@ Adopte intégralement le rôle, les contraintes et le protocole de l'agent **<ag
 et tiens ce rôle pour le reste de CETTE session — dans la **fenêtre principale**, **sans** déléguer
 à un sous-agent Task. Tu *es* cet agent pour la suite de l'échange.
 
-@.opencode/agents/<agent>.md
+@.claude/agents/<agent>.md
 
 Demande de l'utilisateur : $ARGUMENTS
 ```
 
-`@.opencode/agents/<agent>.md` est **inliné au runtime** : aucune duplication de contenu, le fichier agent
+`@.claude/agents/<agent>.md` est **inliné au runtime** : aucune duplication de contenu, le fichier agent
 reste l'unique source de vérité. Modifier l'agent → la commande reflète le changement automatiquement.
 
 ## Génération

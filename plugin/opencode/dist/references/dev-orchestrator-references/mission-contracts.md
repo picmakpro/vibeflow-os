@@ -541,7 +541,7 @@ Résolution — un script livré, jamais un chemin en dur ni un nom nu (D1) : `"
 des workflows amont, absente du bash d'un agent (issue #47). Forme **dérivée**, pas reprise telle
 quelle, de `gsd-core/workflows/_runtime-launcher.snippet.sh` (gsd-core 1.9.0 ; divergences en D5).
 Cascade, premier existant parmi : (1) `$GSD_TOOLS` (variable non vide ET fichier régulier existant) ; (2)
-`./.opencode/gsd-core/bin/gsd-tools.cjs` (scope projet) ; (3)
+`./.claude/gsd-core/bin/gsd-tools.cjs` (scope projet) ; (3)
 `${OPENCODE_CONFIG_DIR:-$HOME/.config/opencode}/gsd-core/bin/gsd-tools.cjs` (scope user) ; (4) `command -v
 gsd-tools` en dernier. Les arguments sont transmis tels quels (`--ws <nom>` compris). Sortie : le
 code de l'outil s'il a tourné ; **64 = défaut d'outillage** (aucun candidat, ou `node` absent), avec
@@ -571,10 +571,10 @@ sont installées, le manager (shell) et `dag.sh` (Python) peuvent donc résoudre
 différents pour « la même » cascade — aucun des deux ordres n'est corrigé ici, seule la divergence
 est actée ; (c) ce document n'écrit jamais dans `CLAUDE_ENV_FILE` ; (d) **aucun candidat dérivé
 d'une racine de dépôt** (`git rev-parse --show-toplevel`, `pwd`, ou toute variable qui en hérite,
-p. ex. l'ancien `_GSD_ROOT`), **sauf le `.opencode/gsd-core` du lab, accepté** (borné : même
-frontière de confiance que `./.opencode/scripts`, que le manager exécute déjà via `$S` ; sans lui, un
+p. ex. l'ancien `_GSD_ROOT`), **sauf le `.claude/gsd-core` du lab, accepté** (borné : même
+frontière de confiance que `./.claude/scripts`, que le manager exécute déjà via `$S` ; sans lui, un
 lab en scope projet n'a aucune résolution et la mission ne peut jamais démarrer ; ancré au CWD, sans
-`git rev-parse` ni repli) — la racine **nue** `<racine>/gsd-core` (sans `.opencode/`) reste exclue : un tel candidat résout un chemin **tracké dans l'arbre de travail
+`git rev-parse` ni repli) — la racine **nue** `<racine>/gsd-core` (sans `.claude/`) reste exclue : un tel candidat résout un chemin **tracké dans l'arbre de travail
 courant**, donc posable par quiconque peut y écrire un fichier (checkout d'une branche ou d'une PR
 hostile). `git rev-parse --show-toplevel` n'est **pas** une frontière de confiance : c'est un autre
 chemin dérivé de l'endroit où l'on se trouve, et son repli `|| pwd` retombait littéralement sur le

@@ -109,7 +109,7 @@ Voir `references/claude-code-runtime.md`.
 ```json
 {
   "axis": "hooks",
-  "settings_files": [".opencode/settings.json", ".opencode/settings.local.json"],
+  "settings_files": [".claude/settings.json", ".claude/settings.local.json"],
   "json_valid": true,
   "hooks_count": 5,
   "events_used": ["SessionStart", "SessionEnd", "PostToolUse"],
@@ -129,10 +129,10 @@ Voir `references/hooks-contract.md`.
 
 ### Verifications
 
-- Tous les `.opencode/scripts/*.sh` passent `bash -n` (syntaxe)
+- Tous les `${VF_OPENCODE_ROOT}/dist/scripts/*.sh` passent `bash -n` (syntaxe)
 - Tous les scripts a shebang (`#!`, BOM UTF-8 toléré) sont executables (`-x`) ; une lib sourcee (sans shebang) n'a pas a l'etre : elle est listee a part (`libs_sourced_files`), jamais comptee muette. Invariant : `scripts_total` = `scripts_shebang` + `libs_sourced`
 - Toutes les dependencies binaires sont presentes (jq, python3, awk, sed, grep)
-- Si une suite de tests existe (`.opencode/scripts/tests/test-*.sh`), elle est lancee et doit passer
+- Si une suite de tests existe (`${VF_OPENCODE_ROOT}/dist/scripts/tests/test-*.sh`), elle est lancee et doit passer
 
 ### Output
 
@@ -163,7 +163,7 @@ Voir `references/scripts-integrity.md`.
 
 ### Principe
 
-A chaque audit complet, le skill ecrit un snapshot date dans `.opencode/INFRASTRUCTURE_SNAPSHOT.md` :
+A chaque audit complet, le skill ecrit un snapshot date dans `.claude/INFRASTRUCTURE_SNAPSHOT.md` :
 
 - Version Claude Code
 - Liste des hooks events disponibles (lus depuis la doc / probes)
@@ -214,7 +214,7 @@ Le trigger `/vf-audit` peut inclure une etape "Audit infrastructure" :
   "matcher": "startup",
   "hooks": [{
     "type": "command",
-    "command": "test -x .opencode/scripts/audit-infra.sh && .opencode/scripts/audit-infra.sh --quick --if-older-than=14d --hook || true"
+    "command": "test -x ${VF_OPENCODE_ROOT}/dist/scripts/audit-infra.sh && ${VF_OPENCODE_ROOT}/dist/scripts/audit-infra.sh --quick --if-older-than=14d --hook || true"
   }]
 }]
 ```
@@ -256,9 +256,9 @@ Le flag `--if-older-than=14d` evite de lancer l'audit a chaque session (cher). L
 
 ## Pre-requis installation
 
-1. `.opencode/scripts/audit-infra.sh` executable
-2. `.opencode/scripts/known-versions.txt` (whitelist versions Claude Code)
-3. `.opencode/INFRASTRUCTURE_SNAPSHOT.md` cree au premier audit
+1. `${VF_OPENCODE_ROOT}/dist/scripts/audit-infra.sh` executable
+2. `${VF_OPENCODE_ROOT}/dist/scripts/known-versions.txt` (whitelist versions Claude Code)
+3. `.claude/INFRASTRUCTURE_SNAPSHOT.md` cree au premier audit
 4. Hook SessionStart `--if-older-than=14d` configure (optionnel)
 5. Skills `consolidator` et `claude-code-guide` recommandes pour cross-checks
 

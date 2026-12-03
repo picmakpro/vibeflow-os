@@ -24,26 +24,27 @@ const loaded = loadRules(RULES_JSON);
 const rw = compileRewriter(loaded);
 const one = (s) => rw.rewriteLine(s);
 
-test('R2 avant R4 : la mémoire d\'agent est conservée, le reste de .claude/ est réécrit', () => {
+test('OC-D-21 : la mémoire d\'agent (donnée) est conservée, les scripts (actifs) passent par la racine du plugin', () => {
   assert.equal(
     one('voir .claude/agent-memory/vf-coder/MEMORY.md et .claude/scripts/x.sh'),
-    'voir .claude/agent-memory/vf-coder/MEMORY.md et .opencode/scripts/x.sh',
+    'voir .claude/agent-memory/vf-coder/MEMORY.md et ${VF_OPENCODE_ROOT}/dist/scripts/x.sh',
   );
 });
 
-test('preuve que l\'ordre compte : R4 avant R2 change la sortie', () => {
+test('preuve que l\'ordre compte : R4b avant R4a change la sortie (donnée du dossier des scripts)', () => {
   const swapped = loaded.rules.slice();
-  const i2 = swapped.findIndex((r) => r.id === 'R2');
-  const i4 = swapped.findIndex((r) => r.id === 'R4');
-  [swapped[i2], swapped[i4]] = [swapped[i4], swapped[i2]];
-  const s = 'voir .claude/agent-memory/vf-coder/MEMORY.md';
+  const ia = swapped.findIndex((r) => r.id === 'R4a');
+  const ib = swapped.findIndex((r) => r.id === 'R4b');
+  [swapped[ia], swapped[ib]] = [swapped[ib], swapped[ia]];
+  const s = 'liste : .claude/scripts/archive.allowlist';
+  assert.equal(one(s), s);
   assert.notEqual(compileRewriter(swapped).rewriteLine(s), one(s));
 });
 
 test('R1 : références de module', () => {
   assert.equal(
     one('.claude/agents/conductor-references/team-kernel.md'),
-    '.opencode/references/conductor-references/team-kernel.md',
+    '${VF_OPENCODE_ROOT}/dist/references/conductor-references/team-kernel.md',
   );
 });
 
@@ -101,11 +102,11 @@ test('une sortie n\'est pas ré-écrite : balayage unique', () => {
 });
 
 test('rewriteText : nombre de lignes conservé, ligne protégée identique', () => {
-  const text = 'a .claude/x\nb .claude/y\n\nc AskUserQuestion\n';
+  const text = 'a .claude/scripts/x\nb .claude/scripts/y\n\nc AskUserQuestion\n';
   const out = rewriteText(text, rw, new Set([1]));
-  assert.equal(out, 'a .opencode/x\nb .claude/y\n\nc question\n');
+  assert.equal(out, 'a ${VF_OPENCODE_ROOT}/dist/scripts/x\nb .claude/scripts/y\n\nc question\n');
   assert.equal(out.split('\n').length, text.split('\n').length);
-  assert.equal(rewriteText(text, rw), 'a .opencode/x\nb .opencode/y\n\nc question\n');
+  assert.equal(rewriteText(text, rw), 'a ${VF_OPENCODE_ROOT}/dist/scripts/x\nb ${VF_OPENCODE_ROOT}/dist/scripts/y\n\nc question\n');
 });
 
 test('loadRules : refus nommés', () => {
@@ -155,6 +156,26 @@ test('findResiduals : .claude/ hors agent-memory, notices exclues, jetons triés
     { line: 3, tokens: ['.claude/', 'AskUserQuestion'] },
     { line: 10, tokens: ['.claude/'] },
   ]);
+});
+
+test('findResiduals avec les données du lab (OC-D-21) : une donnée n\'est pas un résidu, un actif non réécrit en est un', () => {
+  assert.ok(loaded.labData.length > 0);
+  const text = [
+    'donnée .claude/memory/DECISIONS.md et .claude/settings.json',
+    'actif oublié .claude/scripts/reindex.sh',
+    'actif oublié .claude/agents/conductor-references/x.md',
+    'actif oublié .claude/skills/consolidator/SKILL.md',
+    'donnée .claude/skills/mon-skill/SKILL.md et .claude/agents/mon-agent.md',
+    'dossier nu `.claude/` et candidat ./.claude/scripts/',
+    'inconnu .claude/nouveau-dossier/x',
+  ].join('\n');
+  assert.deepEqual(findResiduals(text, loaded.residualTokens, loaded.labData), [
+    { line: 2, tokens: ['.claude/'] },
+    { line: 3, tokens: ['.claude/'] },
+    { line: 4, tokens: ['.claude/'] },
+    { line: 7, tokens: ['.claude/'] },
+  ]);
+  assert.throws(() => loadRules({ rules: [], labData: ['('] }), /labData/);
 });
 
 test('validateExceptions : refus nommés et témoin vert', () => {

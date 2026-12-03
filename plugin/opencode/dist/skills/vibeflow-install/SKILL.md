@@ -180,10 +180,10 @@ correspondre à celui où les modules ont été posés (sinon l'engine cherche a
   portent la gouvernance et la mémoire du lab). Ils ne partent qu'avec une désinstallation complète
   (`uninstall --all`). Si l'utilisateur insiste, le prévenir de ce qu'il perd : l'orchestrateur méta
   pour `conductor`, les registres et les guards de capitalisation pour `consolidator` — les fichiers
-  déjà écrits dans `.opencode/memory/` restent, mais plus rien ne les tient.
+  déjà écrits dans `.claude/memory/` restent, mais plus rien ne les tient.
 - **Tout** :
   `VIBEFLOW_CACHE="$VIBEFLOW_CACHE" bash "$VIBEFLOW_CACHE/_internal/vibeflow-update.sh" --scope <s> uninstall --all`
-  (lit le registre `<scope>/.opencode/scripts/.vibeflow-installed` et retire chaque module : skills,
+  (lit le registre `<scope>/.claude/scripts/.vibeflow-installed` et retire chaque module : skills,
   agent + references D7, scripts et rules qui lui appartiennent ; backup automatique avant chaque
   retrait).
 

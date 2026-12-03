@@ -57,9 +57,9 @@ Deux gates de process, **enforcement > prose** (LRN-118 — cf. `reference/` axi
 
 ## Dépendances
 - Node.js / TypeScript (selon stack) · ESLint · `eslint-plugin-boundaries` · `madge` (ou `dependency-cruiser`).
-- `.opencode/scripts/check-file-size.sh` (gate de taille).
+- `${VF_OPENCODE_ROOT}/dist/scripts/check-file-size.sh` (gate de taille).
 
 ## Tests Spécifiques
-- `bash .opencode/scripts/check-file-size.sh --staged` (gate de taille sur fichiers indexés)
+- `bash ${VF_OPENCODE_ROOT}/dist/scripts/check-file-size.sh --staged` (gate de taille sur fichiers indexés)
 - `npx madge --circular src` (cycles d'import)
 - `npm run typecheck && npm run lint && npm test` (vérification 3 couches)

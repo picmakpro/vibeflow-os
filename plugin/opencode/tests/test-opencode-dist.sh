@@ -2,7 +2,7 @@
 # test-opencode-dist.sh — suite à mutations du gate de forme check-opencode-dist.sh (P90-D-13, OCED-10).
 # Pour chaque code de refus : copie de dist/, défaut injecté (aide mutate-dist.mjs), gate --dist <copie> → rc 1 et ligne
 # `REFUS <code> <chemin>` ; l'original reste vert. Codes : task, model, primaire (deux, aucun), primaire-lignes,
-# agent-lignes, steps, permission-effet (trois mutants), dispatch-role, hidden, contrat-fin, profondeur, skill-lignes, residu, exception-perimee, source-sans-cible,
+# agent-lignes, steps, permission-effet (trois mutants), dispatch-role, chemin-actif, chemin-donnee, hidden, contrat-fin, profondeur, skill-lignes, residu, exception-perimee, source-sans-cible,
 # cle-api (cinq fournisseurs). Mutant MUT-W : garde « node absent » qui rend 0. bash 3.2 ; jamais diff ni grep du PATH.
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -44,6 +44,8 @@ cas primaire-lignes primaire-lignes agents/vibeflow.md
 cas agent-lignes agent-lignes agents/vf-crafter.md
 cas steps steps agents/vf-design-judge.md
 cas dispatch-role dispatch-role references/conductor-references/team-kernel.md
+cas chemin-actif chemin-actif references/conductor-references/team-kernel.md
+cas chemin-donnee chemin-donnee skills/consolidator/references/archivage.md
 cas perm-edit-allow permission-effet agents/vf-reviewer.md
 cas perm-memoire-large permission-effet agents/vf-reviewer.md
 cas perm-memoire-autre permission-effet agents/vf-auditer.md

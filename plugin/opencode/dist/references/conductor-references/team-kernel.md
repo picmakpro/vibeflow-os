@@ -14,8 +14,8 @@ Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : 
 > pour être disponible dans tout lab. Le dev-orchestrator est l'**implémentation de référence** ;
 > l'équipe design est la première instanciation non-dev.
 >
-> Chargement on-demand. Chemin d'install : `.opencode/references/conductor-references/team-kernel.md`
-> (les scripts, eux, vivent à plat dans `.opencode/scripts/` comme tous les scripts de modules).
+> Chargement on-demand. Chemin d'install : `${VF_OPENCODE_ROOT}/dist/references/conductor-references/team-kernel.md`
+> (les scripts, eux, vivent à plat dans `${VF_OPENCODE_ROOT}/dist/scripts/` comme tous les scripts de modules).
 
 ---
 

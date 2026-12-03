@@ -25,7 +25,7 @@ Pour trancher n'importe quel geste : **est-ce que ça concerne un projet, ou le 
 | `PROJECT.md`, `ROADMAP.md`, `REQUIREMENTS.md`, `STATE.md`, `MILESTONES.md`, `phases/NN/*`, `config.json`, `codebase/` d'un projet dev | **GSD** |
 | Santé du `.planning/` d'un projet, learnings de phase, workstreams parallèles | **GSD** |
 | `INDEX.md` du lab, typage `deliverable`/`continuous`, `BOARD.md`, seuil d'autonomie, dette de planning | **planning-core** |
-| Promotion des décisions vers `.opencode/memory/` (pont mémoire) | **planning-core** |
+| Promotion des décisions vers `.claude/memory/` (pont mémoire) | **planning-core** |
 | Socle complet d'un lab **non-dev** | **planning-core** |
 | `Stop` guard bloquant (`guard-planning-updated.sh`) | **planning-core** — exception motivée |
 
@@ -49,7 +49,7 @@ brique GSD correspondante (directement, ou via l'agent `vibeflow/head` qui déte
 
 Les skills `gsd-*` sont l'interface directe du moteur de planning dev ; sur une intention ambiguë,
 l'agent `vibeflow/head` tranche via la carte canonique
-(chemin d'install D7 : `.opencode/references/dev-orchestrator-references/intent-routing.md`).
+(chemin d'install D7 : `${VF_OPENCODE_ROOT}/dist/references/dev-orchestrator-references/intent-routing.md`).
 
 ## Ce que `vf-planning` fait encore sur un lab dev
 
@@ -59,7 +59,7 @@ La **couche lab**, et rien d'autre :
 2. Typage des compartiments (`deliverable` / `continuous`) et application du seuil d'autonomie —
    voir `compartments.md`.
 3. Surface de la dette de planning (`detect-planning-debt.sh`).
-4. Pont mémoire vers `.opencode/memory/` — voir `bridge-memory.md`.
+4. Pont mémoire vers `.claude/memory/` — voir `bridge-memory.md`.
 
 Un compartiment dev reçoit son `.planning/` **écrit par GSD** (via `gsd-new-project` depuis ce
 compartiment). `vf-planning` ne pose jamais le tronc d'un projet de code.

@@ -10,7 +10,7 @@
 Un lab perd le fil entre deux sessions. La connaissance « où va-t-on, où en est-on, qu'a-t-on
 décidé et pourquoi » se dilue dans des conversations qui se dégradent, ou s'éparpille dans des docs
 qui dérivent. Ce n'est pas un problème de *mémoire* (capitaliser le passé) — nos registres
-`.opencode/memory/` font déjà ça. C'est un problème de **planning** : tenir un **état présent + une
+`.claude/memory/` font déjà ça. C'est un problème de **planning** : tenir un **état présent + une
 intention future** reconstructibles depuis le disque.
 
 Le socle `.planning/` répond à ça avec une règle simple : **l'état vit dans des fichiers, pas dans la
@@ -60,7 +60,7 @@ justifie. **La rigueur est un curseur, pas un défaut maximal.**
 
 ## 5. Ne pas cannibaliser la mémoire
 
-`.planning/` (avant/présent) et `.opencode/memory/` (capitalisation/passé) sont **complémentaires**, pas
+`.planning/` (avant/présent) et `.claude/memory/` (capitalisation/passé) sont **complémentaires**, pas
 concurrents. Le pont est défini dans `bridge-memory.md`. Règle d'or : **une information a un seul
 propriétaire.** Les décisions structurantes *durables* vivent en DECISIONS (DEC-XXX) ; les décisions
 *courantes du projet* vivent dans `PROJECT.md` et remontent en mémoire quand elles deviennent

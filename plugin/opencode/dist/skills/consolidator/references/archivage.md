@@ -20,7 +20,7 @@ L'agent qui lit l'index voit alors un signal/bruit deteriore au fil du temps.
 |---------|--------------|----------------------|
 | C1 — Statut | `**Statut** :` dans body | `RESOLU`, `OBSOLETE`, `SUPERSEDED`, `Deprecee`, `Archivee`, `Rejetee`, `Differee` |
 | C2 — Age | Date entree | > 90 jours par defaut (configurable) |
-| C3 — Refs recentes | `grep -r "XXX-YYY" .opencode/memory/ITERATION_LOG.md` (5 dernieres sessions) | 0 occurrence |
+| C3 — Refs recentes | `grep -r "XXX-YYY" .claude/memory/ITERATION_LOG.md` (5 dernieres sessions) | 0 occurrence |
 
 Une entree archivable = `C1 AND C2 AND C3 = true`.
 
@@ -36,7 +36,7 @@ Le script `archive.sh` :
 ### Etape 2 — Deplacement
 
 Pour chaque candidat valide :
-1. Section body deplacee vers `.opencode/memory/archive/<registre>-archive.md`
+1. Section body deplacee vers `.claude/memory/archive/<registre>-archive.md`
 2. Ligne index mise a jour : `Statut: Archivee -> voir archive`
 3. Le `#Ligne` original devient inutile (l'entree n'est plus dans le fichier principal)
 4. Optionnel : reference croisee `archived_to: archive/learnings-archive.md#LRN-007`
@@ -51,7 +51,7 @@ Pour chaque candidat valide :
 "SessionEnd": [{
   "hooks": [{
     "type": "command",
-    "command": "test -x .opencode/scripts/archive.sh && .opencode/scripts/archive.sh --async --threshold-days=90",
+    "command": "test -x ${VF_OPENCODE_ROOT}/dist/scripts/archive.sh && ${VF_OPENCODE_ROOT}/dist/scripts/archive.sh --async --threshold-days=90",
     "async": true,
     "_comment": "ADR-032 pilier 2 — archivage non bloquant en fin de session"
   }]
@@ -61,7 +61,7 @@ Pour chaque candidat valide :
 ### Pourquoi async ?
 
 - Non-blocking : la session se ferme sans attendre
-- Si erreur ou conflit : pas de blocage user, juste log dans `.opencode/logs/archive.log`
+- Si erreur ou conflit : pas de blocage user, juste log dans `.claude/logs/archive.log`
 - Le script est idempotent : si interrompu, peut etre relance
 
 ### Pourquoi pas PreCompact ?
@@ -83,10 +83,10 @@ PreCompact est blocking et peut etre auto-trigger sans intervention user. Risque
 
 ### Liste blanche
 
-Le script supporte un fichier `.opencode/scripts/archive.allowlist` listant les IDs **a ne jamais archiver** (entrees fondatrices) :
+Le script supporte un fichier `.claude/scripts/archive.allowlist` listant les IDs **a ne jamais archiver** (entrees fondatrices) :
 
 ```
-# .opencode/scripts/archive.allowlist
+# .claude/scripts/archive.allowlist
 ADR-001
 ADR-005
 LRN-001
@@ -101,7 +101,7 @@ Les archives suivent la meme structure que les registres principaux :
 ```markdown
 # Archive — Learnings
 
-> Entrees deplacees depuis .opencode/memory/LEARNINGS.md
+> Entrees deplacees depuis .claude/memory/LEARNINGS.md
 > Une entree archivee n'est jamais supprimee.
 
 ## Index
@@ -122,7 +122,7 @@ Les archives suivent la meme structure que les registres principaux :
 Pour eviter les conflits entre sessions paralleles :
 
 ```bash
-LOCK=".opencode/memory/.lock"
+LOCK=".claude/memory/.lock"
 if [ -f "$LOCK" ] && [ $(($(date +%s) - $(stat -f %m "$LOCK"))) -lt 300 ]; then
   echo "archive.sh: lock active (< 5min), skip"
   exit 0
@@ -134,7 +134,7 @@ touch "$LOCK"
 
 ## Output
 
-`.opencode/logs/archive.log` (append-only) :
+`.claude/logs/archive.log` (append-only) :
 
 ```
 2026-05-23T18:42:01+02:00 [archive.sh] start (threshold=90j)

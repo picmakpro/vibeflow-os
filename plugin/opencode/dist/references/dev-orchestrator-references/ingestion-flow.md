@@ -24,7 +24,7 @@ Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : 
 
 L'agent appelle `discover-unintegrated-docs.sh` — en repo source :
 `plugin/dev-orchestrator/scripts/discover-unintegrated-docs.sh` ; en lab installé :
-`.opencode/scripts/discover-unintegrated-docs.sh` (même arborescence que les autres scripts du
+`${VF_OPENCODE_ROOT}/dist/scripts/discover-unintegrated-docs.sh` (même arborescence que les autres scripts du
 module). Le script répond au FAIT (ADR-055 §3) : il ne juge jamais si un document est une spec, un
 plan, un ADR ou une doc — il constate qu'un fichier existe sous `docs/superpowers/{specs,plans}/`
 et qu'aucun registre de planning ne le cite.

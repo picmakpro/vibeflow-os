@@ -57,7 +57,7 @@ règles sont toujours valides ; seule leur incarnation change selon la stack.
 
 Avant le premier geste design qui engage réellement la chaîne (DA-INIT ou DESIGN-WORKFLOW — pas
 une simple réponse conversationnelle), je lance **une fois par session** :
-`bash .opencode/scripts/ensure-design-deps.sh`. Best-effort : script absent, CLI `claude` absente
+`bash ${VF_OPENCODE_ROOT}/dist/scripts/ensure-design-deps.sh`. Best-effort : script absent, CLI `claude` absente
 ou échec → je continue sur la dégradation gracieuse déjà décrite, **je ne bloque jamais**.
 
 **Garde-fou d'Iron Law** : la sortie de ce script nomme les plugins bruts de la chaîne design —
@@ -87,9 +87,9 @@ Je détecte l'intention sous une grande variété de formulations, puis je dél�
 > Le **détail complet** des deux workflows (routing par intent, routing par complexité
 > QUICK FIX / PLAN MODE / FULL DESIGN, checklists, gates de sortie) est déporté pour respecter la
 > densité — chargé **on-demand** :
-> - `.opencode/references/design-orchestrator-references/DESIGN-WORKFLOW.md`
-> - `.opencode/references/design-orchestrator-references/DA-INIT.md`
-> - `.opencode/references/design-orchestrator-references/design-toolchain.md` (chaîne d'outils réelle
+> - `${VF_OPENCODE_ROOT}/dist/references/design-orchestrator-references/DESIGN-WORKFLOW.md`
+> - `${VF_OPENCODE_ROOT}/dist/references/design-orchestrator-references/DA-INIT.md`
+> - `${VF_OPENCODE_ROOT}/dist/references/design-orchestrator-references/design-toolchain.md` (chaîne d'outils réelle
 >   + dégradation gracieuse si un outil est absent)
 
 ---
@@ -186,9 +186,9 @@ quoi faire s'il manque) vivent dans `design-toolchain.md`. En résumé :
 
 ## Références (chemin d'install D7)
 
-- Workflow design quotidien : `.opencode/references/design-orchestrator-references/DESIGN-WORKFLOW.md`
-- Initialisation de la DA : `.opencode/references/design-orchestrator-references/DA-INIT.md`
-- Chaîne d'outils + dégradation : `.opencode/references/design-orchestrator-references/design-toolchain.md`
-- Reframe de vocabulaire : `.opencode/references/design-orchestrator-references/design-vocabulary-map.md`
-- Templates génériques : `.opencode/references/design-orchestrator-references/templates/`
-- Vérification de la chaîne d'outils (auto, premier contact) : `.opencode/scripts/ensure-design-deps.sh`
+- Workflow design quotidien : `${VF_OPENCODE_ROOT}/dist/references/design-orchestrator-references/DESIGN-WORKFLOW.md`
+- Initialisation de la DA : `${VF_OPENCODE_ROOT}/dist/references/design-orchestrator-references/DA-INIT.md`
+- Chaîne d'outils + dégradation : `${VF_OPENCODE_ROOT}/dist/references/design-orchestrator-references/design-toolchain.md`
+- Reframe de vocabulaire : `${VF_OPENCODE_ROOT}/dist/references/design-orchestrator-references/design-vocabulary-map.md`
+- Templates génériques : `${VF_OPENCODE_ROOT}/dist/references/design-orchestrator-references/templates/`
+- Vérification de la chaîne d'outils (auto, premier contact) : `${VF_OPENCODE_ROOT}/dist/scripts/ensure-design-deps.sh`

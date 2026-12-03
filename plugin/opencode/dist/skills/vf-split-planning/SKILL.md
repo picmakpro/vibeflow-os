@@ -22,16 +22,16 @@ sorties brutes des scripts ne sont JAMAIS recopiées à l'utilisateur, elles son
 
 ## Résolution des scripts
 
-Les scripts vivent dans `.opencode/scripts/` du lab s'il existe, sinon dans
+Les scripts vivent dans `${VF_OPENCODE_ROOT}/dist/scripts/` du lab s'il existe, sinon dans
 `${VF_OPENCODE_ROOT}/dist/scripts/` (même cascade que `vf-new-lab`). Ci-dessous, le chemin
-`.opencode/scripts/` désigne cette cascade.
+`${VF_OPENCODE_ROOT}/dist/scripts/` désigne cette cascade.
 
 ## Séquence
 
 ### 1. Précondition — lecture seule, par machine
 
 ```sh
-bash .opencode/scripts/check-planning-not-inflight.sh --path .
+bash ${VF_OPENCODE_ROOT}/dist/scripts/check-planning-not-inflight.sh --path .
 ```
 
 - rc 1 → une phase est en cours : dire « Une phase est en cours dans ce lab : je ne sépare pas le
@@ -77,7 +77,7 @@ Mode `plat` seulement : lire sur le disque si le lab est neuf ou déjà démarr�
 en lecture seule (aucune écriture), le même critère que lui, jamais deviné en prose ni dupliqué ici :
 
 ```sh
-bash .opencode/scripts/split-planning.sh --path . --lab-state
+bash ${VF_OPENCODE_ROOT}/dist/scripts/split-planning.sh --path . --lab-state
 ```
 
 - `neuf` (produit brut de l'initialisation : aucune des deux clés) → la seule question de l'étape 3
@@ -96,9 +96,9 @@ Le geste se fait sous le verrou de dépôt : jamais pendant un autre geste de d�
 registre des décisions, fichiers racine du planning).
 
 ```sh
-bash .opencode/scripts/driver-lock.sh acquire --depot --owner=vf-split-planning --step=partition
-bash .opencode/scripts/split-planning.sh --path . --name "<nom>"
-bash .opencode/scripts/driver-lock.sh release --owner=vf-split-planning
+bash ${VF_OPENCODE_ROOT}/dist/scripts/driver-lock.sh acquire --depot --owner=vf-split-planning --step=partition
+bash ${VF_OPENCODE_ROOT}/dist/scripts/split-planning.sh --path . --name "<nom>"
+bash ${VF_OPENCODE_ROOT}/dist/scripts/driver-lock.sh release --owner=vf-split-planning
 ```
 
 `acquired:false` (`held`, `legacy-lock-held`, `stale-requires-takeover`) → dire « Un autre geste est en

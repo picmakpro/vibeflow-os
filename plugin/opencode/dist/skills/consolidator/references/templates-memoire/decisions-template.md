@@ -4,12 +4,12 @@
   (module `reference`, hors baseline — la doctrine vit là-bas). Le consolidator embarque cette
   copie parce qu'il possède la machinerie des registres (check-registres.sh, reindex.sh) et fait
   partie de la baseline : c'est CE fichier qui est POSÉ dans le lab, sous
-  `.opencode/skills/consolidator/references/templates-memoire/`.
+  `${VF_OPENCODE_ROOT}/dist/skills/consolidator/references/templates-memoire/`.
   Toute évolution de fond se fait côté reference PUIS se répercute ici (index normalisé v2).
 -->
 # Template : Registre des Décisions
 
-> Fichier cible : `.opencode/memory/DECISIONS.md`
+> Fichier cible : `.claude/memory/DECISIONS.md`
 > Source : VibeFlow Core — Registre 1 (DECISIONS)
 > Scalabilite : ADR-009 — Index + Archive + Rotation aux Jalons
 
@@ -24,10 +24,10 @@ Regles de l'index :
 - `#Ligne` = numero de ligne du header `## DEC-XXX :` dans le corps du fichier
 - `Resume` ≤ 80 caracteres
 - Tri par date decroissante (la plus recente en haut)
-- **Index maintenu par la machine** : `bash .opencode/scripts/reindex.sh --register=DECISIONS --apply` — ne jamais rediger l'index a la main.
+- **Index maintenu par la machine** : `bash ${VF_OPENCODE_ROOT}/dist/scripts/reindex.sh --register=DECISIONS --apply` — ne jamais rediger l'index a la main.
 
 ### Archivage
-Quand une decision est depreciee ou supersedee, la deplacer dans `.opencode/memory/archive/decisions-archive.md` et mettre a jour l'index (Resume → `Archivee → voir archive`).
+Quand une decision est depreciee ou supersedee, la deplacer dans `.claude/memory/archive/decisions-archive.md` et mettre a jour l'index (Resume → `Archivee → voir archive`).
 
 ### Rotation aux jalons
 A chaque jalon majeur (fin MVP, V2, etc.) : passer en revue toutes les decisions, archiver celles qui ne sont plus operationnellement pertinentes, conserver celles encore actives.
@@ -72,4 +72,4 @@ A chaque jalon majeur (fin MVP, V2, etc.) : passer en revue toutes les decisions
 - [Fichiers/modules concernes]
 
 ### Rules Associees
-- [.opencode/rules/ impactees]
+- [.claude/rules/ impactees]

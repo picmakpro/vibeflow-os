@@ -22,7 +22,7 @@ séparée**, au format frontmatter natif Claude Code, versionnée dans le lab.
 ## 2. Arborescence
 
 ```
-.opencode/memory/knowledge/
+.claude/memory/knowledge/
   MEMORY.md      # index humain : - [Titre](slug.md) — accroche
   <slug>.md      # une entrée = un fait (frontmatter + corps)
   archive/       # entrées superseded (conservées)
@@ -83,7 +83,7 @@ decay-pass.sh --apply                    # réécrit les actifs + archive les su
 decay-pass.sh --apply --today=2026-07-22 # date figée (tests déterministes)
 ```
 
-Variables : `KNOWLEDGE_DIR` (défaut `.opencode/memory/knowledge`), `VF_DECAY_REVIEW_THRESHOLD` (0.2),
+Variables : `KNOWLEDGE_DIR` (défaut `.claude/memory/knowledge`), `VF_DECAY_REVIEW_THRESHOLD` (0.2),
 `VF_BACKUP_KEEP` (3). Si le dossier `knowledge/` n'existe pas → no-op silencieux (JSON `present:false`).
 
 **Batch, pas par-tour** : Claude Code n'expose pas de hook par-tour fiable ; la passe tourne au

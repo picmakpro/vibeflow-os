@@ -54,10 +54,17 @@ modules à agents sous `dist/references/<module>-references/` ; quatre rôles co
 
 ## Contrat avec les Phases 91 et 92
 
-`dist/{agents,skills,commands}` sont enregistrés par le plugin ; `dist/scripts` et `dist/references` sont matérialisés
-sous `<racine>/.opencode/` (idempotent, par empreinte) ; `VF_OPENCODE_ROOT` = dossier du plugin (alias `VF_PLUGIN_ROOT`,
-`VF_RUNTIME=opencode`) ; `OPENCODE_SESSION_ID` (OC-D-19) remplace l'identifiant de session Claude dans les textes ;
-`experimental.subagent_depth: 2` est posé en Phase 92.
+`dist/{agents,skills,commands}` sont enregistrés par le plugin ; `dist/scripts` et `dist/references` restent **dans le
+dossier du plugin**, aucune copie n'est faite sous `.opencode/` (OC-D-21, P91-D-17) : les textes générés désignent les
+actifs du plugin (scripts, références, gabarits) par `${VF_OPENCODE_ROOT}/dist/scripts/…` et
+`${VF_OPENCODE_ROOT}/dist/references/…`. `VF_OPENCODE_ROOT` = dossier du plugin (alias `VF_PLUGIN_ROOT`,
+`VF_RUNTIME=opencode`), posé par le plugin dans les shells ; le hook de contexte donne la racine absolue aux lectures
+d'agent. Les **données du lab** (`.claude/memory`, `.claude/agent-memory`, `.claude/scripts/archive.allowlist`,
+`.claude/rules`, `.claude/settings.json`…) gardent le chemin que lisent les 88 scripts copiés octet pour octet : le
+générateur ne réécrit `.claude/` que pour les chemins d'actifs (`R1`, `R4b`, `R4c`), jamais pour une donnée (`R4a`
+protège les trois fichiers de données rangés dans le dossier des scripts). Un chemin préfixé (`./.claude/scripts`)
+désigne le dossier de scripts du lab, candidat d'une cascade : laissé tel quel. `OPENCODE_SESSION_ID` (OC-D-19)
+remplace l'identifiant de session Claude dans les textes ; `experimental.subagent_depth: 2` est posé en Phase 92.
 
 ## Limites déclarées
 
@@ -79,15 +86,18 @@ gate de dérive rougit sinon.
 - `bash plugin/opencode/scripts/check-opencode-drift.sh` (`npm --prefix plugin/opencode run check:drift`) : la sortie du
   générateur égale `dist/`, octet et mode ; codes 0 vert, 1 dérive (`DERIVE <chemin>`), 2 usage, 3 indéterminé.
 - `bash plugin/opencode/scripts/check-opencode-dist.sh` (`npm --prefix plugin/opencode run check:dist`) : forme de `dist/` ;
-  16 refus nommés (`task`, `model`, `primaire`, `primaire-lignes`, `agent-lignes`, `steps`, `hidden`, `contrat-fin`,
-  `profondeur`, `skill-lignes`, `permission-effet`, `dispatch-role`, `residu`, `exception-perimee`, `source-sans-cible`, `cle-api`),
+  18 refus nommés (`task`, `model`, `primaire`, `primaire-lignes`, `agent-lignes`, `steps`, `hidden`, `contrat-fin`,
+  `profondeur`, `skill-lignes`, `permission-effet`, `dispatch-role`, `chemin-actif`, `chemin-donnee`, `residu`, `exception-perimee`, `source-sans-cible`, `cle-api`),
   lignes `REFUS <code> <chemin> — <détail>` ; mêmes codes de sortie. `permission-effet` relit les permissions écrites
   dans `dist/agents/*.md`, évalue leur **effet final** (dernière règle gagnante) sur un univers d'actions et de
   ressources et le compare à l'effet attendu depuis la source : un juge (`disallowedTools: Write, Edit`) refuse
   `edit` partout, l'autorise sur son seul dossier mémoire `.claude/agent-memory/<id>/**` et le refuse sur celui d'un
   autre agent. `dispatch-role` refuse tout `subagent(vibeflow)` ou `subagent(<rôle composé>)` dans les textes : un rôle composé
   (`vibeflow/head`, `vibeflow/dev-manager`, `vibeflow/design-head`, `vibeflow/design-manager`) est une bascule de rôle du
-  primaire, jamais un agent à lancer.
+  primaire, jamais un agent à lancer. `chemin-actif` refuse `.opencode/scripts`, `.opencode/references` et
+  `.opencode/memory` dans les textes ; `chemin-donnee` exige que tout chemin cité pour `archive.allowlist` soit celui que
+  lit `dist/scripts/archive.sh` (et refuse si ce chemin par défaut est illisible : jamais un vert par une vérification
+  plus faible).
 - `bash plugin/conductor/scripts/check-artifact-fidelity.sh --target opencode <artefact.md>` : verdict par champ sur la
   conversion réelle ; exit 1 `description DIVERGENTE` si la description source diffère de son homologue de `dist/`, exit 3
   si l'artefact est hors périmètre ou composé.

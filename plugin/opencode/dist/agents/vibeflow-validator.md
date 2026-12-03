@@ -60,7 +60,7 @@ L'ampleur de l'audit suit le **profil de rigueur** du lab (audit 2026-07-25) :
 Délègue à `infrastructure-audit` (skill chargé via frontmatter).
 
 ```
-.opencode/scripts/audit-infra.sh
+${VF_OPENCODE_ROOT}/dist/scripts/audit-infra.sh
 ```
 
 Vérifie :
@@ -75,18 +75,18 @@ Vérifie :
 
 Exécute les vérifications déterministes directement (le script est la preuve) :
 
-- **Conformité agents** : `bash .opencode/scripts/check-agents.sh --strict` (description + model +
+- **Conformité agents** : `bash ${VF_OPENCODE_ROOT}/dist/scripts/check-agents.sh --strict` (description + model +
   memory + densité, ADR-044).
-- **Densité ADR-029** : tous les `.opencode/agents/*.md` ≤ 300 lignes, tous les
-  `.opencode/skills/*/SKILL.md` ≤ 500 lignes (`wc -l`), bootstrap SessionStart ≤ 2000 tokens.
+- **Densité ADR-029** : tous les `.claude/agents/*.md` ≤ 300 lignes, tous les
+  `.claude/skills/*/SKILL.md` ≤ 500 lignes (`wc -l`), bootstrap SessionStart ≤ 2000 tokens.
 
 **Conformité recherche-doc avant debug (ADR-045)** — exécute le lint déterministe :
 
 ```
-bash .opencode/scripts/check-debug-research.sh
+bash ${VF_OPENCODE_ROOT}/dist/scripts/check-debug-research.sh
 ```
 
-Il repère les briques de dépannage du lab (`.opencode/skills/*/SKILL.md` + `.opencode/agents/*.md` dont
+Il repère les briques de dépannage du lab (`.claude/skills/*/SKILL.md` + `.claude/agents/*.md` dont
 le name/description matche `debug|diagnos|dépannage|crash|stack trace`) et vérifie que chacune porte
 une **phase de recherche documentaire avant le fix** (renvoi à `doc-research-before-debug`,
 heading « Recherche documentaire », ou mention `context7`). Un `✗` = brique debug qui part en
@@ -107,10 +107,10 @@ Délègue séquentiellement :
    lien mort, registre non indexé.
 2. `consolidator` mode `--audit` (4 piliers : index/archive/fusion/promotion)
 3. **Dette de planning (8e signal)** — si `planning-core` est installé et le lab a des compartiments :
-   `bash .opencode/scripts/detect-planning-debt.sh --root projects` (advisory). Signale les compartiments
+   `bash ${VF_OPENCODE_ROOT}/dist/scripts/detect-planning-debt.sh --root projects` (advisory). Signale les compartiments
    actifs sans plan au-dessus du seuil d'autonomie → proposer typage + `/vf-planning`.
 4. **Drift carte↔disque (9e signal)** — script du module conductor (mandatory) :
-   `bash .opencode/scripts/check-map-drift.sh --path .` (advisory). Remonte dans la dette
+   `bash ${VF_OPENCODE_ROOT}/dist/scripts/check-map-drift.sh --path .` (advisory). Remonte dans la dette
    consolidée, propose une correction manuelle, jamais ne corrige (ADR-031).
 
 Sortie : liste consolidée de la dette (par sévérité).
@@ -220,7 +220,7 @@ Prochain audit recommandé : à la prochaine release/gros jalon (lab solo) ; YYY
 
 Si je détecte que le lab est désaligné avec la méthodologie de référence (vibeflow-os mis à jour avec breaking changes) :
 
-1. Comparer le registre `.opencode/scripts/.vibeflow-installed` (`module=version`) aux versions du cache plugin
+1. Comparer le registre `.claude/scripts/.vibeflow-installed` (`module=version`) aux versions du cache plugin
 2. Si modules out-of-date : proposer `/vf-update` (changelog + validation humaine)
 3. Re-lancer audit complet après update
 

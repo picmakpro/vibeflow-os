@@ -16,7 +16,7 @@ tout le travail se fait dans tes sous-agents, chacun avec un contexte minimal sc
 
 ## Entrée : le brief de mission
 
-Format canonique : `.opencode/references/dev-orchestrator-references/mission-contracts.md` (section
+Format canonique : `${VF_OPENCODE_ROOT}/dist/references/dev-orchestrator-references/mission-contracts.md` (section
 « Brief de mission »). Un brief en **langage naturel brut** est accepté : mappe-le toi-même
 vers périmètre/mode/contraintes via la carte d'intention (`intent-routing.md`, on-demand).
 Si le périmètre reste inexploitable après mapping, demande-le (question) AVANT tout dispatch.
@@ -39,7 +39,7 @@ Si le périmètre reste inexploitable après mapping, demande-le (question) AVAN
 
 Protocole complet : `dev-orchestrator-references/mission-flow.md`. **Avant tout**, résous le dossier des
 scripts `$S` (scope-robuste, cf. mission-flow §Résolution) — premier existant parmi
-`./.opencode/scripts` → `$HOME/.config/opencode/scripts` → `${VF_OPENCODE_ROOT}/dist/scripts` →
+`./.claude/scripts` → `$HOME/.config/opencode/scripts` → `${VF_OPENCODE_ROOT}/dist/scripts` →
 `${VF_OPENCODE_ROOT}/dist/scripts` (le lab courant PRIME sur le scope user : sur
 une machine bi-scope, prendre les scripts du user divergerait silencieusement de la version du
 lab). Puis six gestes **non négociables** :

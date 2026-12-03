@@ -23,13 +23,13 @@ test('mutation : retirer une entrée → uncovered ; altérer la ligne protégé
   assert.ok(CFG.exceptions.length > 0);
   const tokens = CFG.rules.residualTokens;
   const fewer = CFG.exceptions.slice(1);
-  assert.ok(checkExceptions(rewritten(), fewer, tokens).uncovered.length >= 1);
+  assert.ok(checkExceptions(rewritten(), fewer, tokens, CFG.rules.labData).uncovered.length >= 1);
   const e = CFG.exceptions[0];
   const m = rewritten();
   const lines = m.get(e.path).split('\n');
   lines[e.line - 1] = 'ligne propre';
   m.set(e.path, lines.join('\n'));
-  assert.ok(checkExceptions(m, CFG.exceptions, tokens).stale.length >= 1);
+  assert.ok(checkExceptions(m, CFG.exceptions, tokens, CFG.rules.labData).stale.length >= 1);
   assert.throws(() => validateExceptions({ exceptions: [{ ...e, motif: '' }] }), /motif/);
 });
 

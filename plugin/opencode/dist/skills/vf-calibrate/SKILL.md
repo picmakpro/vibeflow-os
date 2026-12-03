@@ -52,15 +52,15 @@ voit que le framework a bougé et son lab se recalibre*.
 ### 1. Détecter l'écart
 
 ```sh
-.opencode/scripts/framework-version.sh drift
+${VF_OPENCODE_ROOT}/dist/scripts/framework-version.sh drift
 ```
 
 `drift` rend deux constats indépendants (rc 1 si l'un des deux signale un retard) :
-- **Mise à jour** : chaque module du registre du lab (`.opencode/scripts/.vibeflow-installed`) est comparé
+- **Mise à jour** : chaque module du registre du lab (`.claude/scripts/.vibeflow-installed`) est comparé
   au cache du plugin (`<cache>/<module>/VERSION`). `RETARD (plugin X) : conductor a → b …` → le lab n'a
   pas reçu la dernière version : proposer **`/vf-update`** d'abord, puis reprendre ici. Cache
   introuvable → *indéterminé* (jamais « à jour »).
-- **Calibration** : la version stampée dans le lab (`.opencode/.vibeflow-framework-version`) est comparée
+- **Calibration** : la version stampée dans le lab (`.claude/.vibeflow-framework-version`) est comparée
   à celle du registre (`conductor=`). `RETARD : lab en a, framework en b` → le lab a été mis à jour
   depuis sa dernière calibration : poursuivre aux étapes 2-3.
 - **À jour** (les deux) → rien à faire (le confirmer). Retard mineur (PATCH/MINOR) → modules à
@@ -104,17 +104,17 @@ Pour les changements **structure/doctrine**, produire un plan explicite :
    idempotente sur les agents flaggés `vf-mcp-consumer` (allowlist large) ou porteurs de
    `vf-mcp-tools` (allowlist nommée, ex. `vf-reviewer`) :
    ```sh
-   .opencode/scripts/inject-mcp-tools.sh --target .opencode/agents --mcp-json ./.mcp.json
+   ${VF_OPENCODE_ROOT}/dist/scripts/inject-mcp-tools.sh --target .claude/agents --mcp-json ./.mcp.json
    ```
    Le scope global (`--claude-json`, défaut `$HOME/.claude.json`) est lu automatiquement en plus —
    aucun flag supplémentaire requis dans l'appel ci-dessus, sauf pour cibler un fichier de test.
-   Et, si GSD est présent, ré-affirmer aussi `gsd-executor` (relancer `.opencode/scripts/ensure-deps.sh` suffit — il
-   appelle le patch, ou directement `.opencode/scripts/inject-mcp-tools.sh --target ~/.config/opencode/agents/gsd-executor.md
+   Et, si GSD est présent, ré-affirmer aussi `gsd-executor` (relancer `${VF_OPENCODE_ROOT}/dist/scripts/ensure-deps.sh` suffit — il
+   appelle le patch, ou directement `${VF_OPENCODE_ROOT}/dist/scripts/inject-mcp-tools.sh --target ~/.config/opencode/agents/gsd-executor.md
    --mcp-json ./.mcp.json --force`). **Redémarrage de Claude Code requis** ensuite : le `tools:` des
    agents est lu au démarrage de session.
 4. Appliquer la migration structurelle validée (déléguer au migrateur / `software-architecture`
    `/restructure` si réorganisation de fichiers).
-5. **Re-stamper** la version framework : `bash .opencode/scripts/framework-version.sh stamp`.
+5. **Re-stamper** la version framework : `bash ${VF_OPENCODE_ROOT}/dist/scripts/framework-version.sh stamp`.
 6. **Re-auditer** : déléguer à `vibeflow-validator` (5 phases) pour confirmer l'alignement.
 
 ### 5. Synthèse
@@ -125,7 +125,7 @@ Rapport court : ce qui a été migré, ce qui reste, prochain audit conseillé.
 
 ## Surfaçage à l'ouverture de session (opt-in)
 
-`.opencode/scripts/framework-version.sh drift --quiet` est conçu pour un **hook SessionStart opt-in** : il
+`${VF_OPENCODE_ROOT}/dist/scripts/framework-version.sh drift --quiet` est conçu pour un **hook SessionStart opt-in** : il
 signale *« le lab a du retard sur le plugin, lance /vf-update »* ou *« le framework a pris de l'avance, lance /vf-calibrate »* sans rien forcer (`|| true`,
 jamais bloquant). Wiring documenté dans `references/migration-playbook.md` — **jamais auto-injecté**
 dans `settings.json` (respect du principe « zéro hook imposé »).
@@ -140,7 +140,7 @@ dans `settings.json` (respect du principe « zéro hook imposé »).
 ### 1. Détecter l'opportunité
 
 ```sh
-.opencode/scripts/runtime-registry.sh list-installed
+${VF_OPENCODE_ROOT}/dist/scripts/runtime-registry.sh list-installed
 ```
 
 vs le runtime réellement détecté sur CE poste (`runtime-cli-dispatch.sh`, lot 2 RUNT-01). Si le
@@ -151,7 +151,7 @@ poste porte un runtime ABSENT de `installed`, c'est une opportunité de coexiste
 
 ```sh
 VIBEFLOW_CACHE="${VF_OPENCODE_ROOT}" bash "${VF_OPENCODE_ROOT}/_internal/vibeflow-update.sh" --target <chemin dédié> install --all
-.opencode/scripts/runtime-registry.sh set-active <nouveau> --confirmed
+${VF_OPENCODE_ROOT}/dist/scripts/runtime-registry.sh set-active <nouveau> --confirmed
 ```
 
 `--target` pose le lab sous une cible **séparée** pour le nouveau runtime (réutilise l'injection de
@@ -164,7 +164,7 @@ Trois étapes dans cet ordre, **jamais une seule sautée** :
 
 1. **Dry-run** — montré à l'utilisateur avant toute écriture :
    ```sh
-   .opencode/scripts/runtime-registry.sh set-active <nouveau> --dry-run
+   ${VF_OPENCODE_ROOT}/dist/scripts/runtime-registry.sh set-active <nouveau> --dry-run
    VIBEFLOW_CACHE="${VF_OPENCODE_ROOT}" bash "${VF_OPENCODE_ROOT}/_internal/vibeflow-update.sh" --target <cible> --dry-run update --all
    ```
 2. **Confirmation** — attendre le feu vert explicite de l'utilisateur (ADR-031, comme l'étape 3 de
@@ -172,13 +172,13 @@ Trois étapes dans cet ordre, **jamais une seule sautée** :
 3. **Écriture réelle** :
    ```sh
    VIBEFLOW_CACHE="${VF_OPENCODE_ROOT}" bash "${VF_OPENCODE_ROOT}/_internal/vibeflow-update.sh" --target <cible> update --all
-   .opencode/scripts/runtime-registry.sh set-active <nouveau> --confirmed
+   ${VF_OPENCODE_ROOT}/dist/scripts/runtime-registry.sh set-active <nouveau> --confirmed
    ```
 
 ### 4. Réversibilité — AVANT toute bascule réelle
 
 ```sh
-.opencode/scripts/verify-runtime-reversibility.sh --target <cible> --cache "${VF_OPENCODE_ROOT}"
+${VF_OPENCODE_ROOT}/dist/scripts/verify-runtime-reversibility.sh --target <cible> --cache "${VF_OPENCODE_ROOT}"
 ```
 
 Si la preuve échoue (exit non-zéro), **ARRÊTER** — ne jamais basculer sur une réversibilité non
@@ -189,7 +189,7 @@ prouvée. Le verdict compare des ENSEMBLES de fichiers (`comm -3`), jamais un co
 Un runtime coexistant sans gouvernance de hooks est déclaré par le gate de fidélité :
 
 ```sh
-.opencode/scripts/check-artifact-fidelity.sh --coexistence-report
+${VF_OPENCODE_ROOT}/dist/scripts/check-artifact-fidelity.sh --coexistence-report
 ```
 
 C'est la source de vérité de ce qui manque au runtime coexistant. **Relayer sa sortie telle
@@ -209,4 +209,4 @@ quelle** — jamais reformuler ce diagnostic dans ce skill.
 ## Références (on-demand)
 
 - `references/migration-playbook.md` — classification des changements + recettes de migration + wiring hook.
-- `.opencode/scripts/framework-version.sh` (matérialisé dans le lab à l'install) — current / recorded / stamp / drift.
+- `${VF_OPENCODE_ROOT}/dist/scripts/framework-version.sh` (matérialisé dans le lab à l'install) — current / recorded / stamp / drift.

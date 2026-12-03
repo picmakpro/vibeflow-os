@@ -25,7 +25,7 @@ skill-creator`), **dans un seul message à plusieurs tool-uses** pour qu'ils tou
 Chaque invocation reçoit **une** entrée du manifeste (nature + justification + critère de succès + nom cible).
 
 **Le prompt d'invocation DOIT injecter** (le template skill-creator n'est pas personnalisé à la volée) :
-- **destination forcée** `.opencode/skills/<nom>/` — nature META, **ignorer la distinction LIVRABLE**
+- **destination forcée** `.claude/skills/<nom>/` — nature META, **ignorer la distinction LIVRABLE**
   (Règle 4 du template skill-creator, sans objet dans un lab métier neuf) ;
 - **instruction d'escalade explicite** : « retourne dans ton message final à `vf-new-lab` la liste
   `skill créé → agents suggérés` » — **ne pas** compter sur le placeholder `[ORCHESTRATING_AGENT]`, qui
@@ -68,7 +68,7 @@ mis en backlog** — ne jamais tronquer en silence.
 `skill-creator` **n'attribue pas** les skills aux agents (sa Règle 1) : il produit le skill et
 **escalade**. C'est `vf-new-lab` (le conductor) qui, à la phase Assemblage, câble chaque skill créé
 dans le frontmatter `skills:` des agents métier pertinents. Donc :
-1. fan-out → N skills créés dans `.opencode/skills/` ;
+1. fan-out → N skills créés dans `.claude/skills/` ;
 2. conductor collecte les escalades d'attribution ;
 3. conductor câble `skills: [...]` dans les agents (phase Assemblage du SKILL.md).
 
@@ -76,7 +76,7 @@ dans le frontmatter `skills:` des agents métier pertinents. Donc :
 
 ## Sortie de la phase
 
-- N skills réels dans `.opencode/skills/<nom>/SKILL.md` (chacun ayant passé son eval).
+- N skills réels dans `.claude/skills/<nom>/SKILL.md` (chacun ayant passé son eval).
 - Manifeste mis à jour : P0 = ✅ créé / `[À RETRAVAILLER]` ; P1/P2 = backlog.
 - Liste d'attributions à câbler (consommée par l'Assemblage).
 - Les **procédures génératives** du manifeste → passent ensuite par le ficelage auditeurs

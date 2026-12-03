@@ -19,7 +19,11 @@ function cmp(a, b) {
 
 const BACKREF_RE = /(?:^|[^\\])(?:\\\\)*\\[1-9]/;
 
-// Valide le schéma (objet ou chaîne JSON) et rend { rules, noticeTriggers, residualTokens }.
+// Données du lab (OC-D-21) : un `.claude/` suivi d'un de ces motifs (sources de RegExp, ancrées au début du reste du
+// chemin) est une donnée lue par les scripts copiés, pas un résidu. Défaut historique : la mémoire d'agent.
+export const DEFAULT_LAB_DATA = Object.freeze(['agent-memory/']);
+
+// Valide le schéma (objet ou chaîne JSON) et rend { rules, noticeTriggers, residualTokens, labData }.
 export function loadRules(json) {
   const data = typeof json === 'string' ? JSON.parse(json) : json;
   if (!data || !Array.isArray(data.rules)) throw new Error('rewrite: rules.json sans tableau "rules"');
@@ -50,7 +54,15 @@ export function loadRules(json) {
     }
     return v.slice();
   };
-  return { rules, noticeTriggers: strs('noticeTriggers'), residualTokens: strs('residualTokens') };
+  const labData = data.labData === undefined ? DEFAULT_LAB_DATA.slice() : strs('labData');
+  for (const p of labData) {
+    try {
+      new RegExp(`^(?:${p})`);
+    } catch (e) {
+      throw new Error(`rewrite: labData "${p}" non compilable (${e.message})`);
+    }
+  }
+  return { rules, noticeTriggers: strs('noticeTriggers'), residualTokens: strs('residualTokens'), labData };
 }
 
 // Compile les règles (rapport de loadRules ou tableau de règles) en { rewriteLine(line) }.
@@ -140,11 +152,12 @@ function noticeLineSet(lines) {
   return skip;
 }
 
-// Résidus : [{ line (base 1), tokens (triés) }]. `.claude/` suivi de `agent-memory/` n'en est pas un ;
+// Résidus : [{ line (base 1), tokens (triés) }]. `.claude/` suivi d'une donnée du lab (labData) n'en est pas un ;
 // les blocs de notice (par construction déclarés) sont exclus.
-export function findResiduals(text, tokens) {
+export function findResiduals(text, tokens, labData = DEFAULT_LAB_DATA) {
   const lines = text.split('\n');
   const skip = noticeLineSet(lines);
+  const data = labData.map((p) => new RegExp(`^(?:${p})`));
   const out = [];
   for (let i = 0; i < lines.length; i += 1) {
     if (skip.has(i)) continue;
@@ -157,7 +170,8 @@ export function findResiduals(text, tokens) {
         for (;;) {
           const idx = line.indexOf('.claude/', from);
           if (idx === -1) break;
-          if (!line.startsWith('agent-memory/', idx + 8)) {
+          const rest = line.slice(idx + 8);
+          if (!data.some((re) => re.test(rest))) {
             found = true;
             break;
           }
@@ -198,12 +212,12 @@ export function validateExceptions(json) {
 }
 
 // Confronte les sorties (Map<distRel, texte>) aux exceptions : { uncovered, stale }, triés.
-export function checkExceptions(outputs, exceptions, tokens) {
+export function checkExceptions(outputs, exceptions, tokens, labData = DEFAULT_LAB_DATA) {
   const covers = (exc, res) => res.tokens.every((t) => exc.tokens.includes(t));
   const residualsByPath = new Map();
   const uncovered = [];
   for (const path of [...outputs.keys()].sort(cmp)) {
-    const res = findResiduals(outputs.get(path), tokens);
+    const res = findResiduals(outputs.get(path), tokens, labData);
     residualsByPath.set(path, res);
     for (const r of res) {
       const exc = exceptions.find((e) => e.path === path && e.line === r.line);

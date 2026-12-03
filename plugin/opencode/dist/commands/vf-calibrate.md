@@ -4,7 +4,7 @@ description: "Vérifie si le framework VibeFlow a évolué et recalibre/migre le
 
 Invoque le skill **`vf-calibrate`** (propagation d'update + migration) : $ARGUMENTS
 
-Le skill détecte l'écart de version framework ↔ lab (`.opencode/scripts/framework-version.sh drift`), lit ce qui a
+Le skill détecte l'écart de version framework ↔ lab (`${VF_OPENCODE_ROOT}/dist/scripts/framework-version.sh drift`), lit ce qui a
 changé (en distinguant bugfix / nouvelle capacité / breaking-doctrine), propose un plan de migration
 explicite, l'applique **sous validation humaine** (ADR-031, snapshot avant/après), re-stampe la
 version et déclenche un ré-audit via `vibeflow-validator`.

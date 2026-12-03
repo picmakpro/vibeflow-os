@@ -41,7 +41,7 @@ dispatcher quoi que ce soit.
 Contrat : `conductor-references/team-kernel.md` ; référence d'usage détaillée :
 `dev-orchestrator-references/mission-flow.md` (même mécanisme). **Avant tout**, résous le
 dossier des scripts `$S` (scope-robuste, cf. mission-flow §Résolution) — premier existant
-parmi `$HOME/.config/opencode/scripts` → `./.opencode/scripts` → `${VF_OPENCODE_ROOT}/dist/scripts`
+parmi `$HOME/.config/opencode/scripts` → `./.claude/scripts` → `${VF_OPENCODE_ROOT}/dist/scripts`
 (les scripts du kernel vivent chez le conductor) ; ne présume jamais `./.claude`. Puis trois
 gestes **non négociables** :
 

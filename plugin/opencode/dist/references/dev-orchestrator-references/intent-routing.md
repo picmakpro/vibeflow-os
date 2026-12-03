@@ -17,7 +17,7 @@ Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : 
 > **pas** chargé en session normale. Les agents (`vibeflow/head`, `vibeflow/dev-manager`) le consultent
 > quand une intention ne tombe pas manifestement dans un geste connu. Coût contexte nul sinon.
 >
-> Chemin d'install (D7) : `.opencode/references/dev-orchestrator-references/intent-routing.md`
+> Chemin d'install (D7) : `${VF_OPENCODE_ROOT}/dist/references/dev-orchestrator-references/intent-routing.md`
 >
 > L'échelle d'allocation (quick / debug / execute / manager) est une question distincte du
 > routage — elle vit dans `head-governance.md`, jamais dupliquée ici.

@@ -104,14 +104,14 @@ d'un `.git`, bloquant le dispatch d'exécutants. Détail et issue amont :
 
 Pour que l'utilisateur **voie** qu'une mise à jour le concerne (comme GSD le montrait dans le repo),
 sans rompre le principe « zéro hook imposé » du plugin : un hook **opt-in**, advisory, à coller dans
-`.opencode/settings.json` du lab (jamais auto-injecté) :
+`.claude/settings.json` du lab (jamais auto-injecté) :
 
 ```json
 {
   "hooks": {
     "SessionStart": [
       { "hooks": [ { "type": "command",
-        "command": "bash .opencode/scripts/framework-version.sh drift --quiet || true" } ] }
+        "command": "bash ${VF_OPENCODE_ROOT}/dist/scripts/framework-version.sh drift --quiet || true" } ] }
     ]
   }
 }

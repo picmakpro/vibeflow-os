@@ -14,7 +14,7 @@ notamment §3 et §3.1.
 
 Le moteur par cycles vit dans `plugin/planning-core/` et remplace le socle **métier** du module —
 il ne touche **pas** le moteur de développement (P44-D-01). Aucun fichier de `~/.config/opencode/gsd-core/`,
-`.opencode/gsd-core/` ni de `plugin/dev-orchestrator/` n'est concerné par cette phase (P44-D-01a) :
+`.claude/gsd-core/` ni de `plugin/dev-orchestrator/` n'est concerné par cette phase (P44-D-01a) :
 un projet de code garde GSD comme **unique** moteur de planning, `planning-core` tient l'altitude
 au-dessus et la couche à côté (voir `gsd-handoff.md` — Iron Law : « un projet de code a un seul
 moteur de planning : GSD »).
@@ -653,7 +653,7 @@ Le JSON, lui, garde **toujours** le code brut dans `raison` : la forme lisible n
 recalc-planning.sh [--planning=<dossier>] [--read-only] [-h|--help]
 ```
 
-Posée dans `.opencode/scripts/` par l'installeur. Codes de sortie : **0** succès, **1** erreur
+Posée dans `${VF_OPENCODE_ROOT}/dist/scripts/` par l'installeur. Codes de sortie : **0** succès, **1** erreur
 d'exécution, **2** refus d'adhésion, **3** refus GSD, **64** usage. Python 3.9+, bibliothèque
 standard seule.
 

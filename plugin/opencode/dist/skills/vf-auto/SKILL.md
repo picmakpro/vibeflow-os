@@ -46,7 +46,7 @@ Cet aiguillage applique, au cas de la mission autonome, la règle d'échelle gé
 Détermine N = étapes restantes ciblées (`gsd-tools roadmap analyze` — étapes non complètes
 dans le périmètre demandé). Applique le seuil canonique `SEUIL_EQUIPE` (défini dans
 `references/mission-contracts.md`, installé sous
-`.opencode/references/dev-orchestrator-references/mission-contracts.md`) :
+`${VF_OPENCODE_ROOT}/dist/references/dev-orchestrator-references/mission-contracts.md`) :
 
 - **N < SEUIL_EQUIPE ET aucun signal de durée** (« la nuit », « débrouille-toi jusqu'au bout »,
   longue absence) → **moteur direct** : poursuis ce skill ci-dessous (mission courte, moins chère).

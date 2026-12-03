@@ -11,7 +11,7 @@ Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : 
 > Référence interne de `vibeflow/head` et `vibeflow/dev-manager`. Chargée à la demande (règle 1%) —
 > **jamais** dupliquée dans le corps des agents (charte densité, ≤300L). Source des noms de
 > skills : `gsd-skills-index.md` (même dossier d'install :
-> `.opencode/references/dev-orchestrator-references/`).
+> `${VF_OPENCODE_ROOT}/dist/references/dev-orchestrator-references/`).
 >
 > **Vocabulaire** : les briques gsd-* sont l'interface directe des **équipes** dispatchées
 > (`vibeflow/dev-manager`, `vf-coder`) — jamais du head, qui gouverne et lance ces équipes sans les
@@ -143,7 +143,7 @@ pilotage) ; les workers d'équipe (`vf-coder`, `vf-reviewer`, `vf-auditer`) suiv
 | Reprendre une session interrompue | `gsd-resume-work` / `gsd-pause-work` |
 
 > Pour la liste exhaustive et à jour des briques disponibles, consulter
-> `.opencode/references/dev-orchestrator-references/gsd-skills-index.md` ; pour le routage
+> `${VF_OPENCODE_ROOT}/dist/references/dev-orchestrator-references/gsd-skills-index.md` ; pour le routage
 > intention → brique, `intent-routing.md` (seule source de routage).
 >
 > **Voie** : comme au §9, `gsd-debug` s'invoque par son **skill**, jamais par un agent nu de debug.
@@ -153,7 +153,7 @@ pilotage) ; les workers d'équipe (`vf-coder`, `vf-reviewer`, `vf-auditer`) suiv
 > de hook du cycle, le moteur **insère lui-même** ses étages selon les toggles du lab. Un agent
 > ne les « choisit » pas ; il ne peut qu'en activer la condition. La table point par point
 > (capability, nature, toggle gouvernant, bloquant, conduite sur erreur) vit dans
-> `.opencode/references/dev-orchestrator-references/gsd-capabilities-index.md`. Elle est
+> `${VF_OPENCODE_ROOT}/dist/references/dev-orchestrator-references/gsd-capabilities-index.md`. Elle est
 > **auto-générée** depuis le registre du moteur installé — ne jamais l'éditer à la main ; la
 > régénérer avec `build-gsd-capabilities-index.sh`. Elle énumère ce que le moteur **déclare** à
 > la version depuis laquelle elle a été produite, et jamais l'état effectif d'un lab : cet

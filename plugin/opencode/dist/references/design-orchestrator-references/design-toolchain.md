@@ -45,7 +45,7 @@ Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : 
 ## Vérification de présence (machine-vérifiée)
 
 ```bash
-bash .opencode/scripts/ensure-design-deps.sh
+bash ${VF_OPENCODE_ROOT}/dist/scripts/ensure-design-deps.sh
 ```
 
 Contrat du script (`scripts/ensure-design-deps.sh` du module) :
@@ -64,7 +64,7 @@ Contrat du script (`scripts/ensure-design-deps.sh` du module) :
    désactivé, geste réellement exécuté, étape manuelle. Un appelant ne doit donc jamais rediriger
    stderr vers `/dev/null` — ce serait reproduire, un cran plus haut, le silence que ce script ferme.
 5. **Exclusion persistante** — `VF_DESIGN_SKIP=ui-ux-pro-max,impeccable` (ou un fichier
-   `.opencode/.vf-design-skip` du projet, ou `${OPENCODE_CONFIG_DIR:-~/.config/opencode}/.vf-design-skip` en scope
+   `.claude/.vf-design-skip` du projet, ou `${OPENCODE_CONFIG_DIR:-~/.config/opencode}/.vf-design-skip` en scope
    user : un nom de plugin par ligne, `#` commentaires) retire un plugin du bootstrap : ni installé
    ni activé, résumé `<nom>=exclu`. `superpowers` ne s'exclut pas (dépendance dure, exclusion
    refusée) ; un nom inconnu est ignoré avec une ligne de journal. Un fichier est nécessaire parce

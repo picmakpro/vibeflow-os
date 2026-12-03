@@ -22,21 +22,21 @@ Les scripts vivent donc là où le module a été posé — **jamais présumer `
 mission, résous le dossier une fois et note-le `$S` (premier existant) :
 
 ```bash
-S="$( for d in "./.opencode/scripts" "$HOME/.config/opencode/scripts" "${VF_OPENCODE_ROOT}/dist/scripts" "${VF_OPENCODE_ROOT}/dist/scripts"; do
+S="$( for d in "./.claude/scripts" "$HOME/.config/opencode/scripts" "${VF_OPENCODE_ROOT}/dist/scripts" "${VF_OPENCODE_ROOT}/dist/scripts"; do
         [ -f "$d/dag.sh" ] && { printf '%s' "$d"; break; }; done )"
 ```
 
-> **Le lab courant PRIME** : `./.opencode/scripts` d'abord — sur une machine bi-scope
+> **Le lab courant PRIME** : `./.claude/scripts` d'abord — sur une machine bi-scope
 > (user + projet), préférer le scope user ferait tourner la mission avec des scripts d'une
 > autre version que celle du lab, silencieusement. Un lab en scope user n'a pas de
-> `./.opencode/scripts` : la cascade retombe naturellement sur `$HOME`.
+> `./.claude/scripts` : la cascade retombe naturellement sur `$HOME`.
 
 > Depuis la v2.34.0, `dag.sh` et `driver-lock.sh` vivent dans le **team-kernel** hébergé par le
 > conductor (`conductor-references/team-kernel.md`) — transverse à tous les métiers. Le fallback
 > dev-orchestrator reste pour les caches antérieurs.
 
 Toutes les commandes ci-dessous utilisent `"$S"/…`. (Sans cette cascade, un lab installé en scope
-**user** chercherait à tort dans `./.opencode/scripts` — script introuvable.)
+**user** chercherait à tort dans `./.claude/scripts` — script introuvable.)
 
 ---
 

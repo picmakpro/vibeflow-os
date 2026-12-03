@@ -101,8 +101,8 @@ test('computeAllow : élagage de vf-coder, égalité avec la topologie vérifié
 });
 
 test('aucun jeton résiduel dans les gabarits de contrat et de notice (hors bloc déclaré)', () => {
-  assert.deepEqual(findResiduals(templates.endContract, loaded.residualTokens), []);
-  assert.deepEqual(findResiduals(templates.notice, loaded.residualTokens), []);
+  assert.deepEqual(findResiduals(templates.endContract, loaded.residualTokens, loaded.labData), []);
+  assert.deepEqual(findResiduals(templates.notice, loaded.residualTokens, loaded.labData), []);
 });
 
 // ---------------------------------------------------------------------------------------------

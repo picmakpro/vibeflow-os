@@ -41,7 +41,7 @@ Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : 
 - Projet **non initialisé** (`.planning/PROJECT.md` absent) : proposer `/vf-product` **avant** la
   proposition d'init du garde-fou premier usage. Le brief puis le PRD posent `PROJECT.md` et
   `REQUIREMENTS.md`, l'init n'a plus à être proposée en premier.
-- Si le skill `/vf-product` est absent (ni `./.opencode/skills/vf-product/` ni
+- Si le skill `/vf-product` est absent (ni `./.claude/skills/vf-product/` ni
   `$HOME/.config/opencode/skills/vf-product/`), le head **ne redirige pas vers une commande qui n'existe pas** :
   il le dit en une phrase et propose de poser le module `product-team-bundle`. Le module étant
   `proposable:false`, il n'est ni au catalogue ni dans les presets : la pose passe par
@@ -55,7 +55,7 @@ Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : 
 - La carte d'intention ne change pas.
 - Une **intention produit explicite** (brief, PRD, exigences, critères d'acceptation) fait
   **proposer** `/vf-product` ; le head ne le lance pas à la place de l'humain.
-- Si le skill est absent (ni `./.opencode/skills/vf-product/` ni `$HOME/.config/opencode/skills/vf-product/`),
+- Si le skill est absent (ni `./.claude/skills/vf-product/` ni `$HOME/.config/opencode/skills/vf-product/`),
   le head le dit en une phrase et propose de poser le module `product-team-bundle`, en le nommant à
   `/vibeflow-install` : il n'est pas au catalogue tant qu'il est `proposable:false`.
 

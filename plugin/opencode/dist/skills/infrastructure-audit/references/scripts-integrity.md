@@ -7,7 +7,7 @@
 ### 1. Syntaxe bash de chaque script
 
 ```bash
-for f in .opencode/scripts/*.sh; do
+for f in ${VF_OPENCODE_ROOT}/dist/scripts/*.sh; do
   bash -n "$f" || echo "SYNTAX ERROR: $f"
 done
 ```
@@ -17,7 +17,7 @@ Si erreur de syntaxe : ERROR.
 ### 2. Executable bit
 
 ```bash
-for f in .opencode/scripts/*.sh; do
+for f in ${VF_OPENCODE_ROOT}/dist/scripts/*.sh; do
   [ -x "$f" ] || echo "NOT EXECUTABLE: $f"
 done
 ```
@@ -46,13 +46,13 @@ Si manquant : ERROR (les scripts ne peuvent pas tourner).
 
 ### 4. Suite de tests (si presente)
 
-Si `.opencode/scripts/tests/test-*.sh` existe :
+Si `${VF_OPENCODE_ROOT}/dist/scripts/tests/test-*.sh` existe :
 - Lancer chaque suite (`bash <test>`)
 - Capturer exit code
 - Resume pass/fail
 
 ```bash
-for t in .opencode/scripts/tests/test-*.sh; do
+for t in ${VF_OPENCODE_ROOT}/dist/scripts/tests/test-*.sh; do
   if "$t" >/dev/null 2>&1; then
     echo "PASS: $t"
   else
@@ -119,7 +119,7 @@ Verifier qu'aucun script n'a `chmod 777` ou des permissions trop laxistes. Recom
 
 Si `source script.sh` ou `. script.sh` est utilise, verifier que les sourced sont aussi presents.
 
-### Scripts qui modifient .opencode/memory/
+### Scripts qui modifient .claude/memory/
 
 Ces scripts doivent avoir un backup auto + idempotence garantie. C'est le cas pour `reindex.sh` (backup auto avant apply).
 

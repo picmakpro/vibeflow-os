@@ -29,6 +29,8 @@ const M = {
   'perm-memoire-large': () => edit('agents/vf-reviewer.md', (s) => s.replace('resource: ".claude/agent-memory/vf-reviewer/**"', 'resource: "**"')),
   'perm-memoire-autre': () => edit('agents/vf-auditer.md', (s) => s.replace('resource: ".claude/agent-memory/vf-auditer/**"', 'resource: ".claude/agent-memory/vf-coder/**"')),
   'dispatch-role': () => edit(TARGET, (s) => s + 'Lancer `subagent(vibeflow)` pour la mission.\n'),
+  'chemin-actif': () => edit(TARGET, (s) => s + 'Lancer .opencode/scripts/dag.sh pour le plan.\n'),
+  'chemin-donnee': () => edit('skills/consolidator/references/archivage.md', (s) => s + 'Liste : `.claude/archive.allowlist`\n'),
   steps: () => edit('agents/vf-design-judge.md', (s) => s.replace(/steps: \d+/, 'steps: 0')),
   hidden: () => edit('agents/vf-coder.md', (s) => s.replace('hidden: true\n', '')),
   'contrat-fin': () => edit('agents/vf-reviewer.md', (s) => s + 'une ligne après le contrat\n'),

@@ -46,7 +46,7 @@ Issue GitHub anthropics/claude-code #34304 (FEATURE Structural File Reading AST-
 
 ### Comportement
 
-1. Parse chaque registre `.opencode/memory/*.md`
+1. Parse chaque registre `.claude/memory/*.md`
 2. Detecte les sections body via regex `^## [A-Z]+-[0-9]+\b`
 3. Pour chaque section :
    - Extrait ID, Date, Titre, Tags (depuis frontmatter ou inferes)
@@ -61,7 +61,7 @@ Le script doit etre 100% idempotent : `reindex.sh && reindex.sh` produit le meme
 
 ### Trigger
 
-- Auto via hook `PostToolUse(Edit, path: .opencode/memory/*.md)` -> reindex async sur ce fichier
+- Auto via hook `PostToolUse(Edit, path: .claude/memory/*.md)` -> reindex async sur ce fichier
 - Manuel via `/consolidate --pillar=index`
 
 ## Rappel CLAUDE.md a ajouter
@@ -87,13 +87,13 @@ Pour un lab qui adopte le skill pour la premiere fois :
 
 ```bash
 # 1. Backup
-cp -r .opencode/memory .opencode/memory.backup-pre-consolidator
+cp -r .claude/memory .claude/memory.backup-pre-consolidator
 
 # 2. Reindex tous les registres
-.opencode/scripts/reindex.sh --apply --all
+${VF_OPENCODE_ROOT}/dist/scripts/reindex.sh --apply --all
 
 # 3. Verifier que les body sont intacts (diff sur sections body uniquement)
-diff -u .opencode/memory.backup-pre-consolidator/DECISIONS.md .opencode/memory/DECISIONS.md | grep "^[+-]## "
+diff -u .claude/memory.backup-pre-consolidator/DECISIONS.md .claude/memory/DECISIONS.md | grep "^[+-]## "
 ```
 
 ## Anti-patterns

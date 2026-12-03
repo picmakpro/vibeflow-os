@@ -34,14 +34,6 @@
       "motif": "décrit le runtime Claude Code lui-même (cascade de configuration, scope d'installation ou fichier de configuration global Claude) : ne s'applique pas à OpenCode, laissé tel quel pour ne pas fabriquer une procédure fausse"
     },
     {
-      "path": "skills/consolidator/SKILL.md",
-      "line": 3,
-      "tokens": [
-        ".claude/"
-      ],
-      "motif": "ligne description: recopiée octet pour octet du frontmatter source (fidélité P90-D-05) ; elle cite des noms de chemins ou d'outils du runtime Claude, sans effet sous OpenCode"
-    },
-    {
       "path": "skills/vf-calibrate/SKILL.md",
       "line": 100,
       "tokens": [
@@ -61,7 +53,6 @@
       "path": "skills/vf-notify/SKILL.md",
       "line": 3,
       "tokens": [
-        ".claude/",
         "PushNotification",
         "SendMessage",
         "~/.claude"

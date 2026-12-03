@@ -4,12 +4,12 @@
   (module `reference`, hors baseline — la doctrine vit là-bas). Le consolidator embarque cette
   copie parce qu'il possède la machinerie des registres (check-registres.sh, reindex.sh) et fait
   partie de la baseline : c'est CE fichier qui est POSÉ dans le lab, sous
-  `.opencode/skills/consolidator/references/templates-memoire/`.
+  `${VF_OPENCODE_ROOT}/dist/skills/consolidator/references/templates-memoire/`.
   Toute évolution de fond se fait côté reference PUIS se répercute ici (index normalisé v2).
 -->
 # Template : Registre des Blockers (Obstacles & Resolutions)
 
-> Fichier cible : `.opencode/memory/BLOCKERS.md`
+> Fichier cible : `.claude/memory/BLOCKERS.md`
 > Source : VibeFlow Core v4.1, Section 4 — Registre 2 (Blockers)
 > Scalabilite : ADR-009 — Index + Archive + Rotation aux Jalons
 
@@ -18,13 +18,13 @@
 ## Instructions de gestion
 
 ### Index obligatoire (format canonique v2)
-Le fichier commence toujours par un tableau index. L'agent lit l'index d'abord pour verifier si un blocker similaire a deja ete rencontre (colonne `#Ligne` + `offset`/`limit` pour cibler). Index maintenu par la machine : `bash .opencode/scripts/reindex.sh --register=BLOCKERS --apply` — ne jamais le rediger a la main. Le statut et le learning associe vivent dans le body de chaque entree.
+Le fichier commence toujours par un tableau index. L'agent lit l'index d'abord pour verifier si un blocker similaire a deja ete rencontre (colonne `#Ligne` + `offset`/`limit` pour cibler). Index maintenu par la machine : `bash ${VF_OPENCODE_ROOT}/dist/scripts/reindex.sh --register=BLOCKERS --apply` — ne jamais le rediger a la main. Le statut et le learning associe vivent dans le body de chaque entree.
 
 ### Lien learning
 Chaque blocker resolu DOIT generer un learning associe (champ `Learning associe`). C'est la filiation qui permet d'archiver le blocker sans perdre la connaissance.
 
 ### Archivage
-Les blockers resolus depuis > 5 sprints sont candidats a l'archivage dans `.opencode/memory/archive/blockers-archive.md`. Le learning associe reste en L2 tant qu'il est pertinent.
+Les blockers resolus depuis > 5 sprints sont candidats a l'archivage dans `.claude/memory/archive/blockers-archive.md`. Le learning associe reste en L2 tant qu'il est pertinent.
 
 ### Rotation aux jalons
 A chaque jalon majeur : archiver tous les blockers resolus (leur connaissance vit dans les learnings).

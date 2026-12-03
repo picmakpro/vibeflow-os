@@ -32,7 +32,7 @@ Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : 
 Ne JAMAIS colorer artificiellement un sujet agnostique avec du vocabulaire [NOM_LAB].
 
 **Distinction META vs LIVRABLE** (si applicable au Lab) :
-- Skill **META** (outil interne Lab) → `.opencode/skills/<name>/`
+- Skill **META** (outil interne Lab) → `.claude/skills/<name>/`
 - Skill **LIVRABLE** (template pour projets cibles) → `methodology/templates/skills/<name>/`
 
 ---
@@ -51,8 +51,8 @@ Ne JAMAIS colorer artificiellement un sujet agnostique avec du vocabulaire [NOM_
 
 2. Verifier l'absence de doublon :
    ```bash
-   ls .opencode/skills/ methodology/templates/skills/
-   grep -ri "<mot-cle>" .opencode/skills/*/SKILL.md methodology/templates/skills/*/SKILL.md
+   ls .claude/skills/ methodology/templates/skills/
+   grep -ri "<mot-cle>" .claude/skills/*/SKILL.md methodology/templates/skills/*/SKILL.md
    ```
    Si 80%+ deja couvert → escalade [ORCHESTRATING_AGENT].
 
@@ -73,7 +73,7 @@ Ne JAMAIS colorer artificiellement un sujet agnostique avec du vocabulaire [NOM_
 
 6. **Livrable** : `<skill-path>-workspace/00-cadrage.md` (< 20 lignes), qui consigne aussi la
    nature declaree (`vf-nature`).
-   - `<skill-path>` = `.opencode/skills/<name>` ou `methodology/templates/skills/<name>` selon META/LIVRABLE
+   - `<skill-path>` = `.claude/skills/<name>` ou `methodology/templates/skills/<name>` selon META/LIVRABLE
 
 ---
 
@@ -215,12 +215,12 @@ Retourne : resume en 5 bullets max + path du fichier produit.
 
 - [ ] **Type clair** (META ou LIVRABLE — si applicable) : skill au bon endroit
 - [ ] **vf-nature declaree** (B-03, defaut outil) ; si `procedure` : `ecrit:` et
-      `vf-rubrique-juge:` presents — `bash .opencode/scripts/check-skills.sh --file <skill-path>/SKILL.md` rend 0
+      `vf-rubrique-juge:` presents — `bash ${VF_OPENCODE_ROOT}/dist/scripts/check-skills.sh --file <skill-path>/SKILL.md` rend 0
 - [ ] **Pertinence du sujet** : chaque section fait sens vis-a-vis du domaine natif
 - [ ] **Coherence stack figee** : aucun outil non figé pour skills LIVRABLES (ou DEC proposee)
 - [ ] **Clarte actionnable** : zero generalite "il faut bien faire"
 - [ ] **Densite references** : 10+ elements precis (commandes, flags, versions, paths, URLs, chiffres)
-- [ ] **Pas de doublon** avec skill existant (grep final dans `.opencode/skills/` ET `methodology/templates/skills/`)
+- [ ] **Pas de doublon** avec skill existant (grep final dans `.claude/skills/` ET `methodology/templates/skills/`)
 - [ ] `SKILL.md` < 500 lignes
 - [ ] Description pushy et specifique (triggers concrets : "Use whenever...")
 - [ ] Workspace de recherche conserve (auditabilite)
@@ -308,14 +308,14 @@ Exemple :
 Sinon, supprimer integralement cette section.
 -->
 
-(Si applicable) Reference obligatoire pour les skills LIVRABLES. Voir la decision de stack figee dans `.opencode/memory/DECISIONS.md` du Lab.
+(Si applicable) Reference obligatoire pour les skills LIVRABLES. Voir la decision de stack figee dans `.claude/memory/DECISIONS.md` du Lab.
 
 ---
 
 ## Capitalisation obligatoire
 
 Apres chaque skill cree :
-- **`.opencode/memory/ITERATION_LOG.md`** : nom du skill, type (META/LIVRABLE), priorite, facettes, volume de recherche, duree
-- **`.opencode/memory/LEARNINGS.md`** : si pattern de conception emerge (ex : "skills d'integration API = 4 facettes typiques")
-- **`.opencode/memory/BLOCKERS.md`** : si obstacle > 30 min
+- **`.claude/memory/ITERATION_LOG.md`** : nom du skill, type (META/LIVRABLE), priorite, facettes, volume de recherche, duree
+- **`.claude/memory/LEARNINGS.md`** : si pattern de conception emerge (ex : "skills d'integration API = 4 facettes typiques")
+- **`.claude/memory/BLOCKERS.md`** : si obstacle > 30 min
 - **`.claude/agent-memory/skill-creator/MEMORY.md`** : memoire propre cross-sessions du skill-creator

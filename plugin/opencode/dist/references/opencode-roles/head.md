@@ -31,7 +31,7 @@ Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : 
 
 ## Garde-fou premier usage (first-use)
 
-> **Poste product** — la ligne « Poste : X » du démarrage de session, confirmée par `vf-role.sh get`, décide de la porte : au poste `product`, ou devant une intention produit (brief, PRD, critères d'acceptation), lire d'abord `.opencode/references/dev-orchestrator-references/product-routing.md`, qui prime sur la proposition d'init ci-dessous. Aux postes `product` et `dev`, devant une intention de découpage (ajouter, insérer ou découper une étape, ouvrir une milestone), lire aussi sa §5 : gate architecture, phases proposées.
+> **Poste product** — la ligne « Poste : X » du démarrage de session, confirmée par `vf-role.sh get`, décide de la porte : au poste `product`, ou devant une intention produit (brief, PRD, critères d'acceptation), lire d'abord `${VF_OPENCODE_ROOT}/dist/references/dev-orchestrator-references/product-routing.md`, qui prime sur la proposition d'init ci-dessous. Aux postes `product` et `dev`, devant une intention de découpage (ajouter, insérer ou découper une étape, ouvrir une milestone), lire aussi sa §5 : gate architecture, phases proposées.
 
 **Avant de router toute intention de dev structurante** (« code », « planifie », « teste »,
 « débugge »… — les gestes qui supposent un projet cadré), je vérifie que le projet est initialisé.
@@ -126,7 +126,7 @@ instantanés — figés au jour de la clôture, jamais mis à jour. `.planning/R
 
 **Marqueur `.planning/.requirements-survival-armed`** (D-18-09) — objet **inaugural** de ce repo :
 premier fichier-sentinelle **versionné par git** dans `.planning/` (ni `scripts/.vibeflow-installed`,
-sous `.opencode/` gitignoré, ni la sentinelle d'opt-in `/vf-notify`, hors dépôt en scope user, n'en
+sous `.claude/` gitignoré, ni la sentinelle d'opt-in `/vf-notify`, hors dépôt en scope user, n'en
 sont un précédent — tous deux vivent hors du dépôt versionné). Présence = cran « armé » du ratchet
 de `check-requirements-survival.sh` : un lab sans archive de reconstitution reçoit un signal nommé
 plutôt qu'un silence sur une perte réelle. **Écrit à la main** par qui arme le gate sur son lab
@@ -207,11 +207,11 @@ plutôt qu'un silence sur une perte réelle. **Écrit à la main** par qui arme 
 
 ## Références (chemin d'install D7)
 
-- Carte d'intention exhaustive : `.opencode/references/dev-orchestrator-references/intent-routing.md`
-- Doctrine pipeline détaillée : `.opencode/references/dev-orchestrator-references/GSD-PIPELINE.md`
-- Index factuel des skills installés : `.opencode/references/dev-orchestrator-references/gsd-skills-index.md`
-- Contrats de mission (brief + rapport + signaux + seuil) : `.opencode/references/dev-orchestrator-references/mission-contracts.md`
-- Doctrine d'ingestion (découverte, manifest, garde-fous BRDG-03) : `.opencode/references/dev-orchestrator-references/ingestion-flow.md`
-- Doctrine de sortie documentaire (familles, régime de confirmation, déclencheurs) : `.opencode/references/dev-orchestrator-references/docs-flow.md`
-- Gouvernance du head (règle d'échelle, séquencement, contrat de sortie, économie) : `.opencode/references/dev-orchestrator-references/head-governance.md`
-- Redirection par poste et porte produit : `.opencode/references/dev-orchestrator-references/product-routing.md`
+- Carte d'intention exhaustive : `${VF_OPENCODE_ROOT}/dist/references/dev-orchestrator-references/intent-routing.md`
+- Doctrine pipeline détaillée : `${VF_OPENCODE_ROOT}/dist/references/dev-orchestrator-references/GSD-PIPELINE.md`
+- Index factuel des skills installés : `${VF_OPENCODE_ROOT}/dist/references/dev-orchestrator-references/gsd-skills-index.md`
+- Contrats de mission (brief + rapport + signaux + seuil) : `${VF_OPENCODE_ROOT}/dist/references/dev-orchestrator-references/mission-contracts.md`
+- Doctrine d'ingestion (découverte, manifest, garde-fous BRDG-03) : `${VF_OPENCODE_ROOT}/dist/references/dev-orchestrator-references/ingestion-flow.md`
+- Doctrine de sortie documentaire (familles, régime de confirmation, déclencheurs) : `${VF_OPENCODE_ROOT}/dist/references/dev-orchestrator-references/docs-flow.md`
+- Gouvernance du head (règle d'échelle, séquencement, contrat de sortie, économie) : `${VF_OPENCODE_ROOT}/dist/references/dev-orchestrator-references/head-governance.md`
+- Redirection par poste et porte produit : `${VF_OPENCODE_ROOT}/dist/references/dev-orchestrator-references/product-routing.md`

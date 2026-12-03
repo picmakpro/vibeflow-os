@@ -123,7 +123,7 @@ Pour chaque capacité **P0** validée : lancer une invocation **`skill-creator`*
 (outil `subagent`, `subagent_type: skill-creator`), **une par capacité**, **en parallèle** (plusieurs
 tool-uses dans un seul message ; par vagues de 5-6 si gros manifeste). **Si `Task` ou le sous-agent
 skill-creator est indisponible → fallback séquentiel** (invoquer skill-creator l'un après l'autre).
-Le prompt d'invocation **doit injecter** : (a) destination forcée `.opencode/skills/<nom>/` (nature META,
+Le prompt d'invocation **doit injecter** : (a) destination forcée `.claude/skills/<nom>/` (nature META,
 ignorer la distinction LIVRABLE du template) ; (b) « escalade ton attribution en retournant la liste
 `skill → agents suggérés` dans ton message final à `vf-new-lab` » (ne pas compter sur le placeholder
 `[ORCHESTRATING_AGENT]`). Détail : `references/skill-fanout.md`.
@@ -150,10 +150,10 @@ sur-ficeler : seules les procédures dont la qualité de l'output compte.
 ## Phase 7 — Assemblage & scaffolding
 
 > **Résolution des scripts (même cascade que le team-kernel)** : toute invocation de script se
-> résout **`.opencode/scripts/` du lab si présent** (posé par l'install des modules), **sinon
+> résout **`${VF_OPENCODE_ROOT}/dist/scripts/` du lab si présent** (posé par l'install des modules), **sinon
 > `${VF_OPENCODE_ROOT}/dist/scripts/`** (cache plugin). Ne JAMAIS présumer que
 > `${VF_OPENCODE_ROOT}` est défini dans un lab — après l'étape 2 (modules posés), la forme
-> `bash .opencode/scripts/<script>.sh` est la voie normale. Les internals de l'engine
+> `bash ${VF_OPENCODE_ROOT}/dist/scripts/<script>.sh` est la voie normale. Les internals de l'engine
 > (`_internal/resolve-deps.sh`…) se résolvent via la table d'invocations du skill
 > `vibeflow-install` (qui localise le cache réel).
 
@@ -183,11 +183,11 @@ Dériver puis poser (déléguer, ne pas réinventer) :
    typé `deliverable` (roadmap+phases) ou `continuous` (`BOARD.md` + cadence). Sous le seuil / infra →
    ligne d'`INDEX.md`. Réf : planning-core `references/compartments.md`. **Jamais un `.planning/` par
    compartiment systématique.**
-4. **Registres mémoire — les registres vivent sous `.opencode/memory/`** (un fichier
-   `.opencode/memory/<NOM>.md` par registre : DECISIONS / LEARNINGS / BLOCKERS / JOURNAL
+4. **Registres mémoire — les registres vivent sous `.claude/memory/`** (un fichier
+   `.claude/memory/<NOM>.md` par registre : DECISIONS / LEARNINGS / BLOCKERS / JOURNAL
    (+ **EVALS** selon profil)). Les instancier depuis les templates **INSTALLÉS** du
    `consolidator` (module de la baseline, propriétaire de la machinerie des registres) :
-   `.opencode/skills/consolidator/references/templates-memoire/<registre>-template.md`
+   `${VF_OPENCODE_ROOT}/dist/skills/consolidator/references/templates-memoire/<registre>-template.md`
    — registre décisions : `decisions-template.md`, IDs `DEC-XXX`.
    **EVALS est proportionné au profil** (gouvernance proportionnée, audit 2026-07-25) :
    - **profil `standard`/`complet`** → EVALS posé dès l'init (registre du principe **P8 Évaluer**),
@@ -195,7 +195,7 @@ Dériver puis poser (déléguer, ne pas réinventer) :
    - **profil `leger`** → EVALS **optionnel à l'init** : il est créé **à la première éval réelle**
      (première entrée `EVAL-001`), pas vide d'avance. Les gates métier & EVALS du brief (section 8)
      restent définis — seul le registre attend d'avoir quelque chose à consigner.
-   Après la pose, **indexer par la machine** : `bash .opencode/scripts/reindex.sh --all --apply` (crée/recale
+   Après la pose, **indexer par la machine** : `bash ${VF_OPENCODE_ROOT}/dist/scripts/reindex.sh --all --apply` (crée/recale
    le bloc `## Index` + colonne `#Ligne` de chaque registre — ne jamais rédiger un index à la main).
 5. **Agents métier** (2-3, pattern business-agent ; ou instanciés depuis un bundle si présent) —
    chaque agent posé porte le **frontmatter canonique COMPLET (ADR-044, vérifié machine)** :
@@ -220,7 +220,7 @@ Dériver puis poser (déléguer, ne pas réinventer) :
    tout le reste vit en on-demand avec une `description` déclenchable ; budget préchargé cumulé
    ≤ 1200 lignes par agent (gate machine `check-agents.sh`). Le **body** de chaque agent se termine par le
    format de retour standard (`**Statut** : FAIT|PARTIEL|BLOQUÉ · **Livrable** · **Décisions (DEC-XXX)**
-   · **Reste/risques**) et le pont d'escalade C4 (`@.opencode/references/conductor-references/contracts.md`)
+   · **Reste/risques**) et le pont d'escalade C4 (`@${VF_OPENCODE_ROOT}/dist/references/conductor-references/contracts.md`)
    — Claude Code n'a aucun contrat natif agent↔sous-agent, cette convention est la seule couche.
 5bis. **Orchestrateur métier (ADR-048) — posé d'office dès ≥2 agents métier.** Un lab à ≥2 spécialistes a
    besoin d'un **chef d'orchestre métier** : sinon la coordination (qui fait quoi, dans quel ordre, qui
@@ -228,12 +228,12 @@ Dériver puis poser (déléguer, ne pas réinventer) :
    métier. On pose donc, distinct du conductor :
    - **Le skill (générique, verbatim)** : copier
      `${VF_OPENCODE_ROOT}/reference/content/methodology/templates/skills/metier-orchestration/`
-     (SKILL.md + `references/`) dans `.opencode/skills/metier-orchestration/`. Il encode la **boucle de
+     (SKILL.md + `references/`) dans `.claude/skills/metier-orchestration/`. Il encode la **boucle de
      mission** (contexte → cartographie → clarification → planification → délégation → vérification
      adversariale → navette bornée → capitalisation + mise à jour `.planning/`). ≤200L → **préchargeable**.
    - **L'agent (parametré au métier)** : instancier
      `${VF_OPENCODE_ROOT}/reference/content/methodology/templates/agents/orchestrator-template.md` →
-     `.opencode/agents/<orchestrateur-metier>.md`, en remplaçant `[orchestrateur-metier]` (nom kebab marié au
+     `.claude/agents/<orchestrateur-metier>.md`, en remplaçant `[orchestrateur-metier]` (nom kebab marié au
      métier), `[METIER]`, `[SPÉCIALISTES]` (les agents posés au point 5) et `[GATES MÉTIER]` (section
      « Gates métier & EVALS » du brief). Frontmatter canonique ADR-044, `skills: [metier-orchestration]`
      préchargé (+ un éventuel skill de savoir métier ≤200L).
@@ -245,25 +245,25 @@ Dériver puis poser (déléguer, ne pas réinventer) :
    > **ne pas doubler**. L'orchestrateur métier respecte P3 (ne produit jamais) et ADR-029 (≤300L).
 6. **Garde-fous** — `vibeflow-validator` + `audit-architecture` (auditeurs toujours présents).
 7. **Commandes d'incarnation (ADR-042)** — balayer **tous** les agents posés :
-   `VF_TARGET_ROOT=<.claude> bash .opencode/scripts/generate-agent-commands.sh` (cascade : sinon
+   `VF_TARGET_ROOT=<.claude> bash ${VF_OPENCODE_ROOT}/dist/scripts/generate-agent-commands.sh` (cascade : sinon
    `"${VF_OPENCODE_ROOT}/dist/scripts/generate-agent-commands.sh"`). Génère une `/agent` par
    agent (métier + gouvernance) qui l'**incarne dans la fenêtre principale** (session courante), pas en
    sous-agent. Idempotent (ne réécrit pas une commande existante). Détail : `references/agent-command-incarnation.md`.
-8. **Stamp framework** — `bash .opencode/scripts/framework-version.sh stamp` (rendu **visible au récap**).
+8. **Stamp framework** — `bash ${VF_OPENCODE_ROOT}/dist/scripts/framework-version.sh stamp` (rendu **visible au récap**).
 9. **GATE C — Conformité machine (ADR-043 + ADR-044, BLOQUANT)** — l'init ne se conclut PAS tant que
    les TROIS vérifications machine ne passent pas :
-   1. `bash .opencode/scripts/check-registres.sh --strict` → **exit 0** (registres canon présents,
+   1. `bash ${VF_OPENCODE_ROOT}/dist/scripts/check-registres.sh --strict` → **exit 0** (registres canon présents,
       `## Index` + colonne `#Ligne`, IDs cohérents index↔body, zéro doublon). Le script lit le profil
       du lab (`.planning/config.json`, clé `profile`, ou env `VF_LAB_PROFILE`) : en profil **léger**,
       un `EVALS.md` absent est un **avertissement** (créé à la première éval réelle), pas un échec ;
       en standard/complet les 5 registres restent exigés ;
-   2. `bash .opencode/scripts/check-agents.sh --strict` → **exit 0** (chaque agent : frontmatter natif
+   2. `bash ${VF_OPENCODE_ROOT}/dist/scripts/check-agents.sh --strict` → **exit 0** (chaque agent : frontmatter natif
       complet name/description/model/memory/effort, enums valides, skills déclarés EXISTANTS, budget de
       préchargement respecté) ;
-   3. hooks de gouvernance câblés : `grep -q guard-read-registres .opencode/settings.json` (posés
+   3. hooks de gouvernance câblés : `grep -q guard-read-registres .claude/settings.json` (posés
       automatiquement par `vibeflow-install` via `hooks/hooks.json` + `merge-hooks.sh` — s'ils
       manquent, réinstaller le module, ne JAMAIS les recopier à la main).
-   En cas d'échec : corriger (`bash .opencode/scripts/reindex.sh --all --apply`, compléter le frontmatter, créer le skill
+   En cas d'échec : corriger (`bash ${VF_OPENCODE_ROOT}/dist/scripts/reindex.sh --all --apply`, compléter le frontmatter, créer le skill
    manquant via skill-creator) puis relancer le gate. **Comme le Gate A, ces scripts sont la preuve —
    pas ton impression que « ça a l'air bon ».**
 
@@ -332,7 +332,7 @@ liste EXPLICITE et COMPLÈTE des sous-étapes conservées (numérotation Phase 7
 1. `CLAUDE.md` + externalisation doc (7.1) ;
 2. modules (7.2 — baseline, garde-fous 7.6 inclus par la même install) ;
 3. socle planning profil `leger` (7.3) ;
-4. registres mémoire sous `.opencode/memory/` + reindex machine (7.4) ;
+4. registres mémoire sous `.claude/memory/` + reindex machine (7.4) ;
 5. **agents métier** (7.5, frontmatter canonique ADR-044 ; attribution des skills complétée à la
    notification de fabrication) ;
 6. **commandes d'incarnation `/agent`** pour TOUS les agents posés (7.7) ;
@@ -398,5 +398,5 @@ Le récap liste **honnêtement** :
   compartiments : seuil d'autonomie, typage deliverable/continuous, INDEX) — chargé en Phase 7. Bundles : `docs/<metier>-bundle/`.
 - `scripts/proportion-capabilities.sh` — plafond conseillé de capacités P0 selon le profil.
 - Outils délégués : `_internal/resolve-deps.sh` (deps modules — via la table du skill
-  `vibeflow-install`) ; `framework-version.sh` (stamp — cascade Phase 7 : `.opencode/scripts/` du
+  `vibeflow-install`) ; `framework-version.sh` (stamp — cascade Phase 7 : `${VF_OPENCODE_ROOT}/dist/scripts/` du
   lab si présent, sinon `${VF_OPENCODE_ROOT}/dist/scripts/`).

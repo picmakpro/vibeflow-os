@@ -1,17 +1,17 @@
 {
-  "doc": "Règles de réécriture R1-R14 et règles de phrase (P90-D-06). Ordre = priorité : à chaque position, la première règle qui correspond gagne, balayage unique de gauche à droite. pattern = source de RegExp JavaScript sans drapeau ni référence arrière ; replace cite les captures par $1. Variables du module : VF_OPENCODE_ROOT (+ alias VF_PLUGIN_ROOT), VF_RUNTIME=opencode. R13 : OC-D-19 (OPENCODE_SESSION_ID, posé par OpenCode).",
+  "doc": "Règles de réécriture R1-R14 et règles de phrase (P90-D-06). OC-D-21 : seuls les actifs du plugin (scripts, références, gabarits) sont réécrits vers ${VF_OPENCODE_ROOT}/dist ; les données du lab (.claude/memory, .claude/agent-memory, archive.allowlist…) gardent le chemin que lisent les scripts copiés. Ordre = priorité : à chaque position, la première règle qui correspond gagne, balayage unique de gauche à droite. pattern = source de RegExp JavaScript sans drapeau ni référence arrière ; replace cite les captures par $1. Variables du module : VF_OPENCODE_ROOT (+ alias VF_PLUGIN_ROOT), VF_RUNTIME=opencode. R13 : OC-D-19 (OPENCODE_SESSION_ID, posé par OpenCode).",
   "rules": [
     {
       "id": "R1",
       "pattern": "\\.claude/agents/([a-z0-9-]+)-references/",
-      "replace": ".opencode/references/$1-references/",
-      "doc": "Références de module : un .md sous agents/ deviendrait un agent."
+      "replace": "${VF_OPENCODE_ROOT}/dist/references/$1-references/",
+      "doc": "Références de module : actif du plugin, désigné par la racine du plugin (OC-D-21) ; un .md sous agents/ deviendrait un agent."
     },
     {
       "id": "R2",
       "pattern": "\\.claude/agent-memory/",
       "replace": ".claude/agent-memory/",
-      "doc": "Mémoire d'agent conservée (OC-D-12, lue par check-method-budget.sh)."
+      "doc": "Mémoire d'agent : donnée du lab, chemin conservé (OC-D-12, OC-D-21, lue par check-method-budget.sh)."
     },
     {
       "id": "R3a",
@@ -38,10 +38,22 @@
       "doc": "Dossier de configuration, forme tilde."
     },
     {
-      "id": "R4",
-      "pattern": "\\.claude/",
-      "replace": ".opencode/",
-      "doc": "Dossier de lab ou de projet."
+      "id": "R4a",
+      "pattern": "\\.claude/scripts/(archive\\.allowlist|\\.vibeflow-installed|registers\\.conf\\.sh)",
+      "replace": ".claude/scripts/$1",
+      "doc": "Données du lab rangées dans le dossier des scripts (liste de protection de l'archivage, registre d'installation, configuration des registres) : chemin lu par les scripts copiés, conservé (OC-D-21). Avant R4b."
+    },
+    {
+      "id": "R4b",
+      "pattern": "(?<![A-Za-z0-9_./}~-])\\.claude/scripts",
+      "replace": "${VF_OPENCODE_ROOT}/dist/scripts",
+      "doc": "Scripts du plugin : actifs désignés par la racine du plugin, tous à plat sous dist/scripts (OC-D-21). Un chemin PRÉFIXÉ (./.claude/scripts, $ROOT/.claude/scripts) désigne le dossier de scripts du lab lui-même, candidat d'une cascade : laissé tel quel."
+    },
+    {
+      "id": "R4c",
+      "pattern": "(?<![A-Za-z0-9_./}~-])\\.claude/skills/consolidator/",
+      "replace": "${VF_OPENCODE_ROOT}/dist/skills/consolidator/",
+      "doc": "Gabarits et références du skill consolidator, actif du plugin (OC-D-21). Les autres chemins .claude/ sont des données du lab : conservés, aucune règle ne les réécrit."
     },
     {
       "id": "R5a",
@@ -300,5 +312,24 @@
     "TaskStop",
     "PushNotification",
     "claude -p"
+  ],
+  "labData": [
+    "memory",
+    "agent-memory/",
+    "rules",
+    "settings(?:\\.local)?\\.json",
+    "skills(?!/consolidator/)",
+    "agents(?!/[a-z0-9-]+-references/)",
+    "commands",
+    "hooks/",
+    "gsd-core",
+    "get-shit-done",
+    "logs/",
+    "INFRASTRUCTURE_SNAPSHOT",
+    "\\.vibeflow-framework-version",
+    "\\.vf-design-skip",
+    "scripts/(?:archive\\.allowlist|\\.vibeflow-installed|\\.vibeflow-target|registers\\.conf\\.sh)",
+    "scripts(?:/(?![A-Za-z0-9_.-])|(?![A-Za-z0-9_/.-]))",
+    "(?:$|[^A-Za-z0-9_.<{$-])"
   ]
 }

@@ -4,7 +4,7 @@
 
 ## Quoi est snapshote
 
-Un snapshot capture l'etat technique du lab a un moment T. Format `.opencode/INFRASTRUCTURE_SNAPSHOT.md` :
+Un snapshot capture l'etat technique du lab a un moment T. Format `.claude/INFRASTRUCTURE_SNAPSHOT.md` :
 
 ```markdown
 # Infrastructure Snapshot — VibeFlow Lab
@@ -28,13 +28,13 @@ Un snapshot capture l'etat technique du lab a un moment T. Format `.opencode/INF
 
 ## Scripts installes
 
-- .opencode/scripts/reindex.sh (v2, consolidator v1.0.0)
-- .opencode/scripts/archive.sh (consolidator v1.0.0)
-- .opencode/scripts/detect-duplicates.sh (consolidator v1.0.0)
-- .opencode/scripts/detect-promotions.sh (consolidator v1.0.0)
-- .opencode/scripts/audit-infra.sh (infrastructure-audit v1.0.0)
-- .opencode/scripts/vibeflow-update.sh (vibeflow-os installer)
-- .opencode/scripts/tests/test-consolidator.sh (14 tests, last run PASS)
+- ${VF_OPENCODE_ROOT}/dist/scripts/reindex.sh (v2, consolidator v1.0.0)
+- ${VF_OPENCODE_ROOT}/dist/scripts/archive.sh (consolidator v1.0.0)
+- ${VF_OPENCODE_ROOT}/dist/scripts/detect-duplicates.sh (consolidator v1.0.0)
+- ${VF_OPENCODE_ROOT}/dist/scripts/detect-promotions.sh (consolidator v1.0.0)
+- ${VF_OPENCODE_ROOT}/dist/scripts/audit-infra.sh (infrastructure-audit v1.0.0)
+- ${VF_OPENCODE_ROOT}/dist/scripts/vibeflow-update.sh (vibeflow-os installer)
+- ${VF_OPENCODE_ROOT}/dist/scripts/tests/test-consolidator.sh (14 tests, last run PASS)
 
 ## Modules vibeflow-os installes
 
@@ -114,7 +114,7 @@ audit-infra.sh --diff
   -> Output severite + actions
 ```
 
-Le snapshot precedent (`.prev`) est garde en permanence pour diff. Pour les snapshots plus anciens, conserver dans `.opencode/INFRASTRUCTURE_SNAPSHOTS_ARCHIVE/YYYY-MM-DD.md`.
+Le snapshot precedent (`.prev`) est garde en permanence pour diff. Pour les snapshots plus anciens, conserver dans `.claude/INFRASTRUCTURE_SNAPSHOTS_ARCHIVE/YYYY-MM-DD.md`.
 
 ---
 

@@ -61,7 +61,7 @@ test('références citées : elles existent dans l\'instantané, et les rôles =
 });
 
 test('aucun jeton résiduel dans le gabarit ; description sûre ; un seul primaire', () => {
-  assert.deepEqual(findResiduals(templates.primary, loaded.residualTokens), []);
+  assert.deepEqual(findResiduals(templates.primary, loaded.residualTokens, loaded.labData), []);
   assert.ok(!/["\\]/.test(topology.agents.vibeflow.description));
   assert.equal(Object.values(topology.agents).filter((a) => a.mode === 'primary').length, 1);
   assert.equal(plan.composed.length, 4);

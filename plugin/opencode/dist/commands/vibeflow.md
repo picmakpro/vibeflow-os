@@ -23,6 +23,6 @@ Si la demande est vide, demande en une phrase ce que l'utilisateur veut faire (c
 mettre à jour…) puis délègue.
 
 **Garde-fou d'installation** : si l'agent `vibeflow-conductor` n'est pas disponible dans ce lab
-(absent de `.opencode/agents/`), c'est que les modules VibeFlow ne sont pas encore posés. Invoque
+(absent de `.claude/agents/`), c'est que les modules VibeFlow ne sont pas encore posés. Invoque
 alors le skill `vibeflow-install` (ou indique à l'utilisateur de lancer `/vibeflow-install`) pour
 installer le module `conductor`, puis relance la délégation.

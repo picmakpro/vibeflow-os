@@ -45,7 +45,7 @@ usage normal.
 
 ## Actions
 
-Résoudre `notify.sh` via `.opencode/scripts/notify.sh` (même patron `.opencode/scripts/<script>.sh`
+Résoudre `notify.sh` via `${VF_OPENCODE_ROOT}/dist/scripts/notify.sh` (même patron `${VF_OPENCODE_ROOT}/dist/scripts/<script>.sh`
 que `vf-calibrate.md`), et le chemin du sentinel via l'expression ci-dessus.
 
 - **`on`** : créer le répertoire parent puis `touch` le fichier résolu.
@@ -68,7 +68,7 @@ que `vf-calibrate.md`), et le chemin du sentinel via l'expression ci-dessus.
   l'appel, il est identique après.
   ```sh
   TMP_OPTIN="$(mktemp)"
-  VF_NOTIFY_OPTIN_FILE="$TMP_OPTIN" .opencode/scripts/notify.sh "VibeFlow" "Notification de test (/vf-notify test)"
+  VF_NOTIFY_OPTIN_FILE="$TMP_OPTIN" ${VF_OPENCODE_ROOT}/dist/scripts/notify.sh "VibeFlow" "Notification de test (/vf-notify test)"
   rm -f "$TMP_OPTIN"
   ```
 
@@ -94,5 +94,5 @@ finale que le hook `stop-notify`.
 
 ## Références
 
-- `.opencode/scripts/notify.sh`
+- `${VF_OPENCODE_ROOT}/dist/scripts/notify.sh`
 - `33-CONTEXT.md` § D-33-H

@@ -17,7 +17,7 @@ deviner. Mieux vaut un profil léger + une question qu'un profil complet imposé
 ## Où lire les signaux (par ordre de force)
 
 1. **`CLAUDE.md` / charte du lab** — la source la plus forte : que dit le lab de sa propre mission ?
-2. **Registres `.opencode/memory/`** — de quoi parlent les DECISIONS/LEARNINGS ? (code ? contenu ? vente ?)
+2. **Registres `.claude/memory/`** — de quoi parlent les DECISIONS/LEARNINGS ? (code ? contenu ? vente ?)
 3. **`docs/` et `README`** — vocabulaire dominant.
 4. **Structure de fichiers** — signal *faible*, à croiser, jamais décisif seul.
 
@@ -67,14 +67,14 @@ On veut qu'un lab fraîchement installé **s'amorce proprement** sans rien force
 Ainsi l'infusion est **déclenchée mais non imposée** : le lab signale qu'il manque un socle, et le
 socle posé épouse le métier — au lieu d'un `.planning/` générique plaqué par défaut.
 
-### Wiring du hook SessionStart (optionnel, à coller dans `.opencode/settings.json` du lab)
+### Wiring du hook SessionStart (optionnel, à coller dans `.claude/settings.json` du lab)
 
 ```json
 {
   "hooks": {
     "SessionStart": [
       { "hooks": [ { "type": "command",
-        "command": "bash .opencode/scripts/check-planning-state.sh --quiet --max-age-days 7 || true" } ] }
+        "command": "bash ${VF_OPENCODE_ROOT}/dist/scripts/check-planning-state.sh --quiet --max-age-days 7 || true" } ] }
     ]
   }
 }

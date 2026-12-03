@@ -114,7 +114,7 @@ la table de redirection intention → verbe y vit, et ne se duplique pas ici.
 ## Séquence A — Socle universel, lab non-dev (`.planning/` absent)
 
 1. **Lire le métier du lab AVANT de scaffolder.** Lire `CLAUDE.md`, le `docs/` existant, les
-   registres `.opencode/memory/`, et déduire : *quel métier ? quelle granularité de travail ?*
+   registres `.claude/memory/`, et déduire : *quel métier ? quelle granularité de travail ?*
    Ne jamais présumer « dev ». Appliquer les heuristiques de `references/domain-detection.md`
    (jugement, pas détection figée). Si la logique métier n'est pas claire → **une question courte**.
 
@@ -137,7 +137,7 @@ la table de redirection intention → verbe y vit, et ne se duplique pas ici.
    `templates/INDEX.template.md` (lab) + `templates/BOARD.template.md` (compartiment continuous).
 
 4. **Établir le pont mémoire** (`references/bridge-memory.md`) : `.planning/` = couche *avant/présent*
-   (vivante) ; les registres `.opencode/memory/` = couche *capitalisation* (figée). Définir où les
+   (vivante) ; les registres `.claude/memory/` = couche *capitalisation* (figée). Définir où les
    décisions clés de `PROJECT.md` remontent en DECISIONS et où `STATE.md` alimente le JOURNAL —
    **sans dupliquer**.
 
@@ -183,7 +183,7 @@ la table de redirection intention → verbe y vit, et ne se duplique pas ici.
 2. **Poser ou rafraîchir l'altitude lab** si le lab a plusieurs compartiments : `INDEX.md`, typage
    `deliverable`/`continuous`, seuil d'autonomie (`references/compartments.md`).
 3. **Surface de la dette** : `scripts/detect-planning-debt.sh` (advisory).
-4. **Pont mémoire** : promouvoir les décisions structurantes vers `.opencode/memory/`
+4. **Pont mémoire** : promouvoir les décisions structurantes vers `.claude/memory/`
    (`references/bridge-memory.md`) — référencer, jamais recopier.
 5. **Rediriger** ce qui concerne un projet vers son verbe (table de `references/gsd-handoff.md`),
    en vocabulaire VibeFlow, sans jamais nommer l'outillage sous-jacent.
@@ -195,7 +195,7 @@ la table de redirection intention → verbe y vit, et ne se duplique pas ici.
 - **Ne jamais plaquer la forme dev** sur un lab non-dev. Pas de `codebase/`, pas de jargon de sprint
   de code si le métier n'est pas le code.
 - **Ne jamais imposer le profil complet** par défaut. La rigueur suit le besoin réel du métier.
-- **Ne jamais dupliquer la mémoire** : si une info vit déjà dans un registre `.opencode/memory/`, on la
+- **Ne jamais dupliquer la mémoire** : si une info vit déjà dans un registre `.claude/memory/`, on la
   référence, on ne la recopie pas dans `.planning/`.
 - **Ne jamais sur-documenter** : le tronc minimal viable (`STATE` + `PROJECT` + `ROADMAP`) suffit pour
   un lab léger. On n'ajoute un artefact que s'il sert.
@@ -224,7 +224,7 @@ la table de redirection intention → verbe y vit, et ne se duplique pas ici.
 
 - `references/GUIDE.md` — doctrine : tronc commun, anti-biais, adaptation par logique métier, pont mémoire.
 - `references/PROFILES.md` — les 3 profils de rigueur + mapping métier → profil.
-- `references/bridge-memory.md` — articulation `.planning/` (forward) ↔ registres `.opencode/memory/` (capitalisation).
+- `references/bridge-memory.md` — articulation `.planning/` (forward) ↔ registres `.claude/memory/` (capitalisation).
 - `references/domain-detection.md` — heuristiques métier → profil + extension, et auto-infusion à l'install.
 - `references/example-lab-contenu.md` — exemple complet d'un socle adapté à un lab NON-dev (preuve d'universalité).
 - `references/compartments.md` — planning hiérarchique : steering lab + INDEX + plan conditionnel typé (deliverable/continuous), seuil d'autonomie, non-cannibalisation, migration sans perte (v2).
