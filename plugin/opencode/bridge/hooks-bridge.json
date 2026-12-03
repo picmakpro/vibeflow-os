@@ -1,0 +1,470 @@
+{
+  "generator": "plugin/opencode/bridge/build-hooks-bridge.mjs",
+  "preset": "dev-audite",
+  "modules": [
+    "audit-architecture",
+    "conductor",
+    "consolidator",
+    "design-orchestrator",
+    "dev-orchestrator",
+    "infrastructure-audit",
+    "planning-core",
+    "skill-creator",
+    "software-architecture",
+    "validator"
+  ],
+  "counts": {
+    "pretool": 5,
+    "sessionstart": 22,
+    "stop": 2,
+    "unbridged": 3
+  },
+  "entries": [
+    {
+      "kind": "pretool",
+      "event": "PreToolUse",
+      "matcher": "Write",
+      "module": "conductor",
+      "script": "guard-agent-write.sh",
+      "bin": "bash",
+      "args": [
+        "{{VF_SCRIPTS}}/guard-agent-write.sh"
+      ],
+      "timeoutMs": null,
+      "tolerant": false
+    },
+    {
+      "kind": "pretool",
+      "event": "PreToolUse",
+      "matcher": "Bash|Write|Edit",
+      "module": "conductor",
+      "script": "guard-driver-lock.sh",
+      "bin": "{{VF_BASH}}",
+      "args": [
+        "{{VF_SCRIPTS}}/guard-driver-lock.sh"
+      ],
+      "timeoutMs": null,
+      "tolerant": false
+    },
+    {
+      "kind": "sessionstart",
+      "event": "SessionStart",
+      "matcher": "startup",
+      "module": "conductor",
+      "script": "check-agents.sh",
+      "bin": "bash",
+      "args": [
+        "{{VF_SCRIPTS}}/check-agents.sh",
+        "--hook",
+        "--agents-dir={{VF_SCRIPTS}}/../agents",
+        "--skills-dir={{VF_SCRIPTS}}/../skills"
+      ],
+      "timeoutMs": null,
+      "tolerant": true
+    },
+    {
+      "kind": "sessionstart",
+      "event": "SessionStart",
+      "matcher": "startup",
+      "module": "conductor",
+      "script": "check-debug-research.sh",
+      "bin": "bash",
+      "args": [
+        "{{VF_SCRIPTS}}/check-debug-research.sh",
+        "--hook",
+        "--agents-dir={{VF_SCRIPTS}}/../agents",
+        "--skills-dir={{VF_SCRIPTS}}/../skills"
+      ],
+      "timeoutMs": null,
+      "tolerant": true
+    },
+    {
+      "kind": "sessionstart",
+      "event": "SessionStart",
+      "matcher": "startup",
+      "module": "conductor",
+      "script": "update-banner.sh",
+      "bin": "bash",
+      "args": [
+        "{{VF_SCRIPTS}}/update-banner.sh"
+      ],
+      "timeoutMs": null,
+      "tolerant": true
+    },
+    {
+      "kind": "sessionstart",
+      "event": "SessionStart",
+      "matcher": "startup",
+      "module": "conductor",
+      "script": "check-branch-claim.sh",
+      "bin": "bash",
+      "args": [
+        "{{VF_SCRIPTS}}/check-branch-claim.sh",
+        "--hook"
+      ],
+      "timeoutMs": null,
+      "tolerant": true
+    },
+    {
+      "kind": "sessionstart",
+      "event": "SessionStart",
+      "matcher": "startup",
+      "module": "conductor",
+      "script": "check-workstream-pointer.sh",
+      "bin": "bash",
+      "args": [
+        "{{VF_SCRIPTS}}/check-workstream-pointer.sh",
+        "--hook"
+      ],
+      "timeoutMs": null,
+      "tolerant": true
+    },
+    {
+      "kind": "sessionstart",
+      "event": "SessionStart",
+      "matcher": "startup",
+      "module": "conductor",
+      "script": "check-guard-health.sh",
+      "bin": "{{VF_BASH}}",
+      "args": [
+        "{{VF_SCRIPTS}}/check-guard-health.sh",
+        "--hook"
+      ],
+      "timeoutMs": null,
+      "tolerant": false
+    },
+    {
+      "kind": "sessionstart",
+      "event": "SessionStart",
+      "matcher": null,
+      "module": "conductor",
+      "script": "guard-fin-de-geste.sh",
+      "bin": "{{VF_BASH}}",
+      "args": [
+        "{{VF_SCRIPTS}}/guard-fin-de-geste.sh",
+        "--snapshot"
+      ],
+      "timeoutMs": null,
+      "tolerant": false
+    },
+    {
+      "kind": "sessionstart",
+      "event": "SessionStart",
+      "matcher": null,
+      "module": "conductor",
+      "script": "check-role-consistency.sh",
+      "bin": "{{VF_BASH}}",
+      "args": [
+        "{{VF_SCRIPTS}}/check-role-consistency.sh",
+        "--hook"
+      ],
+      "timeoutMs": 5000,
+      "tolerant": false
+    },
+    {
+      "kind": "stop",
+      "event": "Stop",
+      "matcher": null,
+      "module": "conductor",
+      "script": "guard-fin-de-geste.sh",
+      "bin": "{{VF_BASH}}",
+      "args": [
+        "{{VF_SCRIPTS}}/guard-fin-de-geste.sh"
+      ],
+      "timeoutMs": null,
+      "tolerant": false
+    },
+    {
+      "kind": "pretool",
+      "event": "PreToolUse",
+      "matcher": "Read",
+      "module": "consolidator",
+      "script": "guard-read-registres.sh",
+      "bin": "bash",
+      "args": [
+        "{{VF_SCRIPTS}}/guard-read-registres.sh"
+      ],
+      "timeoutMs": null,
+      "tolerant": false
+    },
+    {
+      "kind": "pretool",
+      "event": "PreToolUse",
+      "matcher": "Bash",
+      "module": "consolidator",
+      "script": "guard-bash-registres.sh",
+      "bin": "bash",
+      "args": [
+        "{{VF_SCRIPTS}}/guard-bash-registres.sh"
+      ],
+      "timeoutMs": null,
+      "tolerant": false
+    },
+    {
+      "kind": "unbridged",
+      "event": "PostToolUse",
+      "matcher": "Edit|Write|Bash",
+      "module": "consolidator",
+      "script": "post-edit-reindex.sh",
+      "bin": "bash",
+      "args": [
+        "{{VF_SCRIPTS}}/post-edit-reindex.sh"
+      ],
+      "timeoutMs": null,
+      "tolerant": true,
+      "reason": "PostToolUse non ponté en v1 (P91-D-14) : hors OCED-11 à OCED-19, non bloquant ; son absence dégrade la réindexation, pas la discipline."
+    },
+    {
+      "kind": "sessionstart",
+      "event": "SessionStart",
+      "matcher": "startup",
+      "module": "consolidator",
+      "script": "seed-registres.sh",
+      "bin": "bash",
+      "args": [
+        "{{VF_SCRIPTS}}/seed-registres.sh",
+        "--project",
+        "--quiet"
+      ],
+      "timeoutMs": null,
+      "tolerant": true
+    },
+    {
+      "kind": "sessionstart",
+      "event": "SessionStart",
+      "matcher": "startup",
+      "module": "consolidator",
+      "script": "check-registres.sh",
+      "bin": "bash",
+      "args": [
+        "{{VF_SCRIPTS}}/check-registres.sh",
+        "--hook"
+      ],
+      "timeoutMs": null,
+      "tolerant": true
+    },
+    {
+      "kind": "sessionstart",
+      "event": "SessionStart",
+      "matcher": "startup",
+      "module": "consolidator",
+      "script": "probe-memory-guards.sh",
+      "bin": "bash",
+      "args": [
+        "{{VF_SCRIPTS}}/probe-memory-guards.sh"
+      ],
+      "timeoutMs": null,
+      "tolerant": true
+    },
+    {
+      "kind": "unbridged",
+      "event": "SessionEnd",
+      "matcher": null,
+      "module": "consolidator",
+      "script": "archive.sh",
+      "bin": "bash",
+      "args": [
+        "{{VF_SCRIPTS}}/archive.sh",
+        "--async",
+        "--apply"
+      ],
+      "timeoutMs": null,
+      "tolerant": true,
+      "reason": "SessionEnd non ponté en v1 (P91-D-14) : hors OCED-11 à OCED-19, non bloquant ; son absence dégrade l'archivage, pas la discipline."
+    },
+    {
+      "kind": "sessionstart",
+      "event": "SessionStart",
+      "matcher": "startup",
+      "module": "dev-orchestrator",
+      "script": "check-dev-bootstrap.sh",
+      "bin": "{{VF_BASH}}",
+      "args": [
+        "{{VF_SCRIPTS}}/check-dev-bootstrap.sh",
+        "--hook"
+      ],
+      "timeoutMs": null,
+      "tolerant": false
+    },
+    {
+      "kind": "sessionstart",
+      "event": "SessionStart",
+      "matcher": "startup",
+      "module": "dev-orchestrator",
+      "script": "discover-unintegrated-docs.sh",
+      "bin": "{{VF_BASH}}",
+      "args": [
+        "{{VF_SCRIPTS}}/discover-unintegrated-docs.sh",
+        "--hook"
+      ],
+      "timeoutMs": null,
+      "tolerant": false
+    },
+    {
+      "kind": "sessionstart",
+      "event": "SessionStart",
+      "matcher": "startup",
+      "module": "dev-orchestrator",
+      "script": "check-doc-drift.sh",
+      "bin": "{{VF_BASH}}",
+      "args": [
+        "{{VF_SCRIPTS}}/check-doc-drift.sh",
+        "--hook"
+      ],
+      "timeoutMs": null,
+      "tolerant": false
+    },
+    {
+      "kind": "sessionstart",
+      "event": "SessionStart",
+      "matcher": "startup",
+      "module": "dev-orchestrator",
+      "script": "check-gsd-config.sh",
+      "bin": "{{VF_BASH}}",
+      "args": [
+        "{{VF_SCRIPTS}}/check-gsd-config.sh",
+        "--hook"
+      ],
+      "timeoutMs": null,
+      "tolerant": false
+    },
+    {
+      "kind": "sessionstart",
+      "event": "SessionStart",
+      "matcher": "startup",
+      "module": "dev-orchestrator",
+      "script": "check-requirements-survival.sh",
+      "bin": "{{VF_BASH}}",
+      "args": [
+        "{{VF_SCRIPTS}}/check-requirements-survival.sh",
+        "--hook"
+      ],
+      "timeoutMs": null,
+      "tolerant": false
+    },
+    {
+      "kind": "sessionstart",
+      "event": "SessionStart",
+      "matcher": "startup",
+      "module": "dev-orchestrator",
+      "script": "check-hook-paths.sh",
+      "bin": "bash",
+      "args": [
+        "{{VF_SCRIPTS}}/check-hook-paths.sh",
+        "--hook"
+      ],
+      "timeoutMs": null,
+      "tolerant": false
+    },
+    {
+      "kind": "sessionstart",
+      "event": "SessionStart",
+      "matcher": "startup",
+      "module": "infrastructure-audit",
+      "script": "audit-infra.sh",
+      "bin": "bash",
+      "args": [
+        "{{VF_SCRIPTS}}/audit-infra.sh",
+        "--quick",
+        "--if-older-than=14d",
+        "--hook"
+      ],
+      "timeoutMs": null,
+      "tolerant": true
+    },
+    {
+      "kind": "sessionstart",
+      "event": "SessionStart",
+      "matcher": "startup",
+      "module": "planning-core",
+      "script": "check-planning-state.sh",
+      "bin": "bash",
+      "args": [
+        "{{VF_SCRIPTS}}/check-planning-state.sh",
+        "--defer-to-gsd"
+      ],
+      "timeoutMs": null,
+      "tolerant": true
+    },
+    {
+      "kind": "sessionstart",
+      "event": "SessionStart",
+      "matcher": "startup",
+      "module": "planning-core",
+      "script": "planning-context.sh",
+      "bin": "bash",
+      "args": [
+        "{{VF_SCRIPTS}}/planning-context.sh",
+        "--defer-to-gsd"
+      ],
+      "timeoutMs": null,
+      "tolerant": true
+    },
+    {
+      "kind": "sessionstart",
+      "event": "SessionStart",
+      "matcher": "startup",
+      "module": "planning-core",
+      "script": "detect-planning-debt.sh",
+      "bin": "bash",
+      "args": [
+        "{{VF_SCRIPTS}}/detect-planning-debt.sh"
+      ],
+      "timeoutMs": null,
+      "tolerant": true
+    },
+    {
+      "kind": "sessionstart",
+      "event": "SessionStart",
+      "matcher": null,
+      "module": "planning-core",
+      "script": "planning-session-snapshot.sh",
+      "bin": "bash",
+      "args": [
+        "{{VF_SCRIPTS}}/planning-session-snapshot.sh"
+      ],
+      "timeoutMs": null,
+      "tolerant": true
+    },
+    {
+      "kind": "unbridged",
+      "event": "UserPromptSubmit",
+      "matcher": null,
+      "module": "planning-core",
+      "script": "planning-task-context.sh",
+      "bin": "bash",
+      "args": [
+        "{{VF_SCRIPTS}}/planning-task-context.sh"
+      ],
+      "timeoutMs": null,
+      "tolerant": true,
+      "reason": "UserPromptSubmit non ponté en v1 (P91-D-14) : hors OCED-11 à OCED-19, non bloquant ; son absence dégrade le contexte de tâche, pas la discipline."
+    },
+    {
+      "kind": "stop",
+      "event": "Stop",
+      "matcher": null,
+      "module": "planning-core",
+      "script": "guard-planning-updated.sh",
+      "bin": "bash",
+      "args": [
+        "{{VF_SCRIPTS}}/guard-planning-updated.sh"
+      ],
+      "timeoutMs": null,
+      "tolerant": false
+    },
+    {
+      "kind": "pretool",
+      "event": "PreToolUse",
+      "matcher": "Edit|Write",
+      "module": "software-architecture",
+      "script": "guard-file-size.sh",
+      "bin": "{{VF_BASH}}",
+      "args": [
+        "{{VF_SCRIPTS}}/guard-file-size.sh"
+      ],
+      "timeoutMs": null,
+      "tolerant": false
+    }
+  ]
+}
