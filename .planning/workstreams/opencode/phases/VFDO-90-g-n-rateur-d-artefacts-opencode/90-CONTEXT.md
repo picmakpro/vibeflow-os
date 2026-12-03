@@ -190,6 +190,10 @@ Les chemins réécrits visent `.opencode/{agents,skills,commands,references,scri
 « `dist/{agents,skills,commands}` est enregistré par le plugin ; `dist/scripts` et `dist/references` sont matérialisés
 sous `<racine>/.opencode/` (idempotent, par empreinte) ; `VF_OPENCODE_ROOT` = dossier du plugin ». `references/` évite
 volontairement `agents/` (un sous-dossier y créerait des agents d'identifiant `x/y`, lu EXT §2).
+**Amendement du 2026-12-03 (plan 90-03, hypothèse A-10, reprise de `vibeflow-update.sh` l. 3363-3376)** : pour les modules
+dont le `SKILL.md` est à la racine (`planning-core`, `consolidator`, `infrastructure-audit`, `audit-architecture`,
+`software-architecture`), leurs `references/` vont sous `dist/skills/<id>/references/` (les `SKILL.md` les citent en relatif) ;
+`dist/references/<m>-references/` ne sert qu'aux modules à agents (`conductor`, `dev-orchestrator`, `design-orchestrator`).
 Hors `dist/` : `hooks/` des modules Claude (91), `README`/`CHANGELOG`/`INSTALL` des modules, `rules/` de
 `software-architecture` (copié sous `references/software-architecture-rules/`), index `gsd-*-index.md` (générés à
 l'install du moteur : à régénérer par `/vf-init`, 92).
