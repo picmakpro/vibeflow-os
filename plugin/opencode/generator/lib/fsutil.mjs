@@ -155,3 +155,12 @@ export function writeTree(dir, files) {
     chmodSync(full, f.executable ? 0o755 : 0o644);
   }
 }
+
+// Lecture d'un fichier texte UTF-8 (configuration, gabarits) : l'orchestrateur ne touche le disque que par ici.
+export function readText(path) {
+  return readFileSync(path, 'utf8');
+}
+
+export function pathExists(path) {
+  return existsSync(path);
+}
