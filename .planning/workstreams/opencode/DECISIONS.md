@@ -151,6 +151,16 @@ TQ = tel quel · RÉ = réimplémenté · IMP = impossible (parade = repli dégr
   enfant annulée sans blocage sous `opencode run` (TUI non mesuré) · R15 gsd-core 1.24.0 `--opencode` chargé sous V2 · R16
   dispatch nommé OK · R21 deux enfants en parallèle. Détail : `research/MESURES-PRECOCES.md`.
 
+- **OC-D-19 — Id de session dans les textes générés** : la règle de réécriture R13 du générateur (Phase 90) remplace
+  `CLAUDE_CODE_SESSION_ID` par `OPENCODE_SESSION_ID` (posé nativement par OpenCode, résolu en racine par
+  `driver-lock.sh` via l'index de sessions du plugin), et non par `VF_SESSION_ID`, que le plugin ne pose pas
+  (P91-D-06). Variables d'environnement du plugin : `VF_OPENCODE_ROOT` (dossier du module) et `VF_PLUGIN_ROOT`
+  (alias attendu par la Phase 92), `VF_RUNTIME=opencode`, `VF_SESSIONS_DIR` — un seul dossier, deux noms, posés tous
+  deux par le plugin (91) ; 92-07 constate et ne repose rien si 91 les pose.
+- **OC-D-20 — Index `gsd-*-index.md` non construit en v1** : `/vf-init` OpenCode n'appelle pas
+  `build-gsd-capabilities-index.sh` ; `vf-coder` lit les skills `gsd-*` directement. Limite déclarée au README, à
+  mesurer en recette (Phase 93) ; réouverture si une mission bute dessus.
+
 ## 5. Profils de modèles (relevé du 2026-12-03, ids vérifiés sur l'API Venice, OpenRouter et models.dev)
 
 | Rôle | `venice` (défaut) | `openrouter` | `direct` |

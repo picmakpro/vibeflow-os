@@ -5,22 +5,23 @@ milestone: opencode-v1.0
 milestone_name: « VibeFlow édition OpenCode : gouvernance souveraine, multi-fournisseurs »
 current_phase: 90
 current_phase_name: Générateur d'artefacts OpenCode
-status: "jalon cadré, roadmap posée, Phase 90 à planifier"
+status: "Phases 90, 91, 92 cadrées et planifiées (5 + 8 + 9 plans, plan-check PASSED), exécution de la 90 à lancer"
 created: 2026-12-03
 last_updated: "2026-12-03T00:00:00.000Z"
 last_activity: 2026-12-03
 last_activity_desc: >-
-  Jalon opencode-v1.0 inscrit (mission vf-dev-manager-oc-20261203, nœud roadmap, branche
+  Plans 90-92 posés et vérifiés (plan-check PASSED), décisions OC-D-15..20.   Jalon opencode-v1.0 inscrit (mission vf-dev-manager-oc-20261203, nœud roadmap, branche
   feat/opencode-edition) : recherche (4 rapports), cadrage OC-D-01..14 dans DECISIONS.md, puis
   ROADMAP (Phases 90-93) et REQUIREMENTS (OCED-01..36, 36/36 mappées). Autonomie déléguée par
   Willy (arbitrage Willy, /vf-auto session principale, 2026-12-03).
 stopped_at: >-
-  Roadmap posée, aucune phase cadrée ni planifiée. Prochain geste : cadrage puis plan de la
-  Phase 90 (gsd-discuss-phase 90 --ws opencode, puis gsd-plan-phase 90 --ws opencode).
+  Phases 90-92 planifiées (90 : 5 plans/4 vagues ; 91 : 8 plans/4 vagues ; 92 : 9 plans/4 vagues),
+  amendements croisés OC-D-19/20, OCED-15/18. Prochain geste : exécution séquentielle 90 → 91 → 92
+  dans le worktree feat/opencode-edition, puis recette 93.
 progress:
   total_phases: 4
   completed_phases: 0
-  total_plans: 0
+  total_plans: 22
   completed_plans: 0
   percent: 0
 ---

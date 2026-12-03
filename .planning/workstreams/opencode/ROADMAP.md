@@ -50,6 +50,7 @@ compartiment `gouvernance`). Une insertion urgente prend un numéro décimal (90
 >    (`gsd-discuss-phase` / `gsd-plan-phase --ws opencode`).
 
 ### Phase 90: Générateur d'artefacts OpenCode
+**Note (P90-D-01)** : 12 agents sources couverts, 9 fichiers générés (8 convertis, 4 composés dans le primaire `vibeflow`).
 **Goal**: Depuis les sources Claude du périmètre `dev-audite`, un générateur Node produit et committe dans un module autonome `plugin/opencode/` des agents, skills et commandes au format natif OpenCode V2. Le tout tient en une équipe aplatie à profondeur 2 autour d'un agent primaire `vibeflow`, et un gate refuse toute dérive entre la sortie du générateur et le contenu committé.
 **Depends on**: Nothing
 **Requirements**: OCED-01, OCED-02, OCED-03, OCED-04, OCED-05, OCED-06, OCED-07, OCED-08, OCED-09, OCED-10
@@ -106,9 +107,9 @@ le nom diffère du `name` : `planning-core` → `vf-planning`, `installer` → `
   4. Le rapport de recette donne un verdict pour chacune des mesures R1 à R22 : mesurée, repli, ou non mesurable avec sa raison exacte. Sans clé Venice ni OpenRouter, il le dit exactement et nomme les mesures bloquées.
   5. Une PR est ouverte depuis `feat/opencode-edition` avec une CI verte, sans merge, sans tag et sans release.
 **Plans**: TBD
-**Note** : les commandes détaillées de R1-R22 vivent dans le texte de synthèse du nœud `synthese`. Ce texte doit être
-persisté (par exemple dans `research/SUMMARY.md`, cité par la portée du nœud mais absent du disque le 2026-12-03)
-avant le plan de cette phase.
+**Note** : les commandes de R1-R22 sont dans `DECISIONS.md` §6. Ajouts après plan-91 : R23 (ordre config JSON et
+transform sur les permissions), R24 (commande de transform lancée depuis le TUI), R25 (Code Mode et `execute.before`),
+re-mesure de R22 sur `experimental.idle`.
 
 ## Progress
 

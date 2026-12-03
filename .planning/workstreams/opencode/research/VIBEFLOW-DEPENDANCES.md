@@ -9,7 +9,7 @@ Phases 37/38, non re-mesuré. Comptages faits par `git grep -c` / `git ls-files`
 et recoupés par `/usr/bin/grep -rc` sur 3 motifs (AskUserQuestion 326/112, SendMessage 114/31,
 CLAUDE_PLUGIN_ROOT 77/27 : identiques). `git ls-files plugin | wc -l` = 884 = `find plugin -type f`.
 
-`W=/Users/makwilmak/vibeflow-os/.claude/worktrees/opencode-edition` dans toutes les commandes.
+`W=/Users/<user>/vibeflow-os/.claude/worktrees/opencode-edition` dans toutes les commandes.
 
 ---
 
@@ -153,7 +153,7 @@ juges montent l'`effort` à high, pas le modèle.
 ## 4. Moteur GSD (gsd-core)
 
 **Version réellement installée** (mesuré) : `cat ~/.claude/gsd-core/VERSION` → **1.24.0**, et
-`/Users/makwilmak/vibeflow-os/.claude/gsd-core/VERSION` → 1.24.0 ; pas de `.claude/gsd-core` dans
+`/Users/<user>/vibeflow-os/.claude/gsd-core/VERSION` → 1.24.0 ; pas de `.claude/gsd-core` dans
 ce worktree. ⚠ Le digest (et `CLAUDE.local.md`) annonce 1.14.0 : **périmé**. Node v24.21.0.
 
 **Comment VibeFlow l'installe** (lu) :

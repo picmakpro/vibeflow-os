@@ -124,7 +124,7 @@
       "scope": [
         ".planning/workstreams/opencode/phases/90"
       ],
-      "status": "ready"
+      "status": "done"
     },
     {
       "id": "plan-91",
@@ -137,7 +137,7 @@
       "scope": [
         ".planning/workstreams/opencode/phases/91"
       ],
-      "status": "ready"
+      "status": "done"
     },
     {
       "id": "plan-92",
@@ -150,7 +150,7 @@
       "scope": [
         ".planning/workstreams/opencode/phases/92"
       ],
-      "status": "ready"
+      "status": "done"
     },
     {
       "id": "exec-90",
@@ -162,7 +162,7 @@
       "scope": [
         "plugin/opencode"
       ],
-      "status": "blocked"
+      "status": "ready"
     },
     {
       "id": "revue-90",
