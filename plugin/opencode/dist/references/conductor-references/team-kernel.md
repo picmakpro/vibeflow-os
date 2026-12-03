@@ -1,7 +1,7 @@
 <!-- vf-opencode-notice -->
 Édition OpenCode : « dispatcher » veut dire lancer un `subagent` asynchrone puis finir son tour ; le résultat revient dans un `<background-result>`, et seul `state="completed"` vaut rapport final.
 Il n'y a ni réveil par message ni arrêt de tâche : la boucle est bornée par `steps`.
-« Head », « manager » et les noms de rôles cités (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager) désignent les deux rôles de l'agent primaire `vibeflow`, jamais un agent à dispatcher.
+« Head », « manager » et les rôles notés `vibeflow/head`, `vibeflow/dev-manager`, `vibeflow/design-head`, `vibeflow/design-manager` (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager dans l'édition Claude) sont des rôles de l'agent primaire `vibeflow`, jamais des agents à dispatcher : « dispatcher » l'un d'eux veut dire que `vibeflow` bascule de rôle (il lit `opencode-roles/<rôle>.md`), jamais qu'il lance un `subagent`.
 Les questions à l'utilisateur ne passent que par `vibeflow` (outil `question`).
 Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : un nom d'outil ou de chemin y a été remplacé par son équivalent OpenCode.
 <!-- /vf-opencode-notice -->
@@ -39,7 +39,7 @@ et OpenCode, la pose est mesurée mais **aucun mécanisme de repli n'est constru
 en session et le firing des hooks restent non vérifiés sur kimi-code (login OAuth en échec serveur),
 et `disallowedTools` est inerte / l'allowlist `subagent(...)` déchiquetée sur OpenCode. |
 | **Piège d'identité de paquet npm `kimi-code`** (mesuré 2026-08-29, Phase 38) | `npm view kimi-code` vs `npm view @moonshot-ai/kimi-code` | le paquet npm nu `kimi-code` N'EST PAS le produit Moonshot — description amont : *« CLI that starts anthropic-proxy with Kimi model and runs claude-code »*, tiers, non modifié depuis ~1 an. Le vrai produit est **`@moonshot-ai/kimi-code`** (binaire `kimi`, publié activement — c'est la version mesurée ci-dessus). `kimi-cli` sur npm est un TROISIÈME objet sans rapport. Un installeur naïf qui ferait `npm i -g kimi-code` poserait le mauvais logiciel — toujours nommer le scope complet `@moonshot-ai/kimi-code` dans toute doc ou script d'install VibeFlow qui en parle |
-| **Namespace de branche des worktrees d'exécuteur** (recoupement vérifié conforme, Phase 21) | `gsd-worktree-path-guard.js` (hook `PreToolUse`, `~/.config/opencode/hooks/`) | l'amont 1.9.0 a élargi son motif d'allow-list à `^(worktree-)?agent-[A-Za-z0-9._/-]+$` (#1995 — accepte `agent-<id>` **et** l'ancien `worktree-agent-<id>`) : vérifié sur pièce le 2026-07-31, déjà présent dans le hook installé, aucun défaut. Le nouveau cas d'échec `{committed: false, reason: 'staging_failed' \| 'staging_timeout'}` (#2608) est entièrement interne à `gsd-executor` amont — aucune logique de retry VibeFlow ne l'enveloppe, le seul retry documenté porte sur l'étage entier (`vibeflow.md` §Contrôle de flux), jamais sur un `git add` individuel. Rien à câbler, constat écrit ici pour survivre au prochain delta amont (détail : `21-02-SUMMARY.md` §Constat changement 4) |
+| **Namespace de branche des worktrees d'exécuteur** (recoupement vérifié conforme, Phase 21) | `gsd-worktree-path-guard.js` (hook `PreToolUse`, `~/.config/opencode/hooks/`) | l'amont 1.9.0 a élargi son motif d'allow-list à `^(worktree-)?agent-[A-Za-z0-9._/-]+$` (#1995 — accepte `agent-<id>` **et** l'ancien `worktree-agent-<id>`) : vérifié sur pièce le 2026-07-31, déjà présent dans le hook installé, aucun défaut. Le nouveau cas d'échec `{committed: false, reason: 'staging_failed' \| 'staging_timeout'}` (#2608) est entièrement interne à `gsd-executor` amont — aucune logique de retry VibeFlow ne l'enveloppe, le seul retry documenté porte sur l'étage entier (`vibeflow/dev-manager.md` §Contrôle de flux), jamais sur un `git add` individuel. Rien à câbler, constat écrit ici pour survivre au prochain delta amont (détail : `21-02-SUMMARY.md` §Constat changement 4) |
 | **Joignabilité worker → sous-agent** (mesuré Phase 38, 2026-08-28) | `fin-de-tour` dans le `tools:` d'un worker qui dispatche lui-même des sous-agents | un worker qui spawne un sous-agent doit pouvoir le CORRIGER en cours d'exécution — sinon une correction reçue en vol force un redispatch en agent frais (perte de contexte) plutôt qu'une reprise, et deux exécutions concurrentes peuvent atterrir sur le même fichier. Fix appliqué à `vf-coder` (commit `7c1443b`). **L'asymétrie reste structurelle, pas un bug à corriger davantage** : un manager RÉVEILLE un worker par `fin-de-tour` (contexte intact) ; un worker, lui, ne résout PAS le nom de son manager depuis son étage — son retour passe par le rapport typé (bloc `Agent`), jamais par `fin-de-tour` vers le haut. Corollaire de pilotage : ne jamais concevoir un protocole où le worker DOIT initier un échange — une question sans réponse dans les hypothèses documentées se **termine** et se rend en `action: ask-user` ; c'est le tour de boucle qui est le canal, pas un message spontané |
 
 ### Marge de profondeur de dispatch (descripteur lu le 2026-08-04, `@opengsd/gsd-core` 1.9.1 — mesure du 2026-09-17)
@@ -53,7 +53,7 @@ backgroundDispatch: false · subagentToolkit: "full" · isolation: "harness-work
 ```
 
 **Lecture du 2026-08-04 — PÉRIMÉE par la mesure du 2026-09-17.** Sur la foi de `maxDepth: 5`, on
-écrivait que la chaîne la plus profonde du kernel — `vibeflow` → `vf-coder` → agent `gsd-*` —
+écrivait que la chaîne la plus profonde du kernel — `vibeflow/dev-manager` → `vf-coder` → agent `gsd-*` —
 occupait 3 niveaux sur 5 et laissait « deux niveaux de marge », donc qu'un worker pouvait
 dispatcher un **sous-worker** à n'importe quel étage. Un descripteur n'est pas une preuve.
 
@@ -63,7 +63,7 @@ dispatcher un **sous-worker** à n'importe quel étage. Un descripteur n'est pas
 deferred tools found. »). Un agent de profondeur 3 ne lance donc rien : la marge réelle au-delà de
 la chaîne ci-dessus est **nulle**. Limite **observée, non documentée par Anthropic** — elle peut
 changer avec une version de Claude Code ; une nouvelle sonde la re-mesure, jamais une relecture du
-descripteur. Incident fondateur : Phase 40.1, head dispatché en `Task` (1) → `vibeflow` (2) →
+descripteur. Incident fondateur : Phase 40.1, head dispatché en `Task` (1) → `vibeflow/dev-manager` (2) →
 `vf-coder` (3), sans outil de lancement.
 
 **Ce qui en découle** (arbitrages Samuel B1/B2, question session principale, 2026-09-17) :
@@ -100,7 +100,7 @@ runtime ; le verrou pratique est ailleurs, au **gate n°5** (`agent_sdk_version_
 Code embarque son SDK dans un binaire plutôt que de l'exposer en paquet npm, donc le routeur ne
 trouve aucune version sur disque. `GSD_AGENT_SDK_VERSION` est le contournement documenté en amont —
 détail dans `.planning/ROADMAP.md` §« La correction de prémisse ». Tant que ce gate n'est pas levé,
-le parallélisme **inter-nœuds** porté par la frontière `ready` de `vibeflow` reste le **seul
+le parallélisme **inter-nœuds** porté par la frontière `ready` de `vibeflow/dev-manager` reste le **seul
 effectif aujourd'hui** — le champ `stages` de `dag.sh ready` affine cette frontière en calculant la
 disjonction de périmètres entre nœuds ; doctrine complète dans
 `dev-orchestrator-references/mission-flow.md`. Notre couche d'orchestration ne duplique donc pas
@@ -248,14 +248,14 @@ là-bas.
 
 | Équipe | Module | Manager | Workers | Juges | « Vert » |
 |---|---|---|---|---|---|
-| Dev (référence) | dev-orchestrator | `vibeflow` | `vf-coder` (+ `vf-crafter` en étage design croisé) | `vf-reviewer`, `vf-auditer` (+ `vf-design-judge` en étage design croisé) | tests + revue `passed` (+ critique ≥ seuil si étage design) |
-| Mobile (boucle test) | mobile-test-team | `vf-test-orchestrator` — orchestrateur de boucle, worker interne (`vf-internal`) dispatché par `vibeflow` / `vf-auto`, hors classe manager du gate (I6, D-07) | `vf-app-fixer`, `vf-test-runner` | (le test EST le juge) | flows Maestro verts |
-| Design | design-orchestrator | `vibeflow` | `vf-crafter` (+ `vf-coder` en étage implémentation croisé) | `vf-design-judge` (+ `vf-reviewer` en étage implémentation croisé) | critique scorée ≥ seuil contre la DA (+ revue `passed` si implémentation) |
+| Dev (référence) | dev-orchestrator | `vibeflow/dev-manager` | `vf-coder` (+ `vf-crafter` en étage design croisé) | `vf-reviewer`, `vf-auditer` (+ `vf-design-judge` en étage design croisé) | tests + revue `passed` (+ critique ≥ seuil si étage design) |
+| Mobile (boucle test) | mobile-test-team | `vf-test-orchestrator` — orchestrateur de boucle, worker interne (`vf-internal`) dispatché par `vibeflow/dev-manager` / `vf-auto`, hors classe manager du gate (I6, D-07) | `vf-app-fixer`, `vf-test-runner` | (le test EST le juge) | flows Maestro verts |
+| Design | design-orchestrator | `vibeflow/design-manager` | `vf-crafter` (+ `vf-coder` en étage implémentation croisé) | `vf-design-judge` (+ `vf-reviewer` en étage implémentation croisé) | critique scorée ≥ seuil contre la DA (+ revue `passed` si implémentation) |
 
 Étages croisés (Phase 15) : chaque manager peut dispatcher des workers/juges de l'autre métier —
 JAMAIS l'autre manager (Pattern A, prouvé bloquant par test T1). Deux gardes-fous, de nature
-différente : (1) les allowlists `subagent(...)` des deux managers (`vibeflow` exclut
-`vibeflow`, et réciproquement — T18 côté dev-orchestrator, T8 côté design-orchestrator)
+différente : (1) les allowlists `subagent(...)` des deux managers (`vibeflow/dev-manager` exclut
+`vibeflow/design-manager`, et réciproquement — T18 côté dev-orchestrator, T8 côté design-orchestrator)
 sont un CONTRAT déclaré et lint-vérifié (`check-agents.sh` linte désormais le contenu de `tools:`,
 pas seulement sa présence, Phase 16) : l'intention « pas de manager→manager » est écrite noir sur
 blanc et testée, mais ce n'est **pas un cloisonnement runtime** — le runtime ignore la liste de noms

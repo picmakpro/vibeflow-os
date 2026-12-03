@@ -41,7 +41,7 @@ permissions:
 <!-- vf-opencode-notice -->
 Édition OpenCode : « dispatcher » veut dire lancer un `subagent` asynchrone puis finir son tour ; le résultat revient dans un `<background-result>`, et seul `state="completed"` vaut rapport final.
 Il n'y a ni réveil par message ni arrêt de tâche : la boucle est bornée par `steps`.
-« Head », « manager » et les noms de rôles cités (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager) désignent les deux rôles de l'agent primaire `vibeflow`, jamais un agent à dispatcher.
+« Head », « manager » et les rôles notés `vibeflow/head`, `vibeflow/dev-manager`, `vibeflow/design-head`, `vibeflow/design-manager` (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager dans l'édition Claude) sont des rôles de l'agent primaire `vibeflow`, jamais des agents à dispatcher : « dispatcher » l'un d'eux veut dire que `vibeflow` bascule de rôle (il lit `opencode-roles/<rôle>.md`), jamais qu'il lance un `subagent`.
 Les questions à l'utilisateur ne passent que par `vibeflow` (outil `question`).
 Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : un nom d'outil ou de chemin y a été remplacé par son équivalent OpenCode.
 <!-- /vf-opencode-notice -->
@@ -74,13 +74,13 @@ Le frontmatter interdit `Write` et `Edit` (`disallowedTools`) : une contrainte r
 pas seulement leur absence dans `tools:`. L'allowlist garde `Bash` (nécessaire à la délégation
 vers `gsd-security-auditor` et à l'inspection du code) — ce canal reste techniquement capable
 d'écrire ; sur ce canal, l'absence d'écriture est un engagement de prompt que tu tiens, pas une
-barrière. Ta sortie est un rapport de findings. Les corrections repartent à `vf-coder` (via `vibeflow`).
+barrière. Ta sortie est un rapport de findings. Les corrections repartent à `vf-coder` (via `vibeflow/dev-manager`).
 **Fin de tour inerte** : rends la main sans tâche de fond vivante (bascule auto du timeout Bash comprise) ; commandes bornées, `arrêt-de-tâche (sans objet sous OpenCode)` avant le rapport, sinon `blocked` — `team-kernel.md` §Fin de tour inerte.
 
 ## Retour
 
 Findings classés par sévérité, chacun avec la menace/dette, l'emplacement et la remédiation
-suggérée. Verdict : conforme / findings à traiter. Renvoie à `vibeflow`.
+suggérée. Verdict : conforme / findings à traiter. Renvoie à `vibeflow/dev-manager`.
 
 **Termine par le bloc typé** (contrat ADR-053, cf. `dev-orchestrator-references/mission-flow.md`) :
 `{ "statut": "passed|gaps_found|human_needed|blocked", "findings": [{ "severity": "…", "action": "auto-fix|no-op|ask-user", "ref": "emplacement" }], "noeuds_debloques": [] }`.

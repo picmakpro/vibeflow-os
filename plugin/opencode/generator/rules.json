@@ -1,5 +1,5 @@
 {
-  "doc": "Règles de réécriture R1-R14 (P90-D-06). Ordre = priorité : à chaque position, la première règle qui correspond gagne, balayage unique de gauche à droite. pattern = source de RegExp JavaScript sans drapeau ni référence arrière ; replace cite les captures par $1. Variables du module : VF_OPENCODE_ROOT (+ alias VF_PLUGIN_ROOT), VF_RUNTIME=opencode. R13 : OC-D-19 (OPENCODE_SESSION_ID, posé par OpenCode).",
+  "doc": "Règles de réécriture R1-R14 et règles de phrase (P90-D-06). Ordre = priorité : à chaque position, la première règle qui correspond gagne, balayage unique de gauche à droite. pattern = source de RegExp JavaScript sans drapeau ni référence arrière ; replace cite les captures par $1. Variables du module : VF_OPENCODE_ROOT (+ alias VF_PLUGIN_ROOT), VF_RUNTIME=opencode. R13 : OC-D-19 (OPENCODE_SESSION_ID, posé par OpenCode).",
   "rules": [
     {
       "id": "R1",
@@ -80,6 +80,30 @@
       "doc": "Outil de question."
     },
     {
+      "id": "R7-head",
+      "pattern": "(?<![A-Za-z])(?:Task|Agent)\\(vibeflow-head\\)",
+      "replace": "bascule de rôle vers vibeflow/head",
+      "doc": "Dispatch vers un rôle composé : le primaire vibeflow change de rôle, il ne lance jamais subagent(vibeflow/head) (S1, OC-D-04, OC-D-15)."
+    },
+    {
+      "id": "R7-dev-manager",
+      "pattern": "(?<![A-Za-z])(?:Task|Agent)\\(vf-dev-manager\\)",
+      "replace": "bascule de rôle vers vibeflow/dev-manager",
+      "doc": "Dispatch vers un rôle composé : le primaire vibeflow change de rôle, il ne lance jamais subagent(vibeflow/dev-manager) (S1, OC-D-04, OC-D-15)."
+    },
+    {
+      "id": "R7-design-head",
+      "pattern": "(?<![A-Za-z])(?:Task|Agent)\\(vibeflow-design\\)",
+      "replace": "bascule de rôle vers vibeflow/design-head",
+      "doc": "Dispatch vers un rôle composé : le primaire vibeflow change de rôle, il ne lance jamais subagent(vibeflow/design-head) (S1, OC-D-04, OC-D-15)."
+    },
+    {
+      "id": "R7-design-manager",
+      "pattern": "(?<![A-Za-z])(?:Task|Agent)\\(vf-design-manager\\)",
+      "replace": "bascule de rôle vers vibeflow/design-manager",
+      "doc": "Dispatch vers un rôle composé : le primaire vibeflow change de rôle, il ne lance jamais subagent(vibeflow/design-manager) (S1, OC-D-04, OC-D-15)."
+    },
+    {
       "id": "R7a",
       "pattern": "(?<![A-Za-z])Task\\(",
       "replace": "subagent(",
@@ -134,10 +158,40 @@
       "doc": "Identifiant de session (OC-D-19) : posé nativement par OpenCode."
     },
     {
-      "id": "R14",
-      "pattern": "(?<![A-Za-z0-9_-])(?:vibeflow-head|vf-dev-manager|vibeflow-design|vf-design-manager)(?![A-Za-z0-9_-])",
-      "replace": "vibeflow",
-      "doc": "Rôles composés dans l'agent primaire vibeflow (OC-D-04, OC-D-15)."
+      "id": "R14-modele-1",
+      "pattern": "Les agents `vibeflow-head` et `vf-dev-manager` tournent en `opus` \\(détection d'intention \\+$",
+      "replace": "Le modèle de chaque agent relève du profil de modèles (OC-D-08), jamais d'une valeur écrite ici : le primaire `vibeflow` (détection d'intention +",
+      "doc": "Note de modèle (S5) : sous OpenCode le modèle vient du profil, pas du texte."
+    },
+    {
+      "id": "R14-modele-2",
+      "pattern": "pilotage\\) ; les workers d'équipe \\(`vf-coder`, `vf-reviewer`, `vf-auditer`\\) en `sonnet`\\.",
+      "replace": "pilotage) ; les workers d'équipe (`vf-coder`, `vf-reviewer`, `vf-auditer`) suivent leur propre ligne du profil.",
+      "doc": "Suite de la note de modèle (S5)."
+    },
+    {
+      "id": "R14-head",
+      "pattern": "(?<![A-Za-z0-9_-])vibeflow-head(?![A-Za-z0-9_-])",
+      "replace": "vibeflow/head",
+      "doc": "Rôle vibeflow-head composé dans l'agent primaire vibeflow, noté vibeflow/head : quatre notations distinctes, jamais « vibeflow ou vibeflow » (OC-D-04, OC-D-15, S5)."
+    },
+    {
+      "id": "R14-dev-manager",
+      "pattern": "(?<![A-Za-z0-9_-])vf-dev-manager(?![A-Za-z0-9_-])",
+      "replace": "vibeflow/dev-manager",
+      "doc": "Rôle vf-dev-manager composé dans l'agent primaire vibeflow, noté vibeflow/dev-manager : quatre notations distinctes, jamais « vibeflow ou vibeflow » (OC-D-04, OC-D-15, S5)."
+    },
+    {
+      "id": "R14-design-head",
+      "pattern": "(?<![A-Za-z0-9_-])vibeflow-design(?![A-Za-z0-9_-])",
+      "replace": "vibeflow/design-head",
+      "doc": "Rôle vibeflow-design composé dans l'agent primaire vibeflow, noté vibeflow/design-head : quatre notations distinctes, jamais « vibeflow ou vibeflow » (OC-D-04, OC-D-15, S5)."
+    },
+    {
+      "id": "R14-design-manager",
+      "pattern": "(?<![A-Za-z0-9_-])vf-design-manager(?![A-Za-z0-9_-])",
+      "replace": "vibeflow/design-manager",
+      "doc": "Rôle vf-design-manager composé dans l'agent primaire vibeflow, noté vibeflow/design-manager : quatre notations distinctes, jamais « vibeflow ou vibeflow » (OC-D-04, OC-D-15, S5)."
     }
   ],
   "noticeTriggers": [

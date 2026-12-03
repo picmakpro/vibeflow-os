@@ -1,7 +1,7 @@
 // verify.mjs — gate de forme de dist/ (P90-D-13) : composition des contrôleurs des bibliothèques en refus nommés
 // `{ code, path, detail }`. Pure : reçoit l'arbre généré (Map), le manifeste et la configuration.
 // Codes : task model mode primaire primaire-lignes agent-lignes steps hidden contrat-fin profondeur skill-lignes
-// skill-nom permission-effet residu exception-perimee source-sans-cible cle-api.
+// skill-nom permission-effet dispatch-role residu exception-perimee source-sans-cible cle-api.
 
 import { splitFrontmatter, fieldValue } from './frontmatter.mjs';
 import { checkAgentForm, planAgents } from './agents.mjs';
@@ -87,6 +87,15 @@ export function verifyDist({ distFiles, manifest, topology, perimeter, rules, ex
   const { uncovered, stale } = checkExceptions(rewritten, exceptions, rules.residualTokens);
   for (const u of uncovered) add('residu', u.path, `ligne ${u.line} : ${u.tokens.join(', ')}`);
   for (const s of stale) add('exception-perimee', s.path, `ligne ${s.line} : ${s.raison}`);
+  // S1 : le primaire et ses rôles composés ne se dispatchent jamais — un `subagent(vibeflow…)` est un dispatch vers soi
+  const roleNames = [perimeter.primary, ...Object.keys(perimeter.composed)].sort((a, b) => b.length - a.length);
+  const dispatchRole = new RegExp(`subagent\\((?:${roleNames.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![A-Za-z0-9_-])`);
+  for (const [p, t] of rewritten) {
+    const lines = t.split('\n');
+    for (let i = 0; i < lines.length; i += 1) {
+      if (dispatchRole.test(lines[i])) add('dispatch-role', p, `ligne ${i + 1} : dispatch vers le primaire ou un rôle composé (bascule de rôle attendue)`);
+    }
+  }
   const plan = planAgents(snapshot, perimeter, topology);
   const entries = new Map(manifest.agents.map((a) => [a.source, a]));
   for (const src of [...plan.generated.map((g) => g.source), ...plan.composed.map((c) => c.source)]) {

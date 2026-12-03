@@ -1,14 +1,14 @@
 <!-- vf-opencode-notice -->
 Édition OpenCode : « dispatcher » veut dire lancer un `subagent` asynchrone puis finir son tour ; le résultat revient dans un `<background-result>`, et seul `state="completed"` vaut rapport final.
 Il n'y a ni réveil par message ni arrêt de tâche : la boucle est bornée par `steps`.
-« Head », « manager » et les noms de rôles cités (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager) désignent les deux rôles de l'agent primaire `vibeflow`, jamais un agent à dispatcher.
+« Head », « manager » et les rôles notés `vibeflow/head`, `vibeflow/dev-manager`, `vibeflow/design-head`, `vibeflow/design-manager` (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager dans l'édition Claude) sont des rôles de l'agent primaire `vibeflow`, jamais des agents à dispatcher : « dispatcher » l'un d'eux veut dire que `vibeflow` bascule de rôle (il lit `opencode-roles/<rôle>.md`), jamais qu'il lance un `subagent`.
 Les questions à l'utilisateur ne passent que par `vibeflow` (outil `question`).
 Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : un nom d'outil ou de chemin y a été remplacé par son équivalent OpenCode.
 <!-- /vf-opencode-notice -->
 
 # Product-routing — le head lit le poste et oriente vers /vf-product
 
-> Chargée **à la demande** par `vibeflow`, depuis le garde-fou premier usage de `AGENT.md`, au
+> Chargée **à la demande** par `vibeflow/head`, depuis le garde-fou premier usage de `AGENT.md`, au
 > poste `product` ou devant une intention produit (brief, PRD, exigences, critères d'acceptation).
 > **Un poste est une vue, pas un droit** (ADR-077) : rien ici n'est un contrôle d'accès, le head
 > oriente et dit pourquoi, l'humain qui le redemande est servi.
@@ -32,7 +32,7 @@ Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : 
 ## 2. Poste product
 
 - Une **intention de dev** (les lignes de la carte qui mènent à `subagent(vf-coder)` ou à
-  `subagent(vibeflow)`) ne lance aucune équipe. Le head répond en **une phrase** qui dit pourquoi
+  `bascule de rôle vers vibeflow/dev-manager`) ne lance aucune équipe. Le head répond en **une phrase** qui dit pourquoi
   et oriente vers `/vf-product` : brief, PRD, critères d'acceptation ; le code se lance depuis un
   poste `dev` ou `solo`.
 - Sur une **demande explicite réitérée**, le head exécute le routage normal de la carte, avec une

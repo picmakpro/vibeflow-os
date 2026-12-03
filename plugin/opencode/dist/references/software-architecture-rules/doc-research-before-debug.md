@@ -18,7 +18,7 @@ paths:
 <!-- vf-opencode-notice -->
 Édition OpenCode : « dispatcher » veut dire lancer un `subagent` asynchrone puis finir son tour ; le résultat revient dans un `<background-result>`, et seul `state="completed"` vaut rapport final.
 Il n'y a ni réveil par message ni arrêt de tâche : la boucle est bornée par `steps`.
-« Head », « manager » et les noms de rôles cités (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager) désignent les deux rôles de l'agent primaire `vibeflow`, jamais un agent à dispatcher.
+« Head », « manager » et les rôles notés `vibeflow/head`, `vibeflow/dev-manager`, `vibeflow/design-head`, `vibeflow/design-manager` (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager dans l'édition Claude) sont des rôles de l'agent primaire `vibeflow`, jamais des agents à dispatcher : « dispatcher » l'un d'eux veut dire que `vibeflow` bascule de rôle (il lit `opencode-roles/<rôle>.md`), jamais qu'il lance un `subagent`.
 Les questions à l'utilisateur ne passent que par `vibeflow` (outil `question`).
 Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : un nom d'outil ou de chemin y a été remplacé par son équivalent OpenCode.
 <!-- /vf-opencode-notice -->
@@ -29,7 +29,7 @@ Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : 
 > Rule **path-scopée** : se charge automatiquement dès qu'on touche du code applicatif ou un
 > manifeste de dépendances. Sur un projet sans ces chemins, elle reste dormante.
 > Principe VibeFlow : *enforcement > prose*. L'application **active** (au moment où l'on part
-> dépanner) est portée par le skill `vf-debug`, l'agent `vibeflow` et, en boucle autonome,
+> dépanner) est portée par le skill `vf-debug`, l'agent `vibeflow/head` et, en boucle autonome,
 > l'agent `vf-test-orchestrator`. Cette rule est le filet path-scopé ; elle **référence** ces
 > briques sans dupliquer leur logique.
 
@@ -93,5 +93,5 @@ Chaque piste **cite sa source** (lien issue, numéro de version, page de doc).
 - `reference/content/methodology/patterns/05-regles.md` (mécanique de rule auto-scopée).
 - `dev-orchestrator` → `references/autonomous-guardrails.md` (garde-fou 1 anti-thrash, garde-fou 6
   recherche-doc).
-- Skill `vf-debug` · agent `vibeflow` · agent `vf-test-orchestrator` · worker `vf-app-fixer`.
+- Skill `vf-debug` · agent `vibeflow/head` · agent `vf-test-orchestrator` · worker `vf-app-fixer`.
 - Template debugger : `reference/content/methodology/templates/skills/debugger/SKILL.md` (Phase 0).

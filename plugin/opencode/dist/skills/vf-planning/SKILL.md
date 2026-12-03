@@ -6,7 +6,7 @@ vf-invocation: model
 <!-- vf-opencode-notice -->
 Édition OpenCode : « dispatcher » veut dire lancer un `subagent` asynchrone puis finir son tour ; le résultat revient dans un `<background-result>`, et seul `state="completed"` vaut rapport final.
 Il n'y a ni réveil par message ni arrêt de tâche : la boucle est bornée par `steps`.
-« Head », « manager » et les noms de rôles cités (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager) désignent les deux rôles de l'agent primaire `vibeflow`, jamais un agent à dispatcher.
+« Head », « manager » et les rôles notés `vibeflow/head`, `vibeflow/dev-manager`, `vibeflow/design-head`, `vibeflow/design-manager` (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager dans l'édition Claude) sont des rôles de l'agent primaire `vibeflow`, jamais des agents à dispatcher : « dispatcher » l'un d'eux veut dire que `vibeflow` bascule de rôle (il lit `opencode-roles/<rôle>.md`), jamais qu'il lance un `subagent`.
 Les questions à l'utilisateur ne passent que par `vibeflow` (outil `question`).
 Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : un nom d'outil ou de chemin y a été remplacé par son équivalent OpenCode.
 <!-- /vf-opencode-notice -->
@@ -87,7 +87,7 @@ Avant toute autre chose, croiser **un fait** et **un jugement**.
 
    | Exit | Signification | Suite |
    |---|---|---|
-   | `1` | chaîne de dev absente de la machine | → si le métier est dev, proposer l'amorçage du projet (gsd-new-project via l'agent `vibeflow`) ; **ne jamais** scaffolder un tronc dev à la main |
+   | `1` | chaîne de dev absente de la machine | → si le métier est dev, proposer l'amorçage du projet (gsd-new-project via l'agent `vibeflow/head`) ; **ne jamais** scaffolder un tronc dev à la main |
    | `0` | moteur de dev actif sur ce `.planning/` | → **Séquence B**, couche lab uniquement |
    | `2` | socle `planning-core` + code alentour | → juger le métier, puis protocole de migration (`references/gsd-handoff.md`) |
    | `3` | aucun moteur en place | → le jugement métier décide seul |

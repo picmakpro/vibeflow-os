@@ -1,14 +1,14 @@
 <!-- vf-opencode-notice -->
 Édition OpenCode : « dispatcher » veut dire lancer un `subagent` asynchrone puis finir son tour ; le résultat revient dans un `<background-result>`, et seul `state="completed"` vaut rapport final.
 Il n'y a ni réveil par message ni arrêt de tâche : la boucle est bornée par `steps`.
-« Head », « manager » et les noms de rôles cités (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager) désignent les deux rôles de l'agent primaire `vibeflow`, jamais un agent à dispatcher.
+« Head », « manager » et les rôles notés `vibeflow/head`, `vibeflow/dev-manager`, `vibeflow/design-head`, `vibeflow/design-manager` (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager dans l'édition Claude) sont des rôles de l'agent primaire `vibeflow`, jamais des agents à dispatcher : « dispatcher » l'un d'eux veut dire que `vibeflow` bascule de rôle (il lit `opencode-roles/<rôle>.md`), jamais qu'il lance un `subagent`.
 Les questions à l'utilisateur ne passent que par `vibeflow` (outil `question`).
 Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : un nom d'outil ou de chemin y a été remplacé par son équivalent OpenCode.
 <!-- /vf-opencode-notice -->
 
 # Mission-cross-team — étages croisés dev ↔ design (Phase 15, étend ADR-053)
 
-> Doctrine **business** des étages croisés entre `vibeflow` et `vibeflow` — CE QUE
+> Doctrine **business** des étages croisés entre `vibeflow/dev-manager` et `vibeflow/design-manager` — CE QUE
 > chaque manager fait quand il croise l'autre métier. Le COMMENT (lock, DAG, rapports typés) reste
 > entièrement dans `mission-flow.md` — inchangé, métier-agnostique, prouvé par
 > `.planning/phases/VFDO-15-collaboration-inter-quipes-dev-design/15-ETUDE-collaboration-dev-design.md`
@@ -33,7 +33,7 @@ Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : 
 
 ## Étage design (mission dev)
 
-`vibeflow` peut insérer un étage design sur une étape à dominante UI.
+`vibeflow/dev-manager` peut insérer un étage design sur une étape à dominante UI.
 
 - **Quand** : jugement du manager au plan de bataille — pas d'heuristique mécanique sur les
   fichiers, pas de marqueur humain obligatoire. Trois signaux : l'objectif de l'étape (ROADMAP),
@@ -54,7 +54,7 @@ Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : 
   "$S"/dag.sh add --file="$DAG" --id=revue-N          --step="revue code étape N"  --deps=exec-N
   ```
 - **Dispatch** : workers EN DIRECT — `vf-crafter` (craft), `vf-design-judge` (critique) —
-  **jamais** `vibeflow` (Pattern A intact, pas d'imbrication).
+  **jamais** `vibeflow/design-manager` (Pattern A intact, pas d'imbrication).
 - **Seuil bloquant** : même régime que l'équipe design — critique < seuil (défaut 70/100,
   `VF_DESIGN_SEUIL`) → `dag.sh reopen --id=craft:<écran>`, 3 tours max craft→critique, puis
   HALT/escalade humaine si toujours rouge (pas de raffinage infini).
@@ -65,7 +65,7 @@ Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : 
 
 ## Étage implémentation (mission design)
 
-`vibeflow` peut insérer un étage implémentation quand le brief l'autorise
+`vibeflow/design-manager` peut insérer un étage implémentation quand le brief l'autorise
 (`livrable: specs+implementation`, défaut `specs` — opt-in).
 
 - **Dispatch** : `vf-coder` (Task, direct) reçoit la spec du crafter comme **entrée du

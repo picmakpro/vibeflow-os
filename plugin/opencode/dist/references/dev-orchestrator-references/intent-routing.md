@@ -1,7 +1,7 @@
 <!-- vf-opencode-notice -->
 Édition OpenCode : « dispatcher » veut dire lancer un `subagent` asynchrone puis finir son tour ; le résultat revient dans un `<background-result>`, et seul `state="completed"` vaut rapport final.
 Il n'y a ni réveil par message ni arrêt de tâche : la boucle est bornée par `steps`.
-« Head », « manager » et les noms de rôles cités (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager) désignent les deux rôles de l'agent primaire `vibeflow`, jamais un agent à dispatcher.
+« Head », « manager » et les rôles notés `vibeflow/head`, `vibeflow/dev-manager`, `vibeflow/design-head`, `vibeflow/design-manager` (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager dans l'édition Claude) sont des rôles de l'agent primaire `vibeflow`, jamais des agents à dispatcher : « dispatcher » l'un d'eux veut dire que `vibeflow` bascule de rôle (il lit `opencode-roles/<rôle>.md`), jamais qu'il lance un `subagent`.
 Les questions à l'utilisateur ne passent que par `vibeflow` (outil `question`).
 Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : un nom d'outil ou de chemin y a été remplacé par son équivalent OpenCode.
 <!-- /vf-opencode-notice -->
@@ -14,7 +14,7 @@ Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : 
 > façade vf-*, modèle agentique).
 >
 > **Chargement on-demand** — comme `GSD-PIPELINE.md` et `mission-contracts.md`, ce fichier n'est
-> **pas** chargé en session normale. Les agents (`vibeflow`, `vibeflow`) le consultent
+> **pas** chargé en session normale. Les agents (`vibeflow/head`, `vibeflow/dev-manager`) le consultent
 > quand une intention ne tombe pas manifestement dans un geste connu. Coût contexte nul sinon.
 >
 > Chemin d'install (D7) : `.opencode/references/dev-orchestrator-references/intent-routing.md`
@@ -46,7 +46,7 @@ l'inverse : on n'édite pas l'index pour faire tomber une couverture juste.
 
 1. **Une intention → une brique.** Chercher la formulation dans les tables. Le head **dispatche
    l'équipe** qui porte la brique de la colonne de droite (jamais la brique `gsd-*` en direct, A1) ;
-   une équipe (`vibeflow`, `vf-coder`) invoque directement le Skill ou l'agent de la colonne.
+   une équipe (`vibeflow/dev-manager`, `vf-coder`) invoque directement le Skill ou l'agent de la colonne.
    Les skills gsd-* se déclenchent aussi nativement sur leurs propres descriptions — cette carte
    sert quand l'intention est ambiguë, quand plusieurs briques semblent candidates, ou en pilotage
    agentique (mission).
@@ -140,7 +140,7 @@ l'inverse : on n'édite pas l'index pour faire tomber une couverture juste.
 
 | Intention | Brique |
 |---|---|
-| design / UI / c'est moche / la DA / le style / refais l'écran / la typo | skill `vf-design` (module design-orchestrator) → agent `vibeflow` |
+| design / UI / c'est moche / la DA / le style / refais l'écran / la typo | skill `vf-design` (module design-orchestrator) → agent `vibeflow/design-head` |
 | brief produit / PRD / exigences / critères d'acceptation | skill `vf-product` (module product-team-bundle) → agent `vibeflow-product` ; au poste product, voir `product-routing.md` |
 | maquette-moi ça / une idée d'écran / mockup jetable | `gsd-sketch` |
 
@@ -148,7 +148,7 @@ l'inverse : on n'édite pas l'index pour faire tomber une couverture juste.
 
 | Intention | Brique |
 |---|---|
-| « les étapes 3 à 5 » / « toute la milestone » / build+test+revue combinés / durée-absence | **proposer l'équipe** → `subagent(vibeflow)` — contrats : `mission-contracts.md` |
+| « les étapes 3 à 5 » / « toute la milestone » / build+test+revue combinés / durée-absence | **proposer l'équipe** → `bascule de rôle vers vibeflow/dev-manager` — contrats : `mission-contracts.md` |
 
 ---
 
@@ -184,10 +184,10 @@ l'index ; ajouter un skill interne sans le router fait échouer la suite) :
 2. **Porté par un skill du module** : `gsd-autonomous` n'apparaît pas dans les tables — il est
    routé PAR le skill `vf-auto` (aiguillage seuil), seule entrée légitime.
 3. **Délégué au module design** : `gsd-ui-phase` / `gsd-ui-review` sont routés par la chaîne
-   design (`vf-design` → agent `vibeflow`), pas par cette carte.
+   design (`vf-design` → agent `vibeflow/design-head`), pas par cette carte.
 4. **Non routé — une seule voix (ADR-057)** : `gsd-next` et `gsd-mempalace-capture` /
    `gsd-mempalace-recall` sont **délibérément absents** de toute table de routage.
-   - `gsd-next` est la front door de GSD pour qui n'a pas d'agent routeur ; `vibeflow` EST
+   - `gsd-next` est la front door de GSD pour qui n'a pas d'agent routeur ; `vibeflow/head` EST
      déjà la front door de ce lab — router `gsd-next` empilerait deux routeurs (la couche que la
      bascule agentique v2.33.0 a supprimée). Voir `check-overlaps.sh`.
    - `gsd-mempalace-capture`/`gsd-mempalace-recall` mémorisent des artefacts de phase GSD

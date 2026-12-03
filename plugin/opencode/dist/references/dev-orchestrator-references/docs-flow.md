@@ -1,17 +1,17 @@
 <!-- vf-opencode-notice -->
 Édition OpenCode : « dispatcher » veut dire lancer un `subagent` asynchrone puis finir son tour ; le résultat revient dans un `<background-result>`, et seul `state="completed"` vaut rapport final.
 Il n'y a ni réveil par message ni arrêt de tâche : la boucle est bornée par `steps`.
-« Head », « manager » et les noms de rôles cités (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager) désignent les deux rôles de l'agent primaire `vibeflow`, jamais un agent à dispatcher.
+« Head », « manager » et les rôles notés `vibeflow/head`, `vibeflow/dev-manager`, `vibeflow/design-head`, `vibeflow/design-manager` (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager dans l'édition Claude) sont des rôles de l'agent primaire `vibeflow`, jamais des agents à dispatcher : « dispatcher » l'un d'eux veut dire que `vibeflow` bascule de rôle (il lit `opencode-roles/<rôle>.md`), jamais qu'il lance un `subagent`.
 Les questions à l'utilisateur ne passent que par `vibeflow` (outil `question`).
 Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : un nom d'outil ou de chemin y a été remplacé par son équivalent OpenCode.
 <!-- /vf-opencode-notice -->
 
 # Docs-flow — doctrine de sortie documentaire (DOCF-01 → DOCF-04)
 
-> Source de vérité de la sortie documentaire : comment `vibeflow` **détecte** les quatre
+> Source de vérité de la sortie documentaire : comment `vibeflow/head` **détecte** les quatre
 > familles documentaires que GSD outille séparément et **confirme** le régime applicable — le
-> geste `gsd-*` lui-même est exécuté par l'équipe mandatée (`vibeflow`), jamais par le head
-> en direct (A1, `head-governance.md`). Chargée **on-demand** par `vibeflow`, comme `mission-flow.md`
+> geste `gsd-*` lui-même est exécuté par l'équipe mandatée (`vibeflow/dev-manager`), jamais par le head
+> en direct (A1, `head-governance.md`). Chargée **on-demand** par `vibeflow/head`, comme `mission-flow.md`
 > et `GSD-PIPELINE.md` — coût contexte nul le reste du temps. Le **fait outillé** sous-jacent
 > (N commits de code sans commit de doc) est produit par `check-doc-drift.sh` : ce fichier ne le
 > redéfinit pas, il documente comment l'interpréter et ce qu'on en fait.
@@ -96,7 +96,7 @@ constatable, pas une convention qu'on aurait décrétée ici.
 **`.planning/codebase/`** — sept documents **markdown narratifs** portant du jugement humain daté :
 dette technique, limites de montée en charge, fonctionnalités critiques manquantes
 (`CONCERNS.md`), contraintes d'architecture (`ARCHITECTURE.md`). Ses lecteurs sont **prescrits
-nommément**, pas opportunistes : `vibeflow.md:32`, `vf-auditer.md:3,23`,
+nommément**, pas opportunistes : `vibeflow/dev-manager.md:32`, `vf-auditer.md:3,23`,
 `check-dev-bootstrap.sh:27`, `gsd-planner.md:635-653`. Produit par `gsd-map-codebase`.
 
 **`.planning/intel/`** — cinq **JSON machine** (`stack`, `file-roles`, `api-map`,

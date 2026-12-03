@@ -1,14 +1,14 @@
 <!-- vf-opencode-notice -->
 Édition OpenCode : « dispatcher » veut dire lancer un `subagent` asynchrone puis finir son tour ; le résultat revient dans un `<background-result>`, et seul `state="completed"` vaut rapport final.
 Il n'y a ni réveil par message ni arrêt de tâche : la boucle est bornée par `steps`.
-« Head », « manager » et les noms de rôles cités (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager) désignent les deux rôles de l'agent primaire `vibeflow`, jamais un agent à dispatcher.
+« Head », « manager » et les rôles notés `vibeflow/head`, `vibeflow/dev-manager`, `vibeflow/design-head`, `vibeflow/design-manager` (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager dans l'édition Claude) sont des rôles de l'agent primaire `vibeflow`, jamais des agents à dispatcher : « dispatcher » l'un d'eux veut dire que `vibeflow` bascule de rôle (il lit `opencode-roles/<rôle>.md`), jamais qu'il lance un `subagent`.
 Les questions à l'utilisateur ne passent que par `vibeflow` (outil `question`).
 Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : un nom d'outil ou de chemin y a été remplacé par son équivalent OpenCode.
 <!-- /vf-opencode-notice -->
 
 # Mission-flow — discipline de pilotage swarm (ADR-053)
 
-> Source de vérité des 3 patterns de sûreté du contrôle de flux de mission. Le `vibeflow` s'y
+> Source de vérité des 3 patterns de sûreté du contrôle de flux de mission. Le `vibeflow/dev-manager` s'y
 > conforme ; les workers appliquent le **contrat de rapport typé** (Pattern C). Réalisé par **fichiers
 > d'état + discipline** (pas de bus temps réel — hors runtime Claude Code). Scripts : `"$S"/driver-lock.sh`,
 > `"$S"/dag.sh`.
@@ -326,7 +326,7 @@ a consigne de ne piloter que sur le bloc typé, la prose libre est du volume mor
 ### Contrôle de flux du manager — table de pilotage (foyer UNIQUE)
 
 Déterministe, plus d'interprétation de prose. Cette table est l'énoncé **faisant autorité** : le
-`vibeflow` y RENVOIE et ne la reformule pas (ADR-030, une seule voix). Elle a été déportée
+`vibeflow/dev-manager` y RENVOIE et ne la reformule pas (ADR-030, une seule voix). Elle a été déportée
 ici depuis l'agent (arbitrage A-4) — l'agent tenait 249/250 lignes du plafond ADR-029, une marge
 d'une ligne que huit plans restants auraient crevée ; rien de son sens n'a bougé au passage.
 
@@ -587,7 +587,7 @@ step : <étape>."`). L'outil **ne lève jamais d'erreur** : il rend toujours un 
 session principale qui relaie ne doivent **jamais** attendre de confirmation de livraison.
 
 **Les deux jalons, portés par la doctrine du manager, jamais par un hook amont.** Fin de **phase** :
-au moment où le manager marque une étape finie (§Contrôle de flux, `vibeflow.md`). Fin de
+au moment où le manager marque une étape finie (§Contrôle de flux, `vibeflow/dev-manager.md`). Fin de
 **milestone** : au moment où la séquence de clôture — audit, `gsd-complete-milestone`, nettoyage —
 est complète (même bullet). Les deux jalons déclenchent le même relais, sans dupliquer ici la
 discipline de marquage déjà écrite ailleurs.

@@ -1,7 +1,7 @@
 <!-- vf-opencode-notice -->
 Édition OpenCode : « dispatcher » veut dire lancer un `subagent` asynchrone puis finir son tour ; le résultat revient dans un `<background-result>`, et seul `state="completed"` vaut rapport final.
 Il n'y a ni réveil par message ni arrêt de tâche : la boucle est bornée par `steps`.
-« Head », « manager » et les noms de rôles cités (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager) désignent les deux rôles de l'agent primaire `vibeflow`, jamais un agent à dispatcher.
+« Head », « manager » et les rôles notés `vibeflow/head`, `vibeflow/dev-manager`, `vibeflow/design-head`, `vibeflow/design-manager` (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager dans l'édition Claude) sont des rôles de l'agent primaire `vibeflow`, jamais des agents à dispatcher : « dispatcher » l'un d'eux veut dire que `vibeflow` bascule de rôle (il lit `opencode-roles/<rôle>.md`), jamais qu'il lance un `subagent`.
 Les questions à l'utilisateur ne passent que par `vibeflow` (outil `question`).
 Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : un nom d'outil ou de chemin y a été remplacé par son équivalent OpenCode.
 <!-- /vf-opencode-notice -->
@@ -36,11 +36,11 @@ humain. Il ne concurrence donc aucun producteur, et GSD n'offre aucun équivalen
 ## Table de redirection — intention → brique GSD
 
 Sur un lab dev, ces intentions **ne sont pas traitées** par `vf-planning`. Elles partent à la
-brique GSD correspondante (directement, ou via l'agent `vibeflow` qui détecte l'intention).
+brique GSD correspondante (directement, ou via l'agent `vibeflow/head` qui détecte l'intention).
 
 | L'utilisateur demande | Rediriger vers |
 |---|---|
-| démarrer le projet, poser la charte, faire la feuille de route, lister les exigences | le démarrage de projet : `gsd-new-project` (garde-fou first-use de l'agent `vibeflow`) |
+| démarrer le projet, poser la charte, faire la feuille de route, lister les exigences | le démarrage de projet : `gsd-new-project` (garde-fou first-use de l'agent `vibeflow/head`) |
 | où en est-on, statut, avancement, la suite, next | `gsd-progress` |
 | cadrer une étape, découper, préparer le sprint, planifier la feature | cadrage + plan : `gsd-discuss-phase` puis `gsd-plan-phase` |
 | comprendre le code existant, cartographier, « c'est quoi ce repo » | `gsd-map-codebase` |
@@ -48,7 +48,7 @@ brique GSD correspondante (directement, ou via l'agent `vibeflow` qui détecte l
 | vérifier la santé du `.planning/`, réparer une incohérence | `gsd-health` |
 
 Les skills `gsd-*` sont l'interface directe du moteur de planning dev ; sur une intention ambiguë,
-l'agent `vibeflow` tranche via la carte canonique
+l'agent `vibeflow/head` tranche via la carte canonique
 (chemin d'install D7 : `.opencode/references/dev-orchestrator-references/intent-routing.md`).
 
 ## Ce que `vf-planning` fait encore sur un lab dev

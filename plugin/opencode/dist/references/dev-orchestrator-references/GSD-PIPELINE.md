@@ -1,20 +1,20 @@
 <!-- vf-opencode-notice -->
 Édition OpenCode : « dispatcher » veut dire lancer un `subagent` asynchrone puis finir son tour ; le résultat revient dans un `<background-result>`, et seul `state="completed"` vaut rapport final.
 Il n'y a ni réveil par message ni arrêt de tâche : la boucle est bornée par `steps`.
-« Head », « manager » et les noms de rôles cités (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager) désignent les deux rôles de l'agent primaire `vibeflow`, jamais un agent à dispatcher.
+« Head », « manager » et les rôles notés `vibeflow/head`, `vibeflow/dev-manager`, `vibeflow/design-head`, `vibeflow/design-manager` (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager dans l'édition Claude) sont des rôles de l'agent primaire `vibeflow`, jamais des agents à dispatcher : « dispatcher » l'un d'eux veut dire que `vibeflow` bascule de rôle (il lit `opencode-roles/<rôle>.md`), jamais qu'il lance un `subagent`.
 Les questions à l'utilisateur ne passent que par `vibeflow` (outil `question`).
 Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : un nom d'outil ou de chemin y a été remplacé par son équivalent OpenCode.
 <!-- /vf-opencode-notice -->
 
 # Doctrine pipeline — GSD-PIPELINE.md (chargée on-demand)
 
-> Référence interne de `vibeflow` et `vibeflow`. Chargée à la demande (règle 1%) —
+> Référence interne de `vibeflow/head` et `vibeflow/dev-manager`. Chargée à la demande (règle 1%) —
 > **jamais** dupliquée dans le corps des agents (charte densité, ≤300L). Source des noms de
 > skills : `gsd-skills-index.md` (même dossier d'install :
 > `.opencode/references/dev-orchestrator-references/`).
 >
 > **Vocabulaire** : les briques gsd-* sont l'interface directe des **équipes** dispatchées
-> (`vibeflow`, `vf-coder`) — jamais du head, qui gouverne et lance ces équipes sans les
+> (`vibeflow/dev-manager`, `vf-coder`) — jamais du head, qui gouverne et lance ces équipes sans les
 > invoquer lui-même (A1, `head-governance.md`). Leur nom peut apparaître dans les échanges — la
 > clarté prime sur la traduction ; rester pédagogue (« la recette » et `gsd-verify-work` peuvent
 > coexister dans une phrase).
@@ -59,7 +59,7 @@ structurante. Le cadrage (`gsd-discuss-phase`) précède toujours la planificati
 `discuss → plan → execute` (+ tests) sans intervention humaine intermédiaire. Le skill
 `vf-auto` est la porte d'entrée de ce mode : il applique le seuil d'équipe
 (`SEUIL_EQUIPE`, cf. `mission-contracts.md`) pour choisir entre `gsd-autonomous` inline
-et la délégation à l'équipe (`subagent(vibeflow)`).
+et la délégation à l'équipe (`bascule de rôle vers vibeflow/dev-manager`).
 
 **Quand l'employer** :
 - L'utilisateur dit « fais tout », « en autonomie », « laisse tourner la nuit », « débrouille-toi ».
@@ -110,8 +110,8 @@ Trois rôles, trois profils (configurables via `gsd-config` / `gsd-settings`) :
 | **Executor** | modèle équilibré (sonnet) | `gsd-execute-phase` — implémentation des tasks |
 | **Checker** | modèle équilibré (sonnet) | `gsd-verify-work`, `gsd-code-review` — vérification |
 
-Les agents `vibeflow` et `vibeflow` tournent en `opus` (détection d'intention +
-pilotage) ; les workers d'équipe (`vf-coder`, `vf-reviewer`, `vf-auditer`) en `sonnet`.
+Le modèle de chaque agent relève du profil de modèles (OC-D-08), jamais d'une valeur écrite ici : le primaire `vibeflow` (détection d'intention +
+pilotage) ; les workers d'équipe (`vf-coder`, `vf-reviewer`, `vf-auditer`) suivent leur propre ligne du profil.
 
 ---
 
@@ -121,7 +121,7 @@ pilotage) ; les workers d'équipe (`vf-coder`, `vf-reviewer`, `vf-auditer`) en `
   PROJECT.md. **Jamais lancé seul / en autonomie.** Le proposer uniquement sur confirmation
   explicite de l'utilisateur (« je veux démarrer un nouveau projet »).
 - **Toujours déléguer** : les agents ne réimplémentent jamais la logique d'une brique. Une équipe
-  (`vibeflow`, `vf-coder`) détecte l'intention et invoque la brique outillée qui la porte ;
+  (`vibeflow/dev-manager`, `vf-coder`) détecte l'intention et invoque la brique outillée qui la porte ;
   le head, lui, détecte et dispatche l'équipe — il n'invoque jamais un `gsd-*` en direct (A1).
 - **Action structurante** : clarifier (P4) avant, vérifier (P5) après. Pas de raccourci sur
   `gsd-verify-work` / `gsd-code-review` pour une feature non triviale.
@@ -164,8 +164,8 @@ pilotage) ; les workers d'équipe (`vf-coder`, `vf-reviewer`, `vf-auditer`) en `
 ## 8. Frontière : `model:` (agents vf-*) vs `model_profile` (sous-agents gsd-*)
 
 Deux couches indépendantes, ne pas les confondre :
-- Le frontmatter `model:` des agents `vf-*` (processus Claude Code — `vibeflow`, `vf-coder`,
-  `vibeflow`…) fixe le modèle du **processus orchestrateur/worker**.
+- Le frontmatter `model:` des agents `vf-*` (processus Claude Code — `vibeflow/head`, `vf-coder`,
+  `vibeflow/dev-manager`…) fixe le modèle du **processus orchestrateur/worker**.
 - `model_profile` (`.planning/config.json`, défaut `balanced`) fixe le modèle des **sous-agents
   gsd-*** invoqués par ce processus (`gsd-planner`, `gsd-executor`, `gsd-verifier`…).
 

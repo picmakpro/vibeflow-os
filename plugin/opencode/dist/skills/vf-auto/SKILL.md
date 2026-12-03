@@ -6,7 +6,7 @@ vf-invocation: model
 <!-- vf-opencode-notice -->
 Édition OpenCode : « dispatcher » veut dire lancer un `subagent` asynchrone puis finir son tour ; le résultat revient dans un `<background-result>`, et seul `state="completed"` vaut rapport final.
 Il n'y a ni réveil par message ni arrêt de tâche : la boucle est bornée par `steps`.
-« Head », « manager » et les noms de rôles cités (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager) désignent les deux rôles de l'agent primaire `vibeflow`, jamais un agent à dispatcher.
+« Head », « manager » et les rôles notés `vibeflow/head`, `vibeflow/dev-manager`, `vibeflow/design-head`, `vibeflow/design-manager` (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager dans l'édition Claude) sont des rôles de l'agent primaire `vibeflow`, jamais des agents à dispatcher : « dispatcher » l'un d'eux veut dire que `vibeflow` bascule de rôle (il lit `opencode-roles/<rôle>.md`), jamais qu'il lance un `subagent`.
 Les questions à l'utilisateur ne passent que par `vibeflow` (outil `question`).
 Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : un nom d'outil ou de chemin y a été remplacé par son équivalent OpenCode.
 <!-- /vf-opencode-notice -->
@@ -15,9 +15,9 @@ Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : 
 # vf-auto — Mode autonome
 
 **D3** : invoqué EN DIRECT par l'utilisateur, ce skill garde son moteur direct (`gsd-autonomous`,
-mission courte). Dispatché PAR `vibeflow` — **incarné en session principale, jamais en Task**
+mission courte). Dispatché PAR `vibeflow/head` — **incarné en session principale, jamais en Task**
 (B1, `head-governance.md` préambule) — (mission « fais tout / en autonomie »), le head route
-toujours vers l'équipe (`subagent(vibeflow)`, ou `subagent(vibeflow)` sur le pilote unique
+toujours vers l'équipe (`bascule de rôle vers vibeflow/dev-manager`, ou `bascule de rôle vers vibeflow/design-manager` sur le pilote unique
 design ci-dessous) : le manager ainsi dispatché est à la **profondeur 1**. Le head ne déroule
 jamais lui-même le moteur direct dans son propre contexte.
 
@@ -28,11 +28,11 @@ jamais lui-même le moteur direct dans son propre contexte.
 Un seul manager pilote une mission — jamais deux, jamais un calcul de dominante :
 
 - Mission **entièrement** design (refonte multi-écrans, harmonisation visuelle, **zéro feature**)
-  → `subagent(vibeflow)` directement avec le brief de mission (champ `livrable:` s'il est
+  → `bascule de rôle vers vibeflow/design-manager` directement avec le brief de mission (champ `livrable:` s'il est
   fourni), puis NE poursuis PAS ce skill : c'est lui qui pilote sa propre équipe (`vf-crafter`,
   `vf-design-judge`).
 - **Toute** mission mixte ou dev (même avec un volet UI dedans) → continue ci-dessous vers le
-  moteur direct ou `vibeflow` — c'est **lui** qui insère les étages design où il faut, en
+  moteur direct ou `vibeflow/dev-manager` — c'est **lui** qui insère les étages design où il faut, en
   jugeant au plan de bataille (jamais un comptage de lignes/écrans côté design vs dev ici).
 
 Ni score, ni pourcentage, ni heuristique pondérée : une seule question, binaire — « est-ce que
@@ -50,13 +50,13 @@ dans le périmètre demandé). Applique le seuil canonique `SEUIL_EQUIPE` (défi
 
 - **N < SEUIL_EQUIPE ET aucun signal de durée** (« la nuit », « débrouille-toi jusqu'au bout »,
   longue absence) → **moteur direct** : poursuis ce skill ci-dessous (mission courte, moins chère).
-- **N ≥ SEUIL_EQUIPE OU signal de durée** → **équipe** : dispatche l'agent `vibeflow`
+- **N ≥ SEUIL_EQUIPE OU signal de durée** → **équipe** : dispatche l'agent `vibeflow/dev-manager`
   (outil subagent, depuis la session principale où le head est incarné — le manager dispatché se
   trouve à la **profondeur 1**) avec le brief de mission du contrat, puis NE poursuis PAS ce
   skill — le manager tient la boucle et rend le rapport de mission. Le signal de durée GAGNE en
   cas d'ambiguïté.
 
-Au dispatch de `vibeflow`, aux postes `product` et `dev` (`"$S"/vf-role.sh get`, codes 1, 5
+Au dispatch de `vibeflow/dev-manager`, aux postes `product` et `dev` (`"$S"/vf-role.sh get`, codes 1, 5
 et 64 : le dire, jamais `solo` par défaut), le brief porte `Phases ajoutées : proposées`
 (`mission-contracts.md` §Brief de mission).
 

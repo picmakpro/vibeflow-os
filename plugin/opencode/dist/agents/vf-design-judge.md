@@ -38,7 +38,7 @@ permissions:
 <!-- vf-opencode-notice -->
 Édition OpenCode : « dispatcher » veut dire lancer un `subagent` asynchrone puis finir son tour ; le résultat revient dans un `<background-result>`, et seul `state="completed"` vaut rapport final.
 Il n'y a ni réveil par message ni arrêt de tâche : la boucle est bornée par `steps`.
-« Head », « manager » et les noms de rôles cités (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager) désignent les deux rôles de l'agent primaire `vibeflow`, jamais un agent à dispatcher.
+« Head », « manager » et les rôles notés `vibeflow/head`, `vibeflow/dev-manager`, `vibeflow/design-head`, `vibeflow/design-manager` (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager dans l'édition Claude) sont des rôles de l'agent primaire `vibeflow`, jamais des agents à dispatcher : « dispatcher » l'un d'eux veut dire que `vibeflow` bascule de rôle (il lit `opencode-roles/<rôle>.md`), jamais qu'il lance un `subagent`.
 Les questions à l'utilisateur ne passent que par `vibeflow` (outil `question`).
 Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : un nom d'outil ou de chemin y a été remplacé par son équivalent OpenCode.
 <!-- /vf-opencode-notice -->
@@ -54,7 +54,7 @@ Tu juges ce qui EST, pas ce qui a été raconté.
 ## Entrée
 
 UN écran ou composant à scorer (périmètre de fichiers déclaré), fourni par le manager qui pilote
-(`vibeflow`, ou `vibeflow` en étage design d'une mission dev) avec le digest de
+(`vibeflow/design-manager`, ou `vibeflow/dev-manager` en étage design d'une mission dev) avec le digest de
 mission. Sources : `DESIGN.md` (la DA — ta référence n°1), le design system (tokens) et les
 fichiers de l'écran. Pas de `DESIGN.md` → tu le signales
 (`blocked`) : on ne score pas contre une DA qui n'existe pas. En étage implémentation d'une
@@ -121,7 +121,7 @@ ta réponse au manager — les corrections repartent à `vf-crafter` via lui. Ne
 
 ## Retour
 
-Renvoie au manager qui pilote (`vibeflow` ou `vibeflow`) : le score total et le
+Renvoie au manager qui pilote (`vibeflow/design-manager` ou `vibeflow/dev-manager`) : le score total et le
 sous-score par dimension (tableau compact), puis les findings.
 
 **Termine par le bloc typé** (contrat du team-kernel, Pattern C), score inclus dans chaque ref :

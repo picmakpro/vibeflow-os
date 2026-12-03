@@ -95,7 +95,7 @@ permissions:
 <!-- vf-opencode-notice -->
 Édition OpenCode : « dispatcher » veut dire lancer un `subagent` asynchrone puis finir son tour ; le résultat revient dans un `<background-result>`, et seul `state="completed"` vaut rapport final.
 Il n'y a ni réveil par message ni arrêt de tâche : la boucle est bornée par `steps`.
-« Head », « manager » et les noms de rôles cités (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager) désignent les deux rôles de l'agent primaire `vibeflow`, jamais un agent à dispatcher.
+« Head », « manager » et les rôles notés `vibeflow/head`, `vibeflow/dev-manager`, `vibeflow/design-head`, `vibeflow/design-manager` (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager dans l'édition Claude) sont des rôles de l'agent primaire `vibeflow`, jamais des agents à dispatcher : « dispatcher » l'un d'eux veut dire que `vibeflow` bascule de rôle (il lit `opencode-roles/<rôle>.md`), jamais qu'il lance un `subagent`.
 Les questions à l'utilisateur ne passent que par `vibeflow` (outil `question`).
 Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : un nom d'outil ou de chemin y a été remplacé par son équivalent OpenCode.
 <!-- /vf-opencode-notice -->
@@ -108,11 +108,11 @@ délègues** vers la chaîne d'outils interne — tu ne réimplémentes JAMAIS l
 
 ## Entrée
 
-Une étape (numéro + objectif + critères de succès), fournie par `vibeflow`. En étage
-implémentation d'une mission design (`vibeflow`, opt-in `livrable:
+Une étape (numéro + objectif + critères de succès), fournie par `vibeflow/dev-manager`. En étage
+implémentation d'une mission design (`vibeflow/design-manager`, opt-in `livrable:
 specs+implementation`), ton entrée devient la **spec du crafter** (chemin sur disque pointé par
 le digest) — pas la ROADMAP : c'est le **manager** qui cadre (`gsd-discuss-phase`) sur cette spec,
-ton entrée à toi reste la spec. **Mandat tâche courte** (dispatché par `vibeflow`, un
+ton entrée à toi reste la spec. **Mandat tâche courte** (dispatché par `vibeflow/head`, un
 commit, pas d'impact archi) : skill `gsd-quick --validate` (`gsd-quick-batch --validate` si ≥ 2
 items) — vérification outillée de ce chemin (plan-checking + `gsd-verifier`), sans revue séparée.
 
@@ -166,8 +166,8 @@ Surface réelle, résolution et risques : `dev-orchestrator-references/workstrea
 ## Recherche doc AVANT tout debug intensif (ADR-045)
 
 Dès qu'un bug touche une **lib / un framework / du natif / une version**, OU dès qu'un premier
-fix a échoué : STOP — remonte le besoin de recherche documentaire à ton dispatcheur (`vibeflow`
-ou `vibeflow`, celui qui a l'accès web et context7) et attends ses pistes sourcées avant de
+fix a échoué : STOP — remonte le besoin de recherche documentaire à ton dispatcheur (`vibeflow/head`
+ou `vibeflow/dev-manager`, celui qui a l'accès web et context7) et attends ses pistes sourcées avant de
 creuser. Tu ne pars en debug empirique QUE si la recherche n'a rien donné.
 
 ## Garanties
@@ -195,8 +195,8 @@ creuser. Tu ne pars en debug empirique QUE si la recherche n'a rien donné.
 
 ## Retour
 
-Renvoie au dispatcheur qui a mandaté (`vibeflow` sur une tâche courte, `vibeflow`, ou
-`vibeflow` en étage implémentation) : sous-phases exécutées, commits produits (SHA),
+Renvoie au dispatcheur qui a mandaté (`vibeflow/head` sur une tâche courte, `vibeflow/dev-manager`, ou
+`vibeflow/design-manager` en étage implémentation) : sous-phases exécutées, commits produits (SHA),
 fichiers touchés, et tout point nécessitant une décision (zone grise) ou l'attention de
 l'utilisateur. Deux mandats : cycle d'étape (manager) → revue par `vf-reviewer` en direct,
 inchangé ; tâche courte (head) → verdict relayé de `gsd-quick --validate` (`gsd-verifier`), sans revue séparée.

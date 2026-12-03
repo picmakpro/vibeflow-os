@@ -1,7 +1,7 @@
 <!-- vf-opencode-notice -->
 Édition OpenCode : « dispatcher » veut dire lancer un `subagent` asynchrone puis finir son tour ; le résultat revient dans un `<background-result>`, et seul `state="completed"` vaut rapport final.
 Il n'y a ni réveil par message ni arrêt de tâche : la boucle est bornée par `steps`.
-« Head », « manager » et les noms de rôles cités (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager) désignent les deux rôles de l'agent primaire `vibeflow`, jamais un agent à dispatcher.
+« Head », « manager » et les rôles notés `vibeflow/head`, `vibeflow/dev-manager`, `vibeflow/design-head`, `vibeflow/design-manager` (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager dans l'édition Claude) sont des rôles de l'agent primaire `vibeflow`, jamais des agents à dispatcher : « dispatcher » l'un d'eux veut dire que `vibeflow` bascule de rôle (il lit `opencode-roles/<rôle>.md`), jamais qu'il lance un `subagent`.
 Les questions à l'utilisateur ne passent que par `vibeflow` (outil `question`).
 Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : un nom d'outil ou de chemin y a été remplacé par son équivalent OpenCode.
 <!-- /vf-opencode-notice -->
@@ -9,9 +9,9 @@ Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : 
 # Référence — Contrats de mission (équipe manager)
 
 > Source unique des contrats qui relient la conversation principale et les managers d'équipe
-> (`vibeflow`, `vibeflow`) au mode autonome (`vf-auto`). Consommée par :
-> `AGENT.md` (router), `skills/vf-auto/SKILL.md`, `agents/vibeflow.md`,
-> `design-orchestrator/agents/vibeflow.md`. **DRY : ne dupliquer ces contrats nulle
+> (`vibeflow/dev-manager`, `vibeflow/design-manager`) au mode autonome (`vf-auto`). Consommée par :
+> `AGENT.md` (router), `skills/vf-auto/SKILL.md`, `agents/vibeflow/dev-manager.md`,
+> `design-orchestrator/agents/vibeflow/design-manager.md`. **DRY : ne dupliquer ces contrats nulle
 > part — y renvoyer.** Spec d'origine : docs/superpowers/specs/2026-07-09-dev-manager-team-design.md
 > (DM1-DM6) ; champs et digest croisés dev ↔ design : Phase 15 (`15-CONTEXT.md` D-01..D-11).
 
@@ -34,19 +34,19 @@ MISSION
 ### Champs croisés dev ↔ design (D-02, D-05)
 
 - **`design: auto|force|off`** (défaut `auto`) — gouverne l'étage design croisé d'une **mission
-  dev** (`vibeflow`). `auto` = jugement du manager au plan de bataille (objectif de
+  dev** (`vibeflow/dev-manager`). `auto` = jugement du manager au plan de bataille (objectif de
   l'étape dans la ROADMAP, présence d'un `DESIGN.md`/UI-SPEC, nature des livrables) ; `force`
   impose les nœuds `craft:<écran>`/`critique:<écran>` même sur un cas limite ; `off` les
   interdit explicitement, quel que soit le jugement du manager. Produit par : le dispatcheur
-  (routeur `vibeflow`, `vf-auto`, ou mapping langage naturel). Consommé par : `vibeflow`,
-  `vf-auto`, `vibeflow`. **Absent → `auto`** (comportement actuel, zéro surprise).
+  (routeur `vibeflow/head`, `vf-auto`, ou mapping langage naturel). Consommé par : `vibeflow/head`,
+  `vf-auto`, `vibeflow/dev-manager`. **Absent → `auto`** (comportement actuel, zéro surprise).
 - **`livrable: specs|specs+implementation`** (défaut `specs`) — porté par le brief d'une
-  **mission design** (`vibeflow`). `specs` = comportement actuel du module (aucun
+  **mission design** (`vibeflow/design-manager`). `specs` = comportement actuel du module (aucun
   changement) ; `specs+implementation` = opt-in, le manager dispatche `vf-coder` pour incarner
   les specs du crafter, avec double juge parallèle (doctrine détaillée :
   `mission-cross-team.md` §Étage implémentation (mission design)). Produit par : le dispatcheur
-  d'une mission design (`vibeflow` — le propose quand le projet a du code — ou
-  l'utilisateur). Consommé par : `vibeflow` uniquement. **Absent → `specs`** (zéro
+  d'une mission design (`vibeflow/design-head` — le propose quand le projet a du code — ou
+  l'utilisateur). Consommé par : `vibeflow/design-manager` uniquement. **Absent → `specs`** (zéro
   surprise).
 
 Le brief peut aussi être du **langage naturel brut** (« finis la milestone, la nuit ») : le
@@ -58,9 +58,9 @@ inexploitable. Le manager relit lui-même `.planning/ROADMAP.md`, `.planning/STA
 ### Champ `Phases ajoutées` (P60-H-03)
 
 - **`Phases ajoutées : proposées`** — consigne de pose du marqueur de validation sur les phases
-  créées par la mission. Produit par : `vibeflow` (§5 de `product-routing.md`, devant une
+  créées par la mission. Produit par : `vibeflow/head` (§5 de `product-routing.md`, devant une
   intention de découpage) et `vf-auto` (dispatch de l'équipe), d'après `"$S"/vf-role.sh get` :
-  postes `product` et `dev`. Consommé par : `vibeflow` — après chaque ajout ou insertion de
+  postes `product` et `dev`. Consommé par : `vibeflow/dev-manager` — après chaque ajout ou insertion de
   phase dans la mission (`gsd-phase`), `"$S"/vf-validation.sh propose --phase <N> [--ws <nom>]` (`<N>` = numéro du titre `### Phase <N>:` du ROADMAP, ni nom de
   dossier ni identifiant de plan). **Un code non nul de `propose` (3, 5, 64, 126, 127, …) est un bloqueur** : le manager le remonte à
   l'humain (`human_needed`, code et ligne `BILAN` verbatim), la phase ne reste jamais validée en silence ni poursuivie comme si de rien n'était.
@@ -113,7 +113,7 @@ chemin du PLAN de l'étape : c'est l'entrée de l'axe Spec (§Étage revue, « D
 `Conventions cibles` / `Verdicts amont utiles` s'adapte à la direction du mandat :
 - mandat dev → `vf-crafter`/`vf-design-judge` (étage design en mission dev) : `Conventions
   cibles` embarque la DA en 3-5 lignes (tokens clés, personnalité — même format que le digest
-  design existant, cf. `vibeflow.md` §Orchestration par écran), en plus du CLAUDE.md.
+  design existant, cf. `vibeflow/design-manager.md` §Orchestration par écran), en plus du CLAUDE.md.
 - mandat design → `vf-coder`/`vf-reviewer` (étage implémentation en mission design) :
   `Conventions cibles` embarque les conventions code cibles (CLAUDE.md du projet, conventions de
   commit, périmètre de fichiers du nœud) ET pointe la spec du crafter (chemin sur disque) comme
@@ -141,7 +141,7 @@ Le worker lit le digest D'ABORD, et ne relit du disque que ce que son mandat exi
 > ne décide rien.
 
 **Une mission d'équipe ne commite jamais sur la branche par défaut.** Dès qu'un manager est
-dispatché (`vibeflow`, `vibeflow`), il crée **d'abord** une branche dédiée, y tient
+dispatché (`vibeflow/dev-manager`, `vibeflow/design-manager`), il crée **d'abord** une branche dédiée, y tient
 tous ses commits, et termine par une **PR laissée ouverte** — le merge appartient à l'utilisateur
 (ADR-031). Le travail conversationnel direct (un correctif, une doc, un cadrage mené dans le fil)
 **reste hors de cette règle** : sans elle, chaque échange créerait une branche.
@@ -212,7 +212,7 @@ retranscrivant :
 
 Ces deux blocs sont produits **directement sur disque** par `gsd-planner`/`gsd-executor` — rien à
 faire côté VibeFlow pour qu'ils existent. Le risque n'est pas leur absence, c'est leur **perte
-silencieuse** au passage `vf-coder` → `vibeflow` → conversation principale : ni le bloc typé
+silencieuse** au passage `vf-coder` → `vibeflow/dev-manager` → conversation principale : ni le bloc typé
 de `vf-coder` (Pattern C, `mission-flow.md`) ni le gabarit « Rapport de mission » ci-dessous ne les
 mentionnaient avant cette entrée.
 
@@ -227,7 +227,7 @@ gagne deux champs **optionnels**, frères de `statut`/`findings`/`noeuds_debloqu
 Présents **uniquement** quand le `PLAN.md`/`SUMMARY.md` du mandat les portait — absents sinon
 (aucune valeur inventée, même conditionnalité que l'amont). `vf-coder` les **recopie verbatim**
 depuis le frontmatter qu'il a produit ou lu : il ne recalcule, n'arrondit ni ne réinterprète jamais
-ces nombres — ce serait précisément l'arrondi flatteur que l'amont proscrit. `vibeflow` fait
+ces nombres — ce serait précisément l'arrondi flatteur que l'amont proscrit. `vibeflow/dev-manager` fait
 de même en les relayant dans son « Rapport de mission » : simple concaténation par sprint, aucune
 statistique agrégée de son cru — la boucle de calibration reste amont, notre seul devoir est de ne
 pas couper le fil.
@@ -317,7 +317,7 @@ worker qui ne le porte pas n'est pas en faute.
 
 ## Décompte de budget épuisé (D-26, D-27, D-28, plan 23-07)
 
-Le bloc typé de `vibeflow` (Pattern C, `mission-flow.md`) gagne un **quatrième** champ
+Le bloc typé de `vibeflow/dev-manager` (Pattern C, `mission-flow.md`) gagne un **quatrième** champ
 optionnel frère de `gate`/`reprise`/`verdicts` : `decompte`, présent **uniquement** avec le statut
 `blocked` — tours de revue consommés, tours de comblement consommés, findings restés non résolus.
 Mêmes règles que les champs frères : recopié/compté par celui qui pilote la boucle, jamais estimé,
@@ -335,7 +335,7 @@ l'appel** : `vf-coder` a lancé `gsd-executor` et `gsd-planner`, absents de sa l
 lancé avec `isolation: "worktree"` démarre. Limite **observée, non documentée par Anthropic** :
 elle peut changer avec une version de Claude Code — une nouvelle sonde la re-mesure.
 
-**Incidents fondateurs.** Phase 40.1 : head dispatché en `Task` (1) → `vibeflow` (2) →
+**Incidents fondateurs.** Phase 40.1 : head dispatché en `Task` (1) → `vibeflow/dev-manager` (2) →
 `vf-coder` (3), sans outil de lancement. 2026-09-17 : un `vf-coder` à la profondeur 1 n'a pas tenté
 `gsd-quick --validate`, croyant à tort que son allowlist l'en empêchait.
 
@@ -363,7 +363,7 @@ verbatim (même règle que les champs frères : jamais résumé, jamais reformul
 produit, puisque rien n'a été codé.
 
 **La conduite du dispatcheur.** Relancer le mandat au bon niveau — jamais le coder à la place, jamais
-le redispatcher au même niveau, qui reproduirait la même profondeur. Côté manager : `vibeflow.md`
+le redispatcher au même niveau, qui reproduirait la même profondeur. Côté manager : `vibeflow/dev-manager.md`
 §Contrôle de flux (remonter le mandat intact). Côté head : relance depuis la session principale (B1).
 
 ## Étage revue — deux objets disjoints (ADR-060 / ADR-061)
@@ -528,7 +528,7 @@ RAPPORT DE MISSION
 - **longue haleine estimée** : la demande couvre plus d'une étape de la feuille de route.
 
 Tâche simple sans signal → **équipe dispatchée sans question** (zéro friction sur le quotidien) :
-`subagent(vf-coder)` si un commit, `subagent(vibeflow)` sinon — jamais un geste `gsd-*` en direct
+`subagent(vf-coder)` si un commit, `bascule de rôle vers vibeflow/dev-manager` sinon — jamais un geste `gsd-*` en direct
 côté head (A1, `head-governance.md`).
 
 ## Seuil de bascule (vf-auto)
@@ -551,7 +551,7 @@ sur stderr les candidats essayés et `npx -y "@opengsd/gsd-core@^1" --claude --l
 le script rend 64, fallback documenté — compter les cases non cochées du périmètre dans
 `.planning/ROADMAP.md` : `grep -c '^- \[ \]'` ou équivalent ; jamais de blocage silencieux sur
 l'outil manquant. (Le reset des flags d'enchaînement du manager, lui, ne se replie pas : un 64 y est
-un `human_needed`, `vibeflow.md` point 5.)
+un `human_needed`, `vibeflow/dev-manager.md` point 5.)
 
 **Test du succès sur le JSON, jamais sur `$?` (D2)** : `gsd-tools` sort exit 0 même en erreur
 métier. Le fallback grep ci-dessus se déclenche donc aussi si la sortie JSON de `"$S"/gsd-run.sh roadmap
@@ -588,7 +588,7 @@ d'environnement (désormais vérifiée en tête de cascade, avant même `CLAUDE_
 Application du seuil :
 
 - **N < SEUIL_EQUIPE ET aucun signal de durée** → moteur direct (boucle autonome inline, moins chère).
-- **N ≥ SEUIL_EQUIPE OU signal de durée** → équipe (`subagent(vibeflow)` avec le brief ci-dessus).
+- **N ≥ SEUIL_EQUIPE OU signal de durée** → équipe (`bascule de rôle vers vibeflow/dev-manager` avec le brief ci-dessus).
 
 Le signal de durée **GAGNE** en cas d'ambiguïté (N=2 mais « la nuit » → équipe). Seuil ajustable
 ici et ici seulement.

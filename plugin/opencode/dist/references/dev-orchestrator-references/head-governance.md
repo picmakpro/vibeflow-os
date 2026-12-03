@@ -1,14 +1,14 @@
 <!-- vf-opencode-notice -->
 Édition OpenCode : « dispatcher » veut dire lancer un `subagent` asynchrone puis finir son tour ; le résultat revient dans un `<background-result>`, et seul `state="completed"` vaut rapport final.
 Il n'y a ni réveil par message ni arrêt de tâche : la boucle est bornée par `steps`.
-« Head », « manager » et les noms de rôles cités (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager) désignent les deux rôles de l'agent primaire `vibeflow`, jamais un agent à dispatcher.
+« Head », « manager » et les rôles notés `vibeflow/head`, `vibeflow/dev-manager`, `vibeflow/design-head`, `vibeflow/design-manager` (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager dans l'édition Claude) sont des rôles de l'agent primaire `vibeflow`, jamais des agents à dispatcher : « dispatcher » l'un d'eux veut dire que `vibeflow` bascule de rôle (il lit `opencode-roles/<rôle>.md`), jamais qu'il lance un `subagent`.
 Les questions à l'utilisateur ne passent que par `vibeflow` (outil `question`).
 Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : un nom d'outil ou de chemin y a été remplacé par son équivalent OpenCode.
 <!-- /vf-opencode-notice -->
 
 # Head-governance — les quatre compétences du head of minds
 
-> Chargée **on-demand** par `vibeflow` (incarné par le skill `vf-dev`) et par `vf-auto`
+> Chargée **on-demand** par `vibeflow/head` (incarné par le skill `vf-dev`) et par `vf-auto`
 > lorsqu'une mission dépasse le routage direct — allouer le bon niveau d'équipe, séquencer les
 > missions, contrôler la sortie d'un manager sur témoin machine, compter ce que ça coûte. Écrite
 > pour être **déplaçable** : rien ici ne vaut spécifiquement pour `dev-orchestrator` plutôt que
@@ -16,12 +16,12 @@ Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : 
 >
 > **A1** : le head GOUVERNE et lance des équipes — il n'invoque JAMAIS lui-même un skill ni un
 > agent `gsd-*`. La colonne « Mind » ci-dessous nomme toujours l'équipe dispatchée
-> (`subagent(vf-coder)`, `subagent(vibeflow)`, …), jamais un geste `gsd-*` exécuté en direct par le
+> (`subagent(vf-coder)`, `bascule de rôle vers vibeflow/dev-manager`, …), jamais un geste `gsd-*` exécuté en direct par le
 > head : ce geste est celui que l'équipe porte une fois mandatée.
 >
 > **B1 — Place du head** (arbitrage Samuel, question session principale, 2026-09-17) : le
 > head est **incarné dans la session principale** (via `/vf-dev`) ou lancé en autonomie
-> (`vf-auto`) — **jamais dispatché lui-même comme sous-agent (`subagent(vibeflow)`)**.
+> (`vf-auto`) — **jamais dispatché lui-même comme sous-agent (`bascule de rôle vers vibeflow/head`)**.
 > Profondeurs visées : manager 1, `vf-coder` 2, briques GSD 3 (`team-kernel.md` §Marge de
 > profondeur de dispatch). Dispatcher le head en Task l'enfoncerait d'un cran et briserait cette
 > marge dès son premier geste.
@@ -37,10 +37,10 @@ de route au motif que ça se passe bien.
 | Travail | Mind | Condition |
 |---|---|---|
 | un commit, pas d'impact archi | `subagent(vf-coder)` | trivial (mandat « tâche courte », le head dispatche directement) ; vf-coder y lance `gsd-quick --validate`, sans revue séparée |
-| bug / crash | recherche doc (ADR-045) **puis** `subagent(vf-coder)` (correctif d'un commit) ou `subagent(vibeflow)` (au-delà) | le head porte la recherche web, les workers cloisonnés ne l'ont pas |
-| une étape unique planifiée, ou tout geste au-delà d'un commit | `subagent(vibeflow)` | N = 1, aucun signal de durée |
-| N ≥ `SEUIL_EQUIPE` ou signal de durée ou étages combinés | `subagent(vibeflow)` | seuil et signaux : voir ci-dessous |
-| mission design pure (zéro feature) | `subagent(vibeflow)` | binaire, jamais une dominante calculée |
+| bug / crash | recherche doc (ADR-045) **puis** `subagent(vf-coder)` (correctif d'un commit) ou `bascule de rôle vers vibeflow/dev-manager` (au-delà) | le head porte la recherche web, les workers cloisonnés ne l'ont pas |
+| une étape unique planifiée, ou tout geste au-delà d'un commit | `bascule de rôle vers vibeflow/dev-manager` | N = 1, aucun signal de durée |
+| N ≥ `SEUIL_EQUIPE` ou signal de durée ou étages combinés | `bascule de rôle vers vibeflow/dev-manager` | seuil et signaux : voir ci-dessous |
+| mission design pure (zéro feature) | `bascule de rôle vers vibeflow/design-manager` | binaire, jamais une dominante calculée |
 | projet mobile, vérification réelle | `vf-test-orchestrator` | via le manager, ou direct sous `vf-auto` |
 | configuration du lab | `vibeflow-conductor` | hors dev |
 | conformité du lab | `/vf-audit` (validator) | chasse gardée, ADR-057 |
@@ -60,7 +60,7 @@ mélange tout et se laisse tirer vers le bas par un cas qui *a l'air* simple) :
 
 **Composition** : le niveau de travail retenu est le **max(coordination, incertitude)** ; une
 conséquence `fort` **abaisse d'un cran** ce qu'il faut pour monter d'un niveau (un `moyen`
-suffit alors à passer de `subagent(vf-coder)` à `subagent(vibeflow)`). Pattern emprunté au
+suffit alors à passer de `subagent(vf-coder)` à `bascule de rôle vers vibeflow/dev-manager`). Pattern emprunté au
 routage typé des harnais de code (`docs/research/2026-09-24-jev-system-one.md` §Ce qu'on retient) :
 décomposer, puis composer dans le code, jamais demander au modèle « c'est gros ou pas ». Le head
 peut porter ces trois notes et le niveau retenu avec une `confiance` (`mission-contracts.md`

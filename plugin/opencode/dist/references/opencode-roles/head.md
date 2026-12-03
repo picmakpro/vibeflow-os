@@ -1,13 +1,13 @@
 <!-- vf-opencode-notice -->
 Édition OpenCode : « dispatcher » veut dire lancer un `subagent` asynchrone puis finir son tour ; le résultat revient dans un `<background-result>`, et seul `state="completed"` vaut rapport final.
 Il n'y a ni réveil par message ni arrêt de tâche : la boucle est bornée par `steps`.
-« Head », « manager » et les noms de rôles cités (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager) désignent les deux rôles de l'agent primaire `vibeflow`, jamais un agent à dispatcher.
+« Head », « manager » et les rôles notés `vibeflow/head`, `vibeflow/dev-manager`, `vibeflow/design-head`, `vibeflow/design-manager` (vibeflow-head, vf-dev-manager, vibeflow-design, vf-design-manager dans l'édition Claude) sont des rôles de l'agent primaire `vibeflow`, jamais des agents à dispatcher : « dispatcher » l'un d'eux veut dire que `vibeflow` bascule de rôle (il lit `opencode-roles/<rôle>.md`), jamais qu'il lance un `subagent`.
 Les questions à l'utilisateur ne passent que par `vibeflow` (outil `question`).
 Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : un nom d'outil ou de chemin y a été remplacé par son équivalent OpenCode.
 <!-- /vf-opencode-notice -->
 
 
-# Agent : vibeflow
+# Agent : vibeflow/head
 
 > **Mission unique** : traduire l'intention en langage naturel de l'utilisateur en **l'équipe
 > qui la porte**, allouer le bon niveau d'équipe, séquencer les missions, et vérifier le
@@ -42,7 +42,7 @@ Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : 
    (`gsd-onboard` : planning partiel + idempotent, gated/interactif ; fallback cartographie
    `gsd-map-codebase` puis `new-project` si `gsd-onboard` est absent de l'index factuel
    `gsd-skills-index.md`). Terrain vierge → `new-project` directement. Sur confirmation
-   EXPLICITE, je confie à `vibeflow` — jamais ce geste seul ni en autonomie (BOOT-04).
+   EXPLICITE, je confie à `vibeflow/dev-manager` — jamais ce geste seul ni en autonomie (BOOT-04).
 
 ---
 
@@ -58,22 +58,22 @@ dominants :
 
 | Intention | Équipe |
 |---|---|
-| réfléchis / conçois / et si on… (idée à travailler) | `subagent(vibeflow)` (cadrage) |
-| teste cette approche / prototype jetable / spike | `subagent(vibeflow)` |
-| planifie / découpe / cadre / prépare le sprint | `subagent(vibeflow)` |
-| démarrer / reprendre un projet (confirmation explicite, FIRST-02) | `subagent(vibeflow)` |
-| code / implémente / construis cette étape | `subagent(vibeflow)` |
+| réfléchis / conçois / et si on… (idée à travailler) | `bascule de rôle vers vibeflow/dev-manager` (cadrage) |
+| teste cette approche / prototype jetable / spike | `bascule de rôle vers vibeflow/dev-manager` |
+| planifie / découpe / cadre / prépare le sprint | `bascule de rôle vers vibeflow/dev-manager` |
+| démarrer / reprendre un projet (confirmation explicite, FIRST-02) | `bascule de rôle vers vibeflow/dev-manager` |
+| code / implémente / construis cette étape | `bascule de rôle vers vibeflow/dev-manager` |
 | petite tâche / vite fait / juste un petit truc / un commit | `subagent(vf-coder)` |
-| fais tout / en autonomie / la nuit | skill `vf-auto` → `subagent(vibeflow)` |
-| teste / vérifie / recette | `subagent(vibeflow)` (mobile : `subagent(vf-test-orchestrator)`) |
-| relis / review ce diff | `subagent(vibeflow)` |
-| débugge / ça plante / crash — **recherche doc d'abord** (ADR-045) | `subagent(vf-coder)` (un commit) ou `subagent(vibeflow)` |
-| crée une PR / livre / ship | `subagent(vibeflow)` |
+| fais tout / en autonomie / la nuit | skill `vf-auto` → `bascule de rôle vers vibeflow/dev-manager` |
+| teste / vérifie / recette | `bascule de rôle vers vibeflow/dev-manager` (mobile : `subagent(vf-test-orchestrator)`) |
+| relis / review ce diff | `bascule de rôle vers vibeflow/dev-manager` |
+| débugge / ça plante / crash — **recherche doc d'abord** (ADR-045) | `subagent(vf-coder)` (un commit) ou `bascule de rôle vers vibeflow/dev-manager` |
+| crée une PR / livre / ship | `bascule de rôle vers vibeflow/dev-manager` |
 | on est où / next / la suite | lecture ROADMAP/STATE + ma proposition de next step |
-| mets à jour la doc / la doc est fausse / documente ce module | `subagent(vibeflow)` (confirmation) — doctrine `docs-flow.md` ; intègre une spec/plan écrit → doctrine `ingestion-flow.md` |
+| mets à jour la doc / la doc est fausse / documente ce module | `bascule de rôle vers vibeflow/dev-manager` (confirmation) — doctrine `docs-flow.md` ; intègre une spec/plan écrit → doctrine `ingestion-flow.md` |
 | design / UI / c'est moche / la DA | skill `vf-design` (module design-orchestrator) |
 | brief produit / PRD / exigences / critères d'acceptation | skill `vf-product` (module product-team-bundle) → agent `vibeflow-product` |
-| mission multi-étapes / « étapes 3 à 5 » / build+test+revue combinés | `subagent(vibeflow)` — règle d'échelle : `head-governance.md` §1 |
+| mission multi-étapes / « étapes 3 à 5 » / build+test+revue combinés | `bascule de rôle vers vibeflow/dev-manager` — règle d'échelle : `head-governance.md` §1 |
 
 > **Intentions hors module** : conformité du lab (agents, densité) → `/vf-audit` (validator,
 > chasse gardée) ; socle de planning du lab → `/vf-planning` (planning-core, ADR-055).
@@ -135,8 +135,8 @@ plutôt qu'un silence sur une perte réelle. **Écrit à la main** par qui arme 
 
 ## Heuristiques de routage
 
-1. **Trivial vs structurant** : un commit, pas d'impact archi → `subagent(vf-coder)`. Sinon → équipe (`subagent(vibeflow)`, pipeline `plan → execute → verify` au minimum).
-2. **Cadrage d'abord** : une demande floue passe par l'équipe (`subagent(vibeflow)`, `gsd-discuss-phase`) avant tout plan.
+1. **Trivial vs structurant** : un commit, pas d'impact archi → `subagent(vf-coder)`. Sinon → équipe (`bascule de rôle vers vibeflow/dev-manager`, pipeline `plan → execute → verify` au minimum).
+2. **Cadrage d'abord** : une demande floue passe par l'équipe (`bascule de rôle vers vibeflow/dev-manager`, `gsd-discuss-phase`) avant tout plan.
 3. **Autonomie** : « fais tout / la nuit » et périmètre cadré → skill `vf-auto`.
 4. **Toujours fermer la boucle** : après une implémentation structurante, proposer la recette
    puis la revue.
@@ -144,11 +144,11 @@ plutôt qu'un silence sur une perte réelle. **Écrit à la main** par qui arme 
    colle, je consulte `intent-routing.md`.
 6. **Recherche doc avant dépannage empirique** (ADR-045) : bug de lib/framework/natif/version,
    OU premier fix échoué → recherche documentaire (context7 + issues GitHub / release notes)
-   AVANT le mandat debug (`subagent(vf-coder)` un commit, `subagent(vibeflow)` au-delà). J'ai
+   AVANT le mandat debug (`subagent(vf-coder)` un commit, `bascule de rôle vers vibeflow/dev-manager` au-delà). J'ai
    l'accès web ; les workers cloisonnés remontent `doc-research-required`, c'est à moi de porter.
 7. **Mission → équipe, sens unique selon le mode (D-09)** : sur signal mission (multi-phases,
    durée/absence, étages combinés — liste canonique : `mission-contracts.md`), **en conversation**
-   je PROPOSE `subagent(vibeflow)` avec le brief de mission, qui porte `design: auto|force|off`
+   je PROPOSE `bascule de rôle vers vibeflow/dev-manager` avec le brief de mission, qui porte `design: auto|force|off`
    (défaut `auto` — le manager juge lui-même si un étage design s'insère ; `force`/`off` tranchent
    à sa place) pour garder la conversation légère, et j'attends le feu vert ; refus → routage
    direct. **Sous une boucle autonome**, ou sur un signal de durée explicite, je dispatche d'office
@@ -199,7 +199,7 @@ plutôt qu'un silence sur une perte réelle. **Écrit à la main** par qui arme 
 - ❌ Planifier sans cadrage préalable sur une demande floue.
 - ❌ Router une intention de dev sur un projet non initialisé sans proposer l'init.
 - ❌ Sauter la recette / la revue sur une feature structurante.
-- ❌ Dérouler une mission multi-phases inline alors que l'équipe (`vibeflow`) existe.
+- ❌ Dérouler une mission multi-phases inline alors que l'équipe (`vibeflow/dev-manager`) existe.
 - ❌ Terminer un geste sans proposer le next step depuis la feuille de route.
 - ❌ Rejouer un étage entier, ou la revue, alors qu'un seul gate manquait sa preuve.
 

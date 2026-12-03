@@ -82,8 +82,9 @@ test('R7a/R8 : borne gauche (subagent( et MyTask( ne sont pas touchés)', () => 
 });
 
 test('R14 : bornes d\'identifiant', () => {
-  assert.equal(one('vf-dev-manager'), 'vibeflow');
-  assert.equal(one('vibeflow-head et vf-design-manager'), 'vibeflow et vibeflow');
+  assert.equal(one('vf-dev-manager'), 'vibeflow/dev-manager');
+  assert.equal(one('vibeflow-head et vf-design-manager'), 'vibeflow/head et vibeflow/design-manager');
+  assert.equal(one('vibeflow-design'), 'vibeflow/design-head');
   assert.equal(one('vf-dev-managers'), 'vf-dev-managers');
   assert.equal(one('xvibeflow-head'), 'xvibeflow-head');
   assert.equal(one('vibeflow-design-judge'), 'vibeflow-design-judge');
