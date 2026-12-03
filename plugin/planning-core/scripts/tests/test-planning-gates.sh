@@ -837,7 +837,9 @@ def controle_env_statique(ctx, script):
     du manager vf-dev-manager, 2026-09-30 (45-04) : XDG_CACHE_HOME ne sert qu'au chemin du journal
     d'observation, HOME à ce chemin (repli) et à la racine de résolution des agents du compte (45-08,
     même décision, P45-D-12a : un chemin, jamais une décision d'armement ni d'adhésion). Elle ne dépend
-    d'aucun nom de variable posé par la suite."""
+    d'aucun nom de variable posé par la suite. Amendement de 46.1-07 (P461-D-03) : CLAUDE_PROJECT_DIR entre dans la liste, ancrée comme HOME
+    (une seule lecture, sur la ligne d'appel du cœur, argument 5) ; elle choisit aussi QUEL lab G4′ juge pour SubagentHandback et SubagentStop
+    (le lab du cwd du payload s'il est adhérent, sinon celui du projet), jamais l'armement ni l'adhésion d'un lab ; le cœur n'en lit toujours aucune."""
     chemin = script if script.endswith(".sh") else os.path.join(script, "planning-hook.sh")
     texte = open(chemin, encoding="utf-8").read()
     fautes = []
@@ -867,8 +869,8 @@ def controle_env_statique(ctx, script):
     # une lecture d'environnement — même catégorie que T et PYBIN, posés par le script lui-même. Ancrée comme
     # TMPDIR, XDG_CACHE_HOME et HOME : une seule lecture, sur la ligne d'appel du cœur (« -I $PYX »). Une forme
     # « PYX="${PYX:--Xutf8}" » (valeur reçue de l'environnement) fait une seconde lecture, hors ligne d'appel : rouge.
-    autorisees = {"TMPDIR", "T", "PYBIN", "PYX", "XDG_CACHE_HOME", "HOME"}
-    ancre = {"TMPDIR": "mktemp", "XDG_CACHE_HOME": '"$PYBIN"', "HOME": '"$PYBIN"', "PYX": "-I $PYX"}
+    autorisees = {"TMPDIR", "T", "PYBIN", "PYX", "XDG_CACHE_HOME", "HOME", "CLAUDE_PROJECT_DIR"}
+    ancre = {"TMPDIR": "mktemp", "XDG_CACHE_HOME": '"$PYBIN"', "HOME": '"$PYBIN"', "CLAUDE_PROJECT_DIR": '"$PYBIN"', "PYX": "-I $PYX"}
     lectures = {}
     for l in lanceur:
         for nom in re.findall(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)", l):
@@ -880,7 +882,7 @@ def controle_env_statique(ctx, script):
     for nom in ancre:
         if lectures.get(nom, 0) != 1:
             fautes.append("lanceur : %d lecture(s) de %s (attendu 1)" % (lectures.get(nom, 0), nom))
-    return (not fautes), ("; ".join(fautes) if fautes else "aucune lecture d'environnement dans le cœur Python (expanduser et expandvars compris) ; lanceur : TMPDIR une fois (ligne du mktemp), XDG_CACHE_HOME et HOME une fois chacune (ligne d'appel du cœur)")
+    return (not fautes), ("; ".join(fautes) if fautes else "aucune lecture d'environnement dans le cœur Python (expanduser et expandvars compris) ; lanceur : TMPDIR une fois (ligne du mktemp), XDG_CACHE_HOME, HOME et CLAUDE_PROJECT_DIR une fois chacune (ligne d'appel du cœur)")
 
 
 # A1-readdir (fix-46-a tour 2) : chaque appel os.listdir / os.scandir / os.walk du cœur (ou glob, iglob, iterdir, rglob) et sa décision. « nfc » exige
@@ -3384,7 +3386,7 @@ def sec_env(ctx):
 def sec_env_statique(ctx):
     bon, detail = controle_env_statique(ctx, ctx.hook)
     ok("R-ENV-02 garde statique : " + detail) if bon else ko(
-        "R-ENV-02", "aucune lecture d'environnement dans le cœur Python de planning-hook.sh (expanduser et expandvars compris) ; lanceur : TMPDIR sur la ligne du mktemp, XDG_CACHE_HOME et HOME sur la ligne d'appel du cœur, une fois chacune", "aucune faute", detail)
+        "R-ENV-02", "aucune lecture d'environnement dans le cœur Python de planning-hook.sh (expanduser et expandvars compris) ; lanceur : TMPDIR sur la ligne du mktemp, XDG_CACHE_HOME, HOME et CLAUDE_PROJECT_DIR sur la ligne d'appel du cœur, une fois chacune", "aucune faute", detail)
     bon, detail = controle_recensement_readdir(ctx, ctx.hook)
     ok("R-READDIR-RECENSEMENT recensement des énumérations de dossiers du cœur : " + detail) if bon else ko(
         "R-READDIR-RECENSEMENT", "chaque énumération de dossiers du cœur est recensée avec sa décision (NFC avant le test de forme, ou neutre, brute, hors lab)", "aucune faute", detail)

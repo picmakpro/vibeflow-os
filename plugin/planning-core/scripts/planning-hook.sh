@@ -4,7 +4,9 @@
 # dans un lab adhérent `cycles-v1` (P45-D-01a) ; ailleurs — labs dev, ce dépôt compris — il ne sort
 # RIEN et rend 0 (P45-D-04, P46-D-16). La racine du lab est dérivée du chemin écrit (à défaut du cwd du
 # payload, à défaut du cwd physique du processus), jamais de $CLAUDE_PROJECT_DIR (P45-D-12) ; pour un
-# FileChanged, du `file_path` de premier niveau du payload. Les tests de forme portent sur les composants relatifs au lab mis en forme
+# FileChanged, du `file_path` de premier niveau du payload. Seule exception (46.1-07, P461-D-03) : pour SubagentHandback et SubagentStop, qui ne
+# portent aucun chemin écrit, G4′ juge dès que le lab du cwd du payload OU celui du projet de session ($CLAUDE_PROJECT_DIR, argument 5) est adhérent ;
+# le cwd du processus n'est alors jamais une source (P461-D-03a). Les tests de forme portent sur les composants relatifs au lab mis en forme
 # normale NFC, la racine jamais : `composants_nfc` (A1, fix-46-a) ; un nom d'unité en NFD rend la même décision que sa forme NFC ; les noms lus par readdir
 # aussi, avant leur test de forme (`_sous_dossiers`, `_verdicts_du_planning`, A1-readdir, fix-46-a tour 2).
 #
@@ -41,18 +43,21 @@
 # payload par un fichier de transport mktemp (0600, supprimé par un trap), jamais par argv.
 #
 # Aucune variable d'environnement ne change l'armement ni l'adhésion (P45-D-12a) : le lanceur lit
-# TMPDIR pour choisir où poser son fichier de transport, XDG_CACHE_HOME puis HOME pour les passer en
+# TMPDIR pour choisir où poser son fichier de transport, XDG_CACHE_HOME, HOME puis CLAUDE_PROJECT_DIR pour les passer en
 # arguments au cœur — chacune choisit un CHEMIN, jamais une décision (décisions du manager
 # vf-dev-manager, 2026-09-30 : amendement de R-ENV-02). XDG_CACHE_HOME ne sert qu'au chemin du journal
 # d'observation ; HOME sert à DEUX chemins et à eux seuls : le repli du journal (`<HOME>/.cache/...`) et
 # la racine de résolution des agents du COMPTE (`<HOME>/.claude/agents/`, puis `<HOME>/.claude/plugins/`
 # pour un agent de plugin, P45-D-05b ; amendement du manager du 2026-09-30, plan 45-08). Un HOME différent
 # change la résolution d'un agent du compte, jamais l'adhésion ni l'état d'armement.
+# CLAUDE_PROJECT_DIR (46.1-07, P461-D-03) ne sert qu'à nommer le SECOND lab candidat de G4′ pour SubagentHandback et SubagentStop (le lab de jugement
+# est celui du cwd du payload s'il est adhérent, sinon celui du projet) : il ne change ni l'armement ni l'adhésion d'un lab, et les autres événements et
+# outils, qui portent un chemin, l'ignorent. Lu UNE fois, sur la ligne d'appel du cœur.
 # Le cœur Python ne lit AUCUNE variable d'environnement (ni os.environ, ni expanduser, ni expandvars).
 #
 # Arguments du cœur Python (positions fixes, sys.argv) : [1] fichier de transport du payload (ou, en mode
 # diagnostic, la définition d'agent à classer), [2] valeur de XDG_CACHE_HOME (chaîne vide si non définie),
-# [3] valeur de HOME (idem), [4] `--classer` ou `--juges` en mode diagnostic, vide sinon.
+# [3] valeur de HOME (idem), [4] `--classer` ou `--juges` en mode diagnostic, vide sinon, [5] valeur de CLAUDE_PROJECT_DIR (idem ; 46.1-07).
 #
 # Mode de diagnostic (45-08) : `planning-hook.sh --classer <agent.md>` imprime UNE ligne JSON
 # {"role": …, "allowlist": […], "disallowed": […]} et rend 0, sans lire stdin ni rien décider. La commande
@@ -85,7 +90,7 @@ case "$(command -v python3 2>/dev/null)" in
     ;;
 esac
 
-"$PYBIN" -I $PYX -S - "$T" "${XDG_CACHE_HOME:-}" "${HOME:-}" "${1:-}" <<'PY_PLANNING_HOOK_EOF'
+"$PYBIN" -I $PYX -S - "$T" "${XDG_CACHE_HOME:-}" "${HOME:-}" "${1:-}" "${CLAUDE_PROJECT_DIR:-}" <<'PY_PLANNING_HOOK_EOF'
 import collections
 import datetime
 import json
@@ -2870,7 +2875,7 @@ def evaluer_g4p(contexte):
     if not (isinstance(agent_id, str) and agent_id != "" and isinstance(agent_type, str) and agent_type != ""):
         return []
     signaux = []
-    candidats, incomplet = candidats_g4p(agent_type, [contexte["racine"]], contexte.get("arg_home"), signaux)
+    candidats, incomplet = candidats_g4p(agent_type, contexte.get("racines_agents") or [contexte["racine"]], contexte.get("arg_home"), signaux)
     for signal in signaux:
         observer(Verdict("G4P", None, signal), contexte)
     if not perimetre_g4p(candidats, incomplet):  # g4p-perimetre
@@ -3662,6 +3667,35 @@ def evenement_de(payload):
     return nom if isinstance(nom, str) else ""
 
 
+def cwd_du_payload(brut):
+    """cwd du payload SEUL, sous forme absolue bornée, ou None : jamais le cwd du processus (P461-D-03a). Une valeur de plus de BORNE_VALEUR
+    caractères est réduite lexicalement (temps linéaire) ; si elle reste trop longue, ou si elle n'est pas absolue : None (aucun lab). `cible_de`
+    remplace un cwd trop long irréductible par le cwd du processus : cette fonction relit la valeur BRUTE, avant ce remplacement."""
+    if not isinstance(brut, str) or not brut.startswith("/"):
+        return None
+    if len(brut) > BORNE_VALEUR:
+        brut = reduire_lexicalement(brut)
+    return brut if len(brut) <= BORNE_VALEUR else None
+
+
+def labs_g4p(cwd_brut, arg_projet):
+    """(racine de jugement ou None, racines des agents) pour SubagentHandback et SubagentStop (46.1-07, P461-D-03, P461-D-03a, P461-D-02a).
+    Deux labs candidats : celui du cwd du payload (jamais le cwd du processus) et celui du projet de session (l'argument 5 du cœur, chaîne absolue
+    non vide sous la borne de longueur). Le lab de jugement est celui du cwd s'il est adhérent, sinon celui du projet s'il l'est, sinon None
+    (silence) ; la racine des agents réunit les racines existantes des DEUX labs, adhérents ou non, dédoublonnées. `repli` vaut vrai quand l'argument
+    est vide, absent ou non absolu : le lab du cwd seul est alors jugé et G4′ le trace (`REPLI-LAB`)."""
+    projet_lu = arg_projet if isinstance(arg_projet, str) else ""  # a3-projet-lu
+    projet_absolu = projet_lu.startswith("/") and len(projet_lu) <= BORNE_VALEUR  # a3-projet-absolu
+    cwd_payload = cwd_du_payload(cwd_brut)
+    racine_cwd = racine_lab(cwd_payload) if cwd_payload is not None else None  # a3-cwd-payload
+    racine_projet = racine_lab(projet_lu) if projet_absolu else None
+    adherent_cwd = racine_cwd is not None and verifier_adhesion(os.path.join(racine_cwd, ".planning"))["adherente"]
+    adherent_projet = racine_projet is not None and verifier_adhesion(os.path.join(racine_projet, ".planning"))["adherente"]
+    jugement = (racine_cwd if adherent_cwd else (racine_projet if adherent_projet else None))  # a3-lab-jugement
+    agents = [racine for racine in dict.fromkeys((racine_cwd, racine_projet)) if racine is not None]  # a3-union-labs
+    return jugement, agents
+
+
 def depart_evenement(payload, evenement, cwd, ecrit):
     """Chemin d'où se dérive la racine du lab. FileChanged : le `file_path` de PREMIER NIVEAU (chaîne absolue sous la borne de longueur
     du cœur, sinon None : silence). Tout autre événement : le chemin écrit, sinon le cwd du payload, sinon le cwd du processus
@@ -3699,15 +3733,26 @@ def main():
         # une forme échappée, se taisait). N3-01 (re-audit 3) : `cible_de` la lit sous deux formes en temps linéaire (réduite
         # lexicalement, physique) ; chacune qui tient sous la borne est analysée comme une valeur courte ; seule une valeur qui reste trop
         # longue lève ici et part dans la décision dans le doute sur son nom décodé. Un lab est adhérent dès que l'UNE des formes y tombe.
+        cwd_brut = payload.get("cwd")  # a3-cwd-brut : lu AVANT `cible_de`, qui remplace un cwd trop long irréductible par le cwd du processus
         ecrit, cwd, variantes = cible_de(payload, sys.argv[3] if len(sys.argv) > 3 else "")
-        depart = depart_evenement(payload, evenement, cwd, ecrit)  # racine-depart evt-depart
-        racine = racine_lab(depart)
-        adherent = racine is not None and verifier_adhesion(os.path.join(racine, ".planning"))["adherente"]
-        autres = []  # formes supplémentaires (N3-01) qui tombent, elles, dans un lab adhérent : (chemin écrit, racine du lab)
-        for forme in variantes:
-            racine_forme = racine_lab(forme)
-            if racine_forme is not None and verifier_adhesion(os.path.join(racine_forme, ".planning"))["adherente"]:
-                autres.append((forme, racine_forme))
+        extra_g4p = {}  # racines des agents et repli de G4′ (SubagentHandback et SubagentStop seulement, P461-D-03)
+        sans_chemin = evenement == EVT_SUBAGENT_STOP or (evenement == EVT_PRETOOLUSE and payload.get("tool_name") == OUTIL_HANDBACK and ecrit is None)  # a3-evenements
+        if sans_chemin:
+            # Aucun chemin écrit : deux labs candidats, celui du cwd du payload et celui du projet de session (argument 5) ; le cwd du processus n'en est jamais un.
+            depart = None
+            racine, racines_agents = labs_g4p(cwd_brut, sys.argv[5] if len(sys.argv) > 5 else "")
+            adherent = racine is not None
+            autres = []
+            extra_g4p = {"racines_agents": racines_agents}
+        else:
+            depart = depart_evenement(payload, evenement, cwd, ecrit)  # racine-depart evt-depart
+            racine = racine_lab(depart)
+            adherent = racine is not None and verifier_adhesion(os.path.join(racine, ".planning"))["adherente"]
+            autres = []  # formes supplémentaires (N3-01) qui tombent, elles, dans un lab adhérent : (chemin écrit, racine du lab)
+            for forme in variantes:
+                racine_forme = racine_lab(forme)
+                if racine_forme is not None and verifier_adhesion(os.path.join(racine_forme, ".planning"))["adherente"]:
+                    autres.append((forme, racine_forme))
     except AdhesionIndeterminee:  # adhesion-inconnue
         sys.exit(3 if evenement == EVT_PRETOOLUSE else 0)
     except BaseException as exc_doute:  # phase-a-doute
@@ -3734,6 +3779,7 @@ def main():
                             "cwd": cwd, "racine": racine_cible,
                             "arg_xdg": sys.argv[2] if len(sys.argv) > 2 else "",
                             "arg_home": sys.argv[3] if len(sys.argv) > 3 else ""}
+                contexte.update(extra_g4p)
                 resultats = evaluer_gates(contexte)  # phase-b
                 refus.extend(texte for genre, texte in resultats if genre == "refuse" and texte not in refus)
                 avis.extend(texte for genre, texte in resultats if genre == "avertit" and texte not in avis)
@@ -3749,6 +3795,7 @@ def main():
                         "cwd": cwd, "racine": racine,
                         "arg_xdg": sys.argv[2] if len(sys.argv) > 2 else "",
                         "arg_home": sys.argv[3] if len(sys.argv) > 3 else ""}
+            contexte.update(extra_g4p)
             raisons = MODES_EVENEMENT[evenement](contexte)  # evt-phase-b
             if raisons and evenement == EVT_SUBAGENT_STOP:  # seul SubagentStop REFUSE (`decision: block`) ; SessionStart, CwdChanged et FileChanged ne refusent jamais
                 sortie_blocage_subagent(raisons)

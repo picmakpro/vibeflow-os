@@ -27,6 +27,8 @@
 #                 portée compte (deux sens), leurre en sous-dossier, agent de plugin ; SILENCE — aucune définition (index complet, avec ou sans dossier d'agents),
 #                 juge + manager homonymes, homonymes légitimes entre lab et compte (juge/manager, worker sans Bash/juge : les faux refus de doublons légitimes),
 #                 `agent_type` vide, lien symbolique ignoré ; chaque cas d'incomplétude a son jumeau complet qui se tait
+#   R-G4P-10      P461-D-03 (46.1-07, A3 : noyau) : SubagentHandback et SubagentStop jugés dès que le lab du PROJET de session (CLAUDE_PROJECT_DIR, argument 5 du
+#                 cœur) est adhérent, le cwd du payload étant hors de tout lab ; jumeau : projet hors lab -> silence ; la base de la suite expose un projet NEUTRE
 #   R-G4P-14      P461-D-02 (W3) : dossier d'agents EXISTANT mais non listable (racine du lab, racine du compte, sous-dossier, sous-dossier lisible sans droit de
 #                 traverser ; droits retirés par chmod, refus d'accès CONSTATÉ avant les cas) -> jugé aux deux événements ; les mêmes dossiers lisibles et le dossier
 #                 ABSENT -> silence. Accès non refusé (suite exécutée par root) : le cas et son mutant sont SAUTÉS, jamais verts — `SAUT R-G4P-14 <motif>` (et
@@ -42,7 +44,8 @@
 #   l'ancienne résolution -> R-G4P-09), MUT-G4P-INCOMPLET (`# g4p-incomplet` toujours faux -> R-G4P-09 « index tronqué »), MUT-G4P-NON-LISTABLE (l'erreur de liste
 #   rend une portée vide -> R-G4P-14 « racine du lab non listable »), MUT-G4P-ILLISIBLE (`# g4p-illisible` neutralisé -> R-G4P-09 « définition illisible »),
 #   MUT-G4P-RECURSIF (pas de descente dans les sous-dossiers -> R-G4P-09 « leurre en sous-dossier »), MUT-G4P-TOUS-EXCLUS (exclusion dès UN candidat juge ou manager
-#   -> R-G4P-09 « leurre »), MUT-G4P-AUCUNE (aucun candidat : jugé -> R-G4P-09 « 0 définition »).
+#   -> R-G4P-09 « leurre »), MUT-G4P-AUCUNE (aucun candidat : jugé -> R-G4P-09 « 0 définition »),
+#   MUT-G4P-PROJET (`# a3-projet-lu` : l'argument 5 ignoré -> R-G4P-10 « noyau »).
 # Variables : VF_G4P_SECTIONS=<liste> pour ne rejouer qu'une partie (sections : gram, base, stop, canary, mutants_gram, mutants_base, mutants_stop).
 # Portable GNU/BSD (P45-D-16) : ni `stat -f/-c`, ni `sed -i`, ni `timeout`, ni `readlink -f` ; tout le travail fin est fait par Python (PYBIN).
 # Lançable depuis tout cwd. Piège CI (`bash -e {0}`) : jamais `cmd && { … }` nu.
@@ -226,6 +229,10 @@ class Ctx:
         self.originaux = {}   # résultat des contrôles sur le script réel, calculé une fois (les mutants le comparent)
         self.cmd = None
         self.cmd_np = None
+        # P461-D-03 : la base expose un CLAUDE_PROJECT_DIR absolu NEUTRE (dossier hors de tout lab) ; tous les cas existants gardent la sémantique « cwd seul »,
+        # sans ligne de repli. Une valeur `None` d'`extra_env` retire la variable de l'environnement.
+        self.neutre = os.path.join(work, "projet-neutre")
+        os.makedirs(self.neutre, exist_ok=True)
 
     def unique(self, prefixe):
         self._n += 1
@@ -250,12 +257,12 @@ class Ctx:
         return self.cmd
 
     def env(self, extra=None):
-        env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": self.home, "XDG_CACHE_HOME": self.cache}
+        env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": self.home, "XDG_CACHE_HOME": self.cache, "CLAUDE_PROJECT_DIR": self.neutre}
         if os.environ.get("TMPDIR"):
             env["TMPDIR"] = os.environ["TMPDIR"]
         if extra:
             env.update(extra)
-        return env
+        return {cle: valeur for cle, valeur in env.items() if valeur is not None}
 
     def lancer(self, entree, cwd=None, dossier=None, extra_env=None):
         """Rejoue la commande enregistrée TELLE QUELLE sous /bin/sh -c, avec le script du dossier donné (défaut : le script réel)."""
@@ -267,9 +274,7 @@ class Ctx:
             os.makedirs(os.path.join(proj, ".claude"), exist_ok=True)
             os.symlink(d, os.path.join(proj, ".claude", "scripts"))
             texte, extra = self.cmd_np, {"CLAUDE_PROJECT_DIR": proj}
-        env = self.env(extra)
-        if extra_env:
-            env.update(extra_env)
+        env = self.env(dict(extra, **(extra_env or {})))
         p = subprocess.run(["/bin/sh", "-c", texte], input=entree, stdout=subprocess.PIPE,
                            stderr=subprocess.PIPE, env=env, cwd=cwd, timeout=120)
         return p.returncode, p.stdout, p.stderr
@@ -1028,6 +1033,94 @@ def controle_g4p_08(ctx, script):
 
 
 # =================================================================================================
+# P461-D-03 / P461-D-03a (46.1-07) : lab du cwd OU du projet de session pour SubagentHandback et SubagentStop (R-G4P-10)
+# =================================================================================================
+_N_ID_A3 = [0]
+
+
+def id_a3():
+    """`agent_id` NEUF à chaque rejeu (préalable au compteur de 46.1-09 : un SubagentStop n'est jamais rejoué sous le même identifiant)."""
+    _N_ID_A3[0] += 1
+    return "agent-a3-%d" % _N_ID_A3[0]
+
+
+def sans_cwd(octets):
+    obj = json.loads(octets.decode("utf-8"))
+    obj.pop("cwd", None)
+    return json.dumps(obj, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+
+
+def jouer_a3(ctx, dossier_hook, evenement, cwd, projet, agent, cache=None, mode="default", proc=None, avec_cwd=True):
+    """Un rejeu de A3 : `cwd` du payload (retiré si `avec_cwd` est faux), `projet` = valeur de CLAUDE_PROJECT_DIR (`None` : variable retirée de
+    l'environnement), `proc` = cwd du PROCESSUS du hook (défaut : le cwd du payload)."""
+    entree = dict(EVENEMENTS_09)[evenement](cwd, agent, RAPPORT_SANS_PREUVE, agent_id=id_a3(), mode=mode)
+    if not avec_cwd:
+        entree = sans_cwd(entree)
+    extra = {"CLAUDE_PROJECT_DIR": projet}
+    if cache:
+        extra["XDG_CACHE_HOME"] = cache
+    return ctx.lancer(entree, cwd=proc or cwd, dossier=dossier_hook, extra_env=extra)
+
+
+def lab_juge(cache):
+    """Racine physique du champ `lab=` de l'UNIQUE ligne gate=G4P du journal, ou None (zéro ou plusieurs lignes)."""
+    lignes = [l for l in lignes_journal(cache) if "  gate=G4P  " in l]
+    if len(lignes) != 1:
+        return None
+    champ = [c for c in lignes[0].split("  ") if c.startswith("lab=")]
+    return os.path.realpath(urllib.parse.unquote(champ[0][4:])) if champ else None
+
+
+def arbre(racine):
+    return sorted(os.path.join(dp, n) for dp, dns, fns in os.walk(racine) for n in dns + fns)
+
+
+def cas_a3(ctx, armee, observe, fautes, libelle, cwd, projet, agent="producteur-bash", attendu=None, repli=False, evenements=("SubagentHandback", "SubagentStop"),
+           mode="default", proc=None, avec_cwd=True):
+    """Un cas de A3 aux événements donnés. `attendu` : la racine du lab de jugement (jugé : deny / block sur la copie armée, une ligne gate=G4P dont `lab=`
+    est cette racine sur la copie observe) ou `None` (silence d'octet vide sur la copie armée, AUCUNE ligne sur la copie observe). `repli` : une ligne
+    gate=REPLI-LAB attendue (sinon aucune)."""
+    for evenement in evenements:
+        rc, out, err = jouer_a3(ctx, armee, evenement, cwd, projet, agent, mode=mode, proc=proc, avec_cwd=avec_cwd)
+        if attendu is None:
+            if rc != 0 or out != b"" or err:
+                fautes.append("%s %s : silence attendu — obtenu %s %s" % (libelle, evenement, classer(rc, out), court(out)))
+        else:
+            faute = _attendu_juge(evenement, rc, out, err)
+            if faute:
+                fautes.append("%s %s : %s" % (libelle, evenement, faute))
+        cache = dossier_neuf(ctx, "cache-g4p-10")
+        rc, out, err = jouer_a3(ctx, observe, evenement, cwd, projet, agent, cache=cache, mode=mode, proc=proc, avec_cwd=avec_cwd)
+        lignes = lignes_journal(cache)
+        if rc != 0 or out != b"" or err:
+            fautes.append("%s %s (observe) : silence attendu — obtenu rc=%d %s" % (libelle, evenement, rc, court(out)))
+        if attendu is None:
+            if len([l for l in lignes if "  gate=G4P  " in l]):
+                fautes.append("%s %s (observe) : aucune ligne gate=G4P attendue — obtenu %s" % (libelle, evenement, lignes))
+        else:
+            vu = lab_juge(cache)
+            if vu != os.path.realpath(attendu):
+                fautes.append("%s %s (observe) : lab=%s attendu — obtenu lab=%s" % (libelle, evenement, os.path.basename(attendu), os.path.basename(vu) if vu else "aucune ligne"))
+        n_repli = len([l for l in lignes if "  gate=REPLI-LAB  " in l])
+        if n_repli != (1 if repli else 0):
+            fautes.append("%s %s (observe) : %d ligne(s) gate=REPLI-LAB attendue(s) %d — obtenu %s" % (libelle, evenement, n_repli, 1 if repli else 0, lignes))
+
+
+def controle_g4p_10(ctx, script):
+    """R-G4P-10 (P461-D-03 ; A3, noyau) : SubagentHandback et SubagentStop jugent dès que le lab du projet de session (CLAUDE_PROJECT_DIR, argument 5 du
+    cœur) est adhérent, le cwd du payload étant hors de tout lab. Copie armée (deny / block) puis copie observe (le champ `lab=` du journal), commande sans
+    pré-filtre, chaque rejeu d'un SubagentStop avec son propre `agent_id`. Jumeau : projet hors lab -> silence."""
+    d, o = ctx.copie_forcee(_dossier(ctx, script), "armed"), ctx.copie_forcee(_dossier(ctx, script), "observe")
+    fautes = []
+    lab_b = fabriquer_lab(ctx, "g4p-10-b")
+    hors, hors2 = dossier_neuf(ctx, "hors-lab-g4p-10"), dossier_neuf(ctx, "hors-lab-g4p-10-b")
+    cas_a3(ctx, d, o, fautes, "noyau (cwd hors lab, projet adhérent : block G4P, lab du projet)", hors, lab_b, attendu=lab_b)
+    cas_a3(ctx, d, o, fautes, "jumeau du noyau (cwd hors lab, projet hors lab)", hors, hors2, attendu=None)
+    return (not fautes), ("; ".join(fautes[:6]) if fautes else
+                          "jugé aux deux événements : cwd hors lab + projet adhérent (lab du projet) ; silence : projet hors lab")
+
+
+# =================================================================================================
 # Canary de session : cas G4P-handback et G4P-stop (R-CANG-G4P)
 # =================================================================================================
 EVENEMENTS_CABLES = ("PreToolUse", "SubagentStop", "CwdChanged", "FileChanged", "SessionStart")
@@ -1167,7 +1260,8 @@ def sec_stop(ctx):
             ("R-G4P-06", controle_g4p_06, "dérogation nominative à usage unique"),
             ("R-G4P-07", controle_g4p_07, "erreur interne : armée refuse, observe observe"),
             ("R-G4P-08", controle_g4p_08, "lab dev : octet vide"),
-            ("R-G4P-09", controle_g4p_09, "P461-D-02 : jugé dès l'ambiguïté, union des portées, incomplétude, exclusions, absence")):
+            ("R-G4P-09", controle_g4p_09, "P461-D-02 : jugé dès l'ambiguïté, union des portées, incomplétude, exclusions, absence"),
+            ("R-G4P-10", controle_g4p_10, "P461-D-03 : lab du cwd OU du projet pour SubagentHandback et SubagentStop")):
         bon, detail = original_de(ctx, ident, ctrl)
         ok(ident + " " + titre + " : " + detail) if bon else ko(ident, titre, "conforme", detail)
     bon, detail = original_de(ctx, "R-G4P-14", controle_g4p_14)
@@ -1203,6 +1297,8 @@ def sec_mutants_stop(ctx):
     # exclusion dès qu'UN candidat est juge ou manager (au lieu de TOUS) ; aucun candidat jugé (au lieu de silence) : la ligne suivante devient morte
     tuer(ctx, "G4P-TOUS-EXCLUS", "# g4p-tous-exclus", "if any(role in (\"juge\", \"manager\") for role, _chemin in candidats):  # g4p-tous-exclus", "R-G4P-09", controle_g4p_09)
     tuer(ctx, "G4P-AUCUNE", "# g4p-aucune", "if not candidats:  # g4p-aucune\n        return True", "R-G4P-09", controle_g4p_09)
+    # P461-D-03 (46.1-07) : le mutant du noyau de A3, sur la ligne de son marqueur `# a3-projet-lu`.
+    tuer(ctx, "G4P-PROJET", "# a3-projet-lu", 'projet_lu = ""  # a3-projet-lu', "R-G4P-10", controle_g4p_10)
     tuer(ctx, "G4P-CODE2", "                sortie_blocage_subagent(raisons)", "sortie_blocage_subagent(raisons); os._exit(2)", "R-G4P-04", controle_g4p_04)
     # Adhésion forcée vraie : la sortie silencieuse d'un lab non adhérent retirée (la commande rejouée n'a pas son pré-filtre, `cmd_np`)
     tuer(ctx, "G4P-ADHESION", "sys.exit(0)  # non-adherent", "pass", "R-G4P-08", controle_g4p_08)
