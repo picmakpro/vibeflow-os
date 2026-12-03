@@ -53,7 +53,7 @@
       "scope": [
         ".planning/workstreams/opencode/research/SUMMARY.md"
       ],
-      "status": "ready"
+      "status": "done"
     },
     {
       "id": "cadrage",
@@ -63,7 +63,7 @@
         "synthese"
       ],
       "scope": [],
-      "status": "blocked"
+      "status": "done"
     },
     {
       "id": "roadmap",
@@ -71,6 +71,203 @@
       "stage": "",
       "deps": [
         "cadrage"
+      ],
+      "scope": [],
+      "status": "done"
+    },
+    {
+      "id": "panel-cible",
+      "step": "panel: cible V1/V2 + canal d'install",
+      "stage": "",
+      "deps": [
+        "rech-opencode",
+        "rech-inventaire"
+      ],
+      "scope": [
+        ".planning/workstreams/opencode/research/PANEL-CIBLE.md"
+      ],
+      "status": "done"
+    },
+    {
+      "id": "panel-archi",
+      "step": "panel: architecture équipe (profondeur, hooks, conversion)",
+      "stage": "",
+      "deps": [
+        "rech-opencode",
+        "rech-inventaire"
+      ],
+      "scope": [
+        ".planning/workstreams/opencode/research/PANEL-ARCHI.md"
+      ],
+      "status": "done"
+    },
+    {
+      "id": "spike-mesures",
+      "step": "mesures précoces OpenCode V2 (R1,R2,R4,R6,R7,R9,R15,R16,R17)",
+      "stage": "",
+      "deps": [
+        "cadrage"
+      ],
+      "scope": [
+        ".planning/workstreams/opencode/research/MESURES-PRECOCES.md"
+      ],
+      "status": "running"
+    },
+    {
+      "id": "plan-90",
+      "step": "plan Phase 90 (générateur)",
+      "stage": "",
+      "deps": [
+        "roadmap",
+        "spike-mesures"
+      ],
+      "scope": [
+        ".planning/workstreams/opencode/phases/90"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "plan-91",
+      "step": "plan Phase 91 (plugin pont)",
+      "stage": "",
+      "deps": [
+        "roadmap",
+        "spike-mesures"
+      ],
+      "scope": [
+        ".planning/workstreams/opencode/phases/91"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "plan-92",
+      "step": "plan Phase 92 (install, providers)",
+      "stage": "",
+      "deps": [
+        "roadmap",
+        "spike-mesures"
+      ],
+      "scope": [
+        ".planning/workstreams/opencode/phases/92"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "exec-90",
+      "step": "exécution Phase 90",
+      "stage": "",
+      "deps": [
+        "plan-90"
+      ],
+      "scope": [
+        "plugin/opencode"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "revue-90",
+      "step": "revue Phase 90",
+      "stage": "",
+      "deps": [
+        "exec-90"
+      ],
+      "scope": [],
+      "status": "blocked"
+    },
+    {
+      "id": "exec-91",
+      "step": "exécution Phase 91",
+      "stage": "",
+      "deps": [
+        "plan-91",
+        "revue-90"
+      ],
+      "scope": [
+        "plugin/opencode"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "revue-91",
+      "step": "revue Phase 91",
+      "stage": "",
+      "deps": [
+        "exec-91"
+      ],
+      "scope": [],
+      "status": "blocked"
+    },
+    {
+      "id": "audit-91",
+      "step": "audit sécurité Phase 91 (gardes)",
+      "stage": "",
+      "deps": [
+        "exec-91"
+      ],
+      "scope": [],
+      "status": "blocked"
+    },
+    {
+      "id": "exec-92",
+      "step": "exécution Phase 92",
+      "stage": "",
+      "deps": [
+        "plan-92",
+        "revue-91",
+        "audit-91"
+      ],
+      "scope": [
+        "plugin/opencode"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "revue-92",
+      "step": "revue Phase 92",
+      "stage": "",
+      "deps": [
+        "exec-92"
+      ],
+      "scope": [],
+      "status": "blocked"
+    },
+    {
+      "id": "audit-92",
+      "step": "audit sécurité Phase 92 (clés, install)",
+      "stage": "",
+      "deps": [
+        "exec-92"
+      ],
+      "scope": [],
+      "status": "blocked"
+    },
+    {
+      "id": "exec-93",
+      "step": "recette réelle Phase 93",
+      "stage": "",
+      "deps": [
+        "revue-92",
+        "audit-92"
+      ],
+      "scope": [],
+      "status": "blocked"
+    },
+    {
+      "id": "docs",
+      "step": "hygiène documentaire",
+      "stage": "",
+      "deps": [
+        "exec-93"
+      ],
+      "scope": [],
+      "status": "blocked"
+    },
+    {
+      "id": "pr",
+      "step": "PR + CI verte",
+      "stage": "",
+      "deps": [
+        "docs"
       ],
       "scope": [],
       "status": "blocked"

@@ -1,0 +1,184 @@
+# Cadrage — jalon `opencode-v1.0` : VibeFlow édition OpenCode
+
+> Registre de décisions du compartiment `opencode`, préfixe **OC-D-**. Cadrage porté par le manager
+> (`vf-dev-manager`, mission `vf-dev-manager-oc-20261203`, 2026-12-03), en autonomie complète déléguée par
+> Willy (arbitrage Willy, `/vf-auto` session principale, 2026-12-03 : « complète autonomie… respecter mon brief »).
+> Entrées : `research/OPENCODE-EXTENSION.md` (EXT), `research/VIBEFLOW-DEPENDANCES.md` (DEP), `research/PROVIDERS.md`
+> (PRO), `research/MODELES-PAR-ROLE.md` (MOD), synthèse et panels `panel-cible` / `panel-archi` (texte relayé ci-dessous).
+> Certitude : **source** (code lu) · **doc** · **mesuré** · **déduit** · **non vérifié**. Rien n'a encore été exécuté
+> sur OpenCode : tout « source » reste à confirmer en recette (Phase 93).
+
+## 1. Brief (rappel)
+
+VibeFlow installable simplement sur OpenCode, même discipline (gouvernance, équipe d'agents, gates, planning) ;
+souveraineté : choisir et changer de modèle et de fournisseur, filtré ou non ; trois voies (Venice — principale —,
+OpenRouter, API directes) ; agents préconfigurés par défaut, orchestrateur sur Venice avec le GLM non censuré,
+répartition par rôle surchargeable en une ligne ; plugin à part entière, distribuable ; clés API jamais dans le dépôt.
+
+## 2. Synthèse de la recherche (8 points)
+
+1. **Faisable, pas à l'identique.** Agents, skills, commandes, modèle par agent, providers : équivalents documentés.
+   Les gates bash tournent tels quels en CLI ; gardes bloquantes et cycle de vie se réimplémentent dans un plugin JS.
+2. **La cible réelle est OpenCode 2** (v2.4.4, 2026-12-03, seule documentée sur opencode.ai/docs) ; la V2 a cassé l'API
+   des plugins V1. `curl …/install` et `npm i -g opencode-ai` posent encore la V1 1.19.6 (EXT §0, panel-cible).
+3. **« GLM 5.3 non censuré » = `venice/glm-5-3-flash-uncensored`** (« an abliterated, uncensored variant of GLM-5.3
+   Flash », API Venice ; docs.venice.ai/models/text.md l.77) ; `venice/z-ai-glm-5-3` (GLM 5.3 complet) n'est pas
+   marqué non censuré. Aucun GLM ni DeepSeek non censuré sur OpenRouter ou en API directe (PRO §2, MOD §1).
+4. **Le support OpenCode de gsd-core 1.24.0 ne convient pas aux agents VibeFlow** : `task: deny` sur les 10 agents qui
+   dispatchent, `mode: subagent` sur les heads, `model` retiré (DEP §4-5, panel-archi Q3 `runtime-artifact-conversion.cjs`).
+5. **Forme distribuable** : plugin V2 posé par `opencode plugin add github:…::path:…` (V2 seulement) — EXT §12.
+6. **Dispatch V2 toujours asynchrone** ; profondeur par défaut 1 (`experimental.subagent_depth`) ; le
+   `<background-result>` porte le dernier message texte de l'enfant (`subagent-completion.ts:10,25-34`).
+7. **Gardes** : seul `tool.hook("execute.before")` peut bloquer (`throw`) ; pas de `Stop` bloquant ; chaque sous-agent a
+   son propre `sessionID` (`parentID`) — la garde du verrou de driver suppose l'id partagé de Claude Code.
+8. **Modèles** : bugs d'appel d'outils GLM/DeepSeek connus dans OpenCode (#45442, #50634, #63985, #58354 octet NUL) ;
+   aucune mesure publique d'appel d'outils sur une variante abliterated.
+
+## 3. Matrice de faisabilité
+
+TQ = tel quel · RÉ = réimplémenté · IMP = impossible (parade = repli dégradé déclaré).
+
+| Primitive VibeFlow | Mécanisme OpenCode V2 | Verdict | Parade | Certitude |
+|---|---|---|---|---|
+| Dispatch de sous-agents (Task/Agent) | outil `subagent` asynchrone, `<background-result>` | RÉ | lancer → finir son tour → reprendre ; rapport typé en texte final | source |
+| Profondeur 3 (head→manager→coder→gsd) | `experimental.subagent_depth` (défaut 1) | RÉ | topologie aplatie, profondeur 2 (OC-D-04) | source, non mesuré |
+| Rapport typé | dernier message texte de l'enfant | RÉ | aucun appel d'outil après le bloc typé | source |
+| SendMessage / réveil | reprise par `sessionID` ; `ctx.session.prompt` | RÉ partiel | escalade worker = `blocked` en fin de tour | doc |
+| TaskStop | aucun outil | IMP | `steps` par agent + détection de boucle | non vérifié |
+| AskUserQuestion | outil `question` | TQ (renommé) | interdit aux workers tant que R10 non mesuré | doc |
+| Skills `SKILL.md` | natifs (ID = nom du dossier) | TQ | 2 dossiers renommés à la génération (`planning-core`→`vf-planning`, `installer`→`vibeflow-install`, mesuré par le roadmapper) | doc |
+| Commandes `/vf-*` | `.opencode/commands/*.md` | TQ | commandes à plat | doc |
+| Agents + frontmatter | `.opencode/agents/<id>.md` (`mode`, `model`, `permissions`, `steps`, `hidden`) | RÉ | convertisseur VibeFlow (OC-D-06) | doc + source |
+| `tools`/`disallowedTools`/`Agent(a,b)` | `permissions` ordonnées (dernière règle gagne) | RÉ | `subagent * deny` + `allow` ciblés ; juges `edit deny` | doc |
+| `vf-internal: true` | `mode: subagent` + `hidden: true` | RÉ | verrou réel = permission `subagent` du parent | source |
+| `memory: project` | aucun | IMP | fichier par agent injecté par le hook `context` (200 l.) | doc (absence) |
+| SessionStart (22 advisory) | `session.hook("context")` | RÉ | exécuteur agrégé, sortie en cache | doc |
+| PreToolUse bloquant (5) | `tool.hook("execute.before")` + `throw` | RÉ | pont VibeFlow, `permissionDecision`, refus par défaut | source |
+| Stop bloquant (2) | `session.idle` (observation) | IMP (bloquant) | relance bornée à 1 + gates CI | source |
+| UserPromptSubmit / PostToolUse / SessionEnd | `session.hook("prompt")` / `execute.after` / `idle` | RÉ (SessionEnd dégradé) | — | doc / déduit |
+| Hooks dans les sessions enfants | portée de la « location » du plugin | ? | bloquant si absent : mesure R6 | non vérifié |
+| Worktrees / isolation | outils `worktree_*`, pas d'isolation au dispatch | RÉ | chemin passé dans le mandat | doc |
+| `CLAUDE_PLUGIN_ROOT`, `.claude/` (599 occ.) | `ctx.location`, `.opencode/` | RÉ | réécriture à la génération | mesuré |
+| `CLAUDE.md` | `AGENTS.md` + repli natif sur `CLAUDE.md` | TQ | — | doc |
+| Gates bash (88 scripts) | indépendants du runtime | TQ/RÉ | 22 tels quels, 35 paramétrés, 7 via plugin, 24 en CLI | mesuré |
+| Moteur gsd-core | `npx -y @opengsd/gsd-core@^1 --opencode --global` | RÉ | `ensure-deps.sh:549` et `gsd-run.sh` paramétrés | lu + mesuré |
+| Verrou de driver / id de session | `sessionID` par session enfant | RÉ | le pont remonte à la session racine et l'injecte | source |
+| Statusline | rien | IMP | abandonnée ; toasts `notify.sh` conservés | non vérifié |
+| Modèle par agent | `model` de l'agent sinon parent ; `-m` ; `/models` | TQ | une clé `agents.<id>.model` par rôle | doc |
+| Providers Venice / OpenRouter / directs / local | natifs (`venice`, `openrouter`, `zai`, `deepseek`, `moonshotai`, Ollama) | TQ | clés par `/connect` ou `{env:X}` | doc + source |
+| `claude -p` dans des scripts | `opencode run --format json --agent --model` | RÉ | jamais `--auto` (D-37-4) | doc |
+
+## 4. Décisions
+
+- **OC-D-01 — Cible OpenCode 2 seule (≥ 2.4), refus explicite de la V1.** Le plugin ne s'enregistre pas sous V1 et la doc
+  met `curl -fsSL https://opencode.ai/v2/install | bash` (ou `brew install opencode`) en tête. Motifs : `plugin add` est V2
+  seulement ; gsd-core lâche OpenCode 1.x au 2026-12-31 (`opencode-version.cjs:467-472`) ; double export = deux
+  implémentations des gates. Réouverture si un utilisateur V1 qui ne peut pas migrer apparaît. (panel-cible Q1)
+- **OC-D-02 — Canal : une commande, `opencode plugin add 'github:picmakpro/vibeflow-os#<ref>::path:plugin/opencode'`.**
+  `<ref>` = `feat/opencode-edition` avant le premier tag, puis `semver:^2` (suit les tags `vX.Y.Z` de la discipline de
+  release). Le moteur gsd-core est posé au premier `/vf-init` (`npx -y @opengsd/gsd-core@^1 --opencode --global`, sous
+  confirmation), comme l'édition Claude. Script d'amorce facultatif (`install.sh`) : installe OpenCode V2 si absent puis
+  fait le `plugin add`. Pas de publication npm au premier jet. Retrait : `opencode plugin remove` + `--uninstall` gsd-core.
+  (panel-cible Q2, option e)
+- **OC-D-03 — Module autonome `plugin/opencode/`.** `::path:` ne livre que le sous-dossier : agents, skills, commandes et
+  scripts embarqués y sont **générés et committés** ; un gate CI de dérive exige que la sortie du générateur soit
+  identique au contenu committé. Le module suit les conventions du dépôt (`VERSION`, `module.json`, `CHANGELOG.md`,
+  `README.md`).
+- **OC-D-04 — Topologie aplatie à profondeur 2.** Un agent **primaire** `vibeflow` (rôle head + manager composé, ≤ 300
+  lignes, ADR-029) → `vf-coder` et juges (`vf-reviewer`, `vf-auditer`) en `subagent` (profondeur 1) → briques `gsd-*`
+  (profondeur 2) ; config `experimental.subagent_depth: 2` ; feuilles `permissions: subagent * deny`. Contrat de fin des
+  workers : rapport typé en **texte final**, aucun appel d'outil après ; champ `steps` borné. Repli si la clé disparaît
+  ou échoue en recette : profondeur 1, briques gsd déroulées en skill par `vf-coder`. (panel-archi Q1, option B)
+- **OC-D-05 — Pont de hooks = plugin V2 propre à VibeFlow**, le relais gsd-core reste intact pour les hooks gsd.
+  Surface : `tool.hook("execute.before")` (5 gardes PreToolUse, lecture de `permissionDecision` et `exit 2` → `throw`,
+  **refus par défaut** sur délai dépassé ou interpréteur absent) ; `shell.hook("create.before")` (injecte l'id de la
+  **session racine** en `VF_SESSION_ID`, lu en repli par `driver-lock.sh`/`guard-driver-lock.sh`) ;
+  `session.hook("context")` (SessionStart agrégé + mémoire d'agent) ; `session.idle` (gardes de fin, relance bornée à 1,
+  dégradation déclarée : pas de blocage). Motif : le relais gsd-core n'envoie ni `sessionID` ni `agent`, ignore
+  `permissionDecision`, vaut autorisation sur délai (`gsd-core.js:215-217, 391-392, 748, 1061-1064`). (panel-archi Q2)
+- **OC-D-06 — Convertisseur d'artefacts propre à VibeFlow** (Node, sur le modèle de
+  `plugin/_internal/runtime-adapter/agent-to-codex.mjs`) : frontmatter V2 natif, `mode: primary` pour le primaire,
+  `hidden: true` pour `vf-internal`, `permissions` ordonnées dérivées de `tools` / `disallowedTools` / `Agent(...)`,
+  corps réécrit (`.claude/` → `.opencode/`, AskUserQuestion → `question`, Task/Agent → `subagent`, SendMessage →
+  « finir son tour »). Cible `opencode` ajoutée au contrôle de fidélité (`check-artifact-fidelity.sh`). Le convertisseur
+  gsd-core ne sert que pour les agents `gsd-*` installés par gsd-core. (panel-archi Q3, option B)
+- **OC-D-07 — Modèles par rôle, trois profils, `venice` par défaut.** Le défaut honore le brief : orchestrateur =
+  `venice/glm-5-3-flash-uncensored` (seul GLM 5.3 non censuré existant), **sous recette d'outils** (R12/R13), repli en
+  une ligne vers `venice/z-ai-glm-5-3`. Les juges ne reçoivent **pas** de modèle non censuré (motif : l'abliteration
+  affaiblit précisément le doute et le refus qu'on attend d'un relecteur, arXiv 2607.17427). Table au §5.
+- **OC-D-08 — Surcharge en une ligne.** Chaque rôle est une clé `agents.<id>.model` ; le profil choisi est écrit dans
+  l'`opencode.json(c)` de l'utilisateur (global ou projet) par la commande `/vf-models <venice|openrouter|direct>`, qui
+  ne touche que les clés de modèle. Aucun modèle n'est codé en dur dans le frontmatter des agents générés (la priorité
+  frontmatter vs JSON n'est pas documentée : R8).
+- **OC-D-09 — Clés API : jamais dans le dépôt.** Uniquement `opencode auth login` / `/connect` (`auth.json`) ou
+  `{env:VENICE_API_KEY}`, `{env:OPENROUTER_API_KEY}`, `{env:ZHIPU_API_KEY}`, `{env:DEEPSEEK_API_KEY}`,
+  `{env:MOONSHOT_API_KEY}`. Un gate refuse tout motif de clé dans `plugin/opencode/`.
+- **OC-D-10 — Sonde d'adoption livrée** (`vf-model-probe`) : la recette R12 rejouable par l'utilisateur avec sa clé, pour
+  figer ou basculer un défaut. Sans clé dans l'environnement de la mission : mesure sur un modèle gratuit (OpenCode Zen
+  ou local) et manque signalé, jamais un vert inventé.
+- **OC-D-11 — Périmètre de l'édition** : preset `dev-audite` (12 agents, 17 skills, DEP §1) — gouvernance, planning,
+  équipe de dev, gates. Hors périmètre : cockpit (mod d'interface Claude Code), bundles métier, statusline.
+- **OC-D-12 — Mémoire d'agent** : `.claude/agent-memory/<id>/MEMORY.md` conservé (lu par `check-method-budget.sh`), 200
+  premières lignes injectées par le hook `context` selon l'agent de la requête ; règle `edit allow` sur ce seul dossier
+  après le `edit deny` des juges. Au-delà : perte déclarée (D-37-2).
+- **OC-D-13 — Livraison** : branche `feat/opencode-edition`, PR ouverte, CI verte, **ni merge, ni tag, ni release**
+  (brief). Évolution fonctionnelle : la release sera une minor, décidée par Willy.
+- **OC-D-14 — Numérotation** : phases 90-93 (79-80 occupées par des branches distantes, 42-50 par `gouvernance`).
+
+- **OC-D-15 — Chaîne design aplatie comme la chaîne dev.** `vibeflow-design` → `vf-design-manager` → `vf-crafter` /
+  `vf-design-judge` compterait 3 étages : le primaire `vibeflow` dispatche directement `vf-crafter` et `vf-design-judge`
+  (comme `vf-dev-manager` le fait déjà pour l'étage design croisé) ; aucun agent généré ne dépasse la profondeur 2
+  (OCED-06). Le contenu du rôle manager (head + manager) est chargé à la demande depuis des références, pour tenir le
+  plafond de 300 lignes de l'agent primaire (sources : 216 + 250 lignes).
+
+## 5. Profils de modèles (relevé du 2026-12-03, ids vérifiés sur l'API Venice, OpenRouter et models.dev)
+
+| Rôle | `venice` (défaut) | `openrouter` | `direct` |
+|---|---|---|---|
+| Orchestrateur (primaire `vibeflow`) | `venice/glm-5-3-flash-uncensored` ⚠ sous recette · repli `venice/z-ai-glm-5-3` | `openrouter/z-ai/glm-5.3` (Z.AI épinglé) | `zai/glm-5.3` |
+| Codeur (`vf-coder`) | `venice/z-ai-glm-5-3` · repli `venice/deepseek-v4-1-flash-1017` | `openrouter/z-ai/glm-5.3` | `zai/glm-5.3` |
+| Juges (`vf-reviewer`, `vf-auditer`, validator) | `venice/deepseek-v4-pro-0813` · repli `venice/z-ai-glm-5-3` | `openrouter/deepseek/deepseek-v4-pro-0813` | `deepseek/deepseek-v4-pro` |
+| Workers bon marché (recherche, `gsd-*` de lecture) | `venice/deepseek-v4-1-flash-1017` | `openrouter/deepseek/deepseek-v4.1-flash-1017` | `deepseek/deepseek-flash` |
+| Titres (`small_model` / `agents.title`) | `venice/mistral-small-3-2-24b-instruct` | `openrouter/openai/gpt-oss-120b` | `deepseek/deepseek-flash` |
+| Option non censurée (worker séparé, opt-in) | `venice/deepseek-v4-1-flash-1017-uncensored` | — | — |
+
+Exclus de tout rôle agentique : `venice-uncensored-1-2`, `llama-3.3-70b`, `abliteration-abliterated-model-large-v2`.
+Retirés par Venice le 2026-12-23 : `deepseek-v4-flash-0731`, `deepseek-v4-1-flash`. Coût d'une mission type (hypothèse
+MOD §5.1, non mesurée) : ≈ 6,7 $ (`venice`), ≈ 6,0 $ (`openrouter`, `direct`).
+
+## 6. Mesures de recette obligatoires (Phase 93)
+
+R1 version par canal · R2 profondeur réelle · R3 réveil d'un sous-agent par `<background-result>` · R4 contenu du rapport
+· R5 reprise par `sessionID` · R6 hooks dans les sessions enfants · R7 blocage par `throw` · R8 priorité frontmatter vs
+JSON · R9 `hidden` + permission `subagent` · R10 `question` depuis un enfant · R11 prompt système Venice coupé · R12
+recette d'outils par modèle × rôle · R13 réponse vide GLM Flash Uncensored · R14 octet NUL · R15 gsd-core sous V2 · R16
+dispatch d'un agent nommé · R17 id de session vu par le shell · R18 env du service V2 · R19 priorité des clés · R20
+épinglage OpenRouter · R21 parallélisme · R22 relance de type Stop bornée. Priorité absolue : R2, R6, R7, R15, R16
+(sans elles, la discipline ne tient pas). Commande ou geste de chaque mesure :
+
+| # | Mesure | Commande / geste |
+|---|---|---|
+| R1 | Version par canal | `npm view opencode-ai version; npm view @opencode/cli version` ; `opencode --version` après chaque install |
+| R2 | Profondeur réelle | `experimental.subagent_depth` ; agents `probe-a→b→c` ; `opencode run --agent probe-a --format json` ; compter `depth limit` |
+| R3 | Réveil d'un manager sous-agent | primaire → probe-manager → probe-worker ; reprise lue dans le NDJSON |
+| R4 | Contenu de `<background-result>` | bloc YAML `report:` du worker recopié octet pour octet |
+| R5 | Reprise par `sessionID` | question piège sur un fait du premier tour de l'enfant |
+| R6 | Hooks dans les sessions enfants | plugin témoin journalise `sessionID`/outil d'un `read` fait par un worker |
+| R7 | Blocage par `throw` | garde sur un `edit` interdit ; `git status --porcelain` vide, motif dans la réponse |
+| R8 | Priorité frontmatter vs JSON | deux modèles différents pour le même agent ; lire `model` dans les événements |
+| R9 | `hidden` + permission `subagent` | dispatch par ID sous `deny` puis `allow` ciblé ; alias `task` |
+| R10 | `question` depuis un enfant | `opencode run` borné (Python `subprocess` timeout) ; délai dépassé = blocage |
+| R11 | Prompt système Venice coupé | « réponds uniquement : OK » ; aucune persona |
+| R12 | Recette d'outils modèle × rôle | ≥ 20 boucles read/edit/write/shell/subagent sur 2 tours ; compter JSON invalide, `{}`, narration sans appel, 400 reasoning, appels répétés, réponses vides ; seuil 0 reproductible |
+| R13 | Réponse vide GLM Flash Uncensored | `max_tokens` < 6000 puis ≥ 6000 |
+| R14 | Octet NUL (#58354) | `printf 'a\0b'` via shell sous Venice ; sinon filtre `execute.after` |
+| R15 | gsd-core sous V2 | `npx -y @opengsd/gsd-core@^1 --opencode --local` ; un skill `gsd-*` exécuté |
+| R16 | Dispatch d'un agent nommé | le primaire dispatche `vf-coder` par ID |
+| R17 | Id de session vu par le shell | `env \| grep -i session` dans l'outil shell |
+| R18 | Env du service V2 | `opencode service set env …` + restart ; doublons de skills `.claude` |
+| R19 | Priorité des clés | mauvaise clé d'un côté (env / `auth.json`), bonne de l'autre |
+| R20 | Épinglage OpenRouter | `provider.order`, `allow_fallbacks:false` ; `provider_name` de la génération |
+| R21 | Parallélisme | 5 workers lancés dans le même tour ; `running` simultanés |
+| R22 | Relance de type Stop bornée | sur `idle`, une seule relance |
+
+Mesures précoces (avant les plans 90-92) : `research/MESURES-PRECOCES.md`.
