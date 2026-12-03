@@ -120,3 +120,48 @@ gate de dérive rougit sinon.
 
 Plugin V2 et pont de hooks (Phase 91) ; installation, profils de modèles, gate anti-clé, documentation FR/EN et job
 CI de l'édition (Phase 92) ; recette réelle (Phase 93).
+
+## Plugin V2 — limites
+
+`index.js` (`export default { id: "vibeflow-opencode", setup }`, aucun import externe) compose les pièces de `lib/` : refus de
+version, gardes `PreToolUse` par `execute.before`, environnement des shells, contexte de démarrage, gardes de fin par
+`experimental.idle`, puis enregistrement des agents, skills et commandes générés. Tout ce qui suit est une limite déclarée, jamais
+une promesse non mesurée ; les suites `node --test` (`tests/plugin/`, lancées par `tests/test-plugin-v2.sh`) prouvent le
+comportement avec un faux `ctx`, pas sur OpenCode réel.
+
+- **Fin de tour** : non bloquée sous OpenCode (aucun mécanisme, R22). Une garde de fin en violation (`guard-planning-updated`,
+  `guard-fin-de-geste`, exit 2) provoque **une seule** relance par session racine (`experimental.idle`, message synthétique dans la
+  même exécution), jamais deux, même après un nouveau message de l'utilisateur. Si `experimental.idle` manque ou refuse
+  l'enregistrement (U3, mesuré sur 2.4.4 seulement), une note le déclare et les gardes de fin ne sont pas jouées.
+- **Mémoire d'agent** : les 200 premières lignes de `.claude/agent-memory/<id>/MEMORY.md` sont injectées ; au-delà, une ligne
+  déclare la perte (D-37-2). L'agent primaire `vibeflow` lit les quatre rôles qu'il compose (`vibeflow-head`, `vf-dev-manager`,
+  `vibeflow-design`, `vf-design-manager`, table `DEFAULT_ALIASES`), surchargeable par l'option `memoryAliases`.
+- **Hooks non pontés** : PostToolUse `post-edit-reindex.sh`, UserPromptSubmit `planning-task-context.sh` et SessionEnd
+  `archive.sh` ne le sont pas en v1 (P91-D-14) : la réindexation, le contexte de tâche et l'archivage sont dégradés, la discipline
+  (gardes bloquantes) est intacte. Ils figurent dans `bridge/hooks-bridge.json` avec leur motif.
+- **Identité de session** : le plugin publie un index de sessions (`<dossier commun git>/vf-opencode/sessions`) et pose
+  `VF_SESSIONS_DIR` dans chaque shell ; `driver-lock.sh` résout la **racine** (`VF_SESSION_ID`, puis `OPENCODE_SESSION_ID` par
+  l'index, puis `CLAUDE_CODE_SESSION_ID`) et refuse `acquire`/`takeover` si elle reste introuvable ; `guard-driver-lock.sh` est
+  inchangé et reçoit la racine par `payload.session_id`. `VF_SESSION_ID` n'est **pas** posé dans les shells (l'événement
+  `create.before` n'a pas de `sessionID`, R17, P91-D-06). **R13 tel que livré** : les textes générés citent `OPENCODE_SESSION_ID`
+  (OC-D-19), que `driver-lock.sh` résout en racine ; limite résiduelle : seul `driver-lock.sh` sait lire l'index, un autre script
+  ou une commande qui lit `$OPENCODE_SESSION_ID` obtient l'identifiant de **sa propre** session (un enfant), pas celui de la racine.
+- **Variables posées** dans chaque shell (`shell.hook("create.before")`) et pour chaque script ponté (P91-D-17) : `VF_SESSIONS_DIR`,
+  `VF_OPENCODE_ROOT` et `VF_PLUGIN_ROOT` (le dossier du module installé — aucune matérialisation de `dist/` sous `.opencode/`),
+  `VF_RUNTIME=opencode`. Les scripts pontés reçoivent en plus `CLAUDE_CODE_SESSION_ID` et `VF_SESSION_ID` = racine.
+- **Racine du plugin pour les agents** : un agent ne peut pas lire `${VF_OPENCODE_ROOT}` dans un chemin passé à l'outil de
+  lecture ; le hook `context` injecte donc, à chaque requête (racine comme enfant), une ligne `VF_OPENCODE_ROOT=<chemin absolu>`
+  que l'agent substitue (OC-D-21).
+- **Refus par défaut** : délai d'une garde 15 s (option `guardTimeoutMs`), interpréteur (option `bash`), script absent, sortie
+  illisible, `ask` (aucun humain dans la boucle d'un worker), code de sortie inattendu (dont 17) ou erreur interne du pont :
+  l'outil est refusé avec un message `VF-GARDE [...]` et sa réparation. Une table de pont illisible refuse tout outil. Un script de
+  démarrage en échec n'arrête rien : une ligne `[vf-hook <script>] échec : …` entre dans le contexte. Une garde de fin qui affiche du
+  texte brut sur exit 0 produit une note de « sortie illisible », pas une relance.
+- **Gardes copiées octet pour octet** (P90-D-09) : elles visent les chemins de l'édition Claude (`guard-agent-write` surveille
+  `.claude/agents/`, les registres sont sous `.claude/memory/`) ; leur paramétrage par runtime n'est pas fait en Phase 91.
+- **Champs d'outil non mesurés** : `offset`/`limit` de `read` et `replaceAll` d'`edit` sont transmis s'ils existent (M9 n'a vu que
+  `path`) ; `codemode: true` n'exempte aucun garde.
+- **Inconnues, aucune n'est verte** (mesures de la Phase 93) : U1 ordre config JSON ↔ transform sur `permissions` (R23) ; U2
+  commande enregistrée lancée depuis le TUI (R24) ; U3 `experimental.idle` avant 2.4.4 (re-mesure de R22) ; U4 pouvoir de Code
+  Mode sur `shell`/`write` hors `execute.before` (R25) ; U5 chemin relatif d'un agent déplacé par `worktree_*` (résolu contre le
+  dossier du projet) ; U6 `path` de skill fichier ou dossier pour un skill qui lit une annexe.
