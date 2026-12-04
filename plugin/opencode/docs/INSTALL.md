@@ -99,6 +99,17 @@ installs the engine, then sets the subagent depth that VibeFlow requires:
 A value already equal to or greater than 2 is left unchanged. `/vf-init` creates no lab agent or skill and touches no key.
 It runs `gsd-new-project` only on your explicit request.
 
+**Where to run it.** `/vf-init` is a native command: run it from the OpenCode TUI. Passed as the message of
+`opencode run "/vf-init"`, it is not executed as a command (measured on 2.4.4: the model improvises the procedure). For a
+scripted run, call the server API, `POST /api/session/<id>/command`, with a body such as `{"name":"vf-init","text":""}`
+(measured with `{"name":"vf-models","text":"show"}`).
+
+**What it writes.** In project scope, the engine lands in the `.opencode/` folder of the lab. Whatever the scope, gsd-core's
+installer also writes `~/.gsd/defaults.json` in your home directory, outside the lab. The undo register of a project write
+(`/vf-models` or the depth setting, section 7) is kept under `.opencode/` in the lab, never at its root. Finally, the
+session-start guard creates `.claude/memory/` (and `.claude/.last-audit`) in the lab on the first turn of a session: an
+OpenCode lab therefore contains a `.claude/` folder, because lab data keeps its `.claude/` paths (section 10).
+
 ## 5. Providers
 
 - **Venice** (main): `venice` profile, `VENICE_API_KEY` variable. Its orchestrator is an uncensored Venice model; no judge
@@ -181,8 +192,8 @@ OpenCode would otherwise create a phantom agent in primary mode.
 /vf-models venice --fallback coder
 ```
 
-**Undo.** Each write records its previous values next to the file, and the same call with `--undo` restores the previous
-state exactly (same target):
+**Undo.** Each write records its previous values in a register next to the file (for the project target, under `.opencode/`
+in the lab, never at its root), and the same call with `--undo` restores the previous state exactly (same target):
 
 ```
 /vf-models venice --undo
@@ -311,6 +322,29 @@ stay active.
 **Child session identifier.** Only `driver-lock.sh` knows how to go back up to the root session. Any other script that reads
 `$OPENCODE_SESSION_ID` gets the identifier of its own session, that of a child.
 
+<!-- limite: agents-lab-claude-invisibles -->
+**Lab agents under `.claude/agents` are invisible.** OpenCode never reads that folder (measured on 2.4.4 through the server
+API): an agent the lab creation skills write there is inert. Lab agents must be declared in the OpenCode configuration;
+creating them from the skills is not covered in this version (v1 limit).
+
+<!-- limite: skill-lab-masque-plugin -->
+**A lab skill hides the plugin's skill of the same id.** Unless the `OPENCODE_DISABLE_CLAUDE_CODE=1` flag is set in the
+OpenCode process environment, OpenCode reads `.claude/skills` of the lab, and a skill with the same id as a plugin skill wins
+over it (measured on 2.4.4). With the flag, lab skills under `.claude/skills` disappear instead. Avoid reusing a plugin
+skill name (v1 limit).
+
 <!-- limite: gardes-chemins-claude -->
 **Guards copied as they are.** The guards are copied byte for byte from the Claude edition: they target `.claude/` paths
 (for example `.claude/agents/` and `.claude/memory/`), and their per-runtime parametrization has not been done.
+
+### Recipe status
+
+The recipe of Phase 93 (R1 to R26) was played on OpenCode 2.4.4 with the free model that needs no key.
+**Measured**: OpenCode V2 and the channel (R1), depth 2 (R2), background results (R3 to R5), hooks in child sessions and
+blocking by `throw` (R6, R7), the `vf-coder` named dispatch (R9, R16), session identifier (R17), service environment (R18),
+rule order (R23), `/vf-init` refusal then acceptance, gsd-core under V2 (R15), Code Mode refused (R25), end-of-turn guard
+(R22). **Partly measured**: `question` in a child (R10), the NUL byte (R14, the plugin now filters it; its effect on Venice
+is not measured), commands through the API (R24), lab artifacts under `.claude/` (R26).
+**Not measurable without a key**: Venice's system prompt (R11), the model × role tool recipe on the target models (R12), the
+empty response of the uncensored Venice model (R13), the priority between `/connect` and the environment variable (R19) and
+OpenRouter pinning (R20). The probe reports them **NON MESURÉ**, never a green light.

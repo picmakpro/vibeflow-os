@@ -100,6 +100,18 @@ Après ta confirmation, elle installe le moteur, puis pose la profondeur de sous
 Une valeur déjà égale ou supérieure à 2 reste inchangée. `/vf-init` ne crée aucun agent ni skill de lab et ne touche à
 aucune clé. Elle ne lance `gsd-new-project` que sur ta demande explicite.
 
+**Où la lancer.** `/vf-init` est une commande native : lance-la depuis le TUI d'OpenCode. Passée comme message de
+`opencode run "/vf-init"`, elle n'est pas exécutée comme commande (mesuré sur 2.4.4 : le modèle improvise la procédure). Pour
+un lancement scripté, appelle l'API du serveur, `POST /api/session/<id>/command`, avec un corps du type
+`{"name":"vf-init","text":""}` (mesuré avec `{"name":"vf-models","text":"show"}`).
+
+**Ce qu'elle écrit.** En portée projet, le moteur se pose dans le dossier `.opencode/` du lab. Quelle que soit la portée,
+l'installeur de gsd-core écrit aussi `~/.gsd/defaults.json` dans ton dossier personnel, hors du lab. Le registre
+d'annulation d'une écriture projet (`/vf-models` ou le réglage de profondeur, section 7) est rangé sous `.opencode/` du lab,
+jamais à sa racine. Enfin, la garde de début de session crée `.claude/memory/` (et `.claude/.last-audit`) dans le lab au
+premier tour d'une session : un lab OpenCode contient donc un dossier `.claude/`, car les données de lab gardent leurs
+chemins `.claude/` (section 10).
+
 ## 5. Fournisseurs
 
 - **Venice** (principal) : profil `venice`, variable `VENICE_API_KEY`. Son orchestrateur est un modèle non censuré de
@@ -182,7 +194,8 @@ OpenCode créerait sinon un agent fantôme de mode primaire.
 /vf-models venice --fallback coder
 ```
 
-**Annulation.** Chaque écriture enregistre ses valeurs précédentes à côté du fichier, et le même appel avec `--undo`
+**Annulation.** Chaque écriture enregistre ses valeurs précédentes dans un registre à côté du fichier (pour la cible projet,
+sous `.opencode/` du lab, jamais à sa racine), et le même appel avec `--undo`
 restaure exactement l'état d'avant (cible identique) :
 
 ```
@@ -314,6 +327,30 @@ par OpenCode (chemins relatifs, `..`, liens symboliques, casse) avant cette comp
 **Identifiant de session d'un enfant.** Seul `driver-lock.sh` sait remonter à la session racine. Un autre script qui lit
 `$OPENCODE_SESSION_ID` obtient l'identifiant de sa propre session, celle d'un enfant.
 
+<!-- limite: agents-lab-claude-invisibles -->
+**Les agents de lab sous `.claude/agents` sont invisibles.** OpenCode ne lit jamais ce dossier (mesuré sur 2.4.4 par l'API du
+serveur) : un agent que les skills de création de lab y écrivent est inerte. Les agents de lab doivent être déclarés dans la
+configuration d'OpenCode ; les créer depuis les skills n'est pas couvert dans cette version (limite v1).
+
+<!-- limite: skill-lab-masque-plugin -->
+**Un skill de lab masque le skill du plugin de même id.** Sauf si le drapeau `OPENCODE_DISABLE_CLAUDE_CODE=1` est posé dans
+l'environnement du processus OpenCode, OpenCode lit `.claude/skills` du lab, et un skill de même id qu'un skill du plugin
+l'emporte sur lui (mesuré sur 2.4.4). Avec le drapeau, ce sont les skills de lab sous `.claude/skills` qui disparaissent.
+Évite de reprendre le nom d'un skill du plugin (limite v1).
+
 <!-- limite: gardes-chemins-claude -->
 **Gardes copiées telles quelles.** Les gardes sont copiées octet pour octet depuis l'édition Claude : elles visent des
 chemins `.claude/` (par exemple `.claude/agents/` et `.claude/memory/`), et leur paramétrage par runtime n'est pas fait.
+
+### Statut de la recette
+
+La recette de la Phase 93 (R1 à R26) a été jouée sur OpenCode 2.4.4 avec le modèle gratuit qui n'exige aucune clé.
+**Mesuré** : OpenCode V2 et le canal (R1), la profondeur 2 (R2), les résultats d'arrière-plan (R3 à R5), les hooks dans les
+sessions enfants et le blocage par `throw` (R6, R7), le dispatch nommé de `vf-coder` (R9, R16), l'identifiant de session
+(R17), l'environnement du service (R18), l'ordre des règles (R23), le refus puis l'acceptation de `/vf-init`, gsd-core sous V2
+(R15), Code Mode refusé (R25), la garde de fin de tour (R22). **Partiellement mesuré** : `question` dans un enfant (R10),
+l'octet NUL (R14, le plugin le filtre désormais ; son effet sur Venice n'est pas mesuré), les commandes par l'API (R24), les
+artefacts de lab sous `.claude/` (R26).
+**Non mesurable sans clé** : le prompt système de Venice (R11), la recette d'outils modèle × rôle sur les modèles cibles
+(R12), la réponse vide du modèle Venice non censuré (R13), la priorité entre `/connect` et la variable d'environnement
+(R19) et l'épinglage OpenRouter (R20). La sonde les rend **NON MESURÉ**, jamais un vert.

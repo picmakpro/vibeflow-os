@@ -2,6 +2,22 @@
 
 ## [v1.0.0] — non publiée (Phase 90)
 
+### Correction ciblée fix-final (recette réelle de la Phase 93, OC-D-25) — non publiée
+
+- F1 : `vf-coder` dispatche tous les agents `gsd-*` que lancent les skills de la chaîne de cycle (`gsd-planner`, `gsd-executor`,
+  `gsd-advisor-researcher` s'ajoutent) ; liste déclarée dans `generator/topology.json` (`cycleChain`), `dist/` régénéré, profondeur ≤ 2
+  tenue ; `tests/cycle-chain.test.mjs` échoue si un agent lancé par ces skills manque (relevé gsd-core 1.24.0 figé, refait en direct
+  si gsd-core est installé). `gsd-debug-session-manager` reste exclu (il dispatche lui-même : profondeur 3).
+- F2 : `vf-model-probe` rend « NON CONCLUANT : témoin indisponible (code, statut) » sur une erreur `provider.*` (429, quota), distincte
+  de « harnais sale » ; « modèle indisponible » pour le modèle cible.
+- F3 : le plugin purge l'octet NUL des sorties d'outil par `execute.after` (`lib/sanitize.js`), filtre préventif (issue OpenCode #58354).
+- F5 : le registre d'annulation de `vf-config --project` est rangé sous `.opencode/` du lab ; l'écriture de gsd-core dans `~/.gsd/` est dite.
+- F6/F7/R26 : documentation d'installation (FR et EN) — canal de `/vf-init` (TUI ou `POST /api/session/<id>/command`), `.claude/memory/`
+  posé par la garde de début de session, deux limites v1 (agents de lab sous `.claude/agents` invisibles, skill de lab qui masque celui
+  du plugin), section « Statut de la recette » (mesuré / non mesurable sans clé : R11-R13, R19, R20).
+- F4 (script partagé `plugin/dev-orchestrator/scripts/ensure-deps.sh`) : le résumé final reflète l'état après application, aussi sous Claude Code.
+- Aucune release racine (OC-D-13).
+
 ### Phase 92 — installation, fournisseurs et profils de modèles (non publiée)
 
 - `install.sh` : amorce facultative (détection d'OpenCode, V2 ≥ 2.4 installée sous confirmation, `plugin add` idempotent,

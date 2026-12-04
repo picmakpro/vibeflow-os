@@ -22,7 +22,8 @@ T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 EXPECTED="profondeur-2 fin-de-tour-non-bloquante memoire-200-lignes sans-statusline sans-taskstop
 question-interdite-workers v1-refusee cohabitation-claude canal-branche-mobile
 index-gsd-non-construit skills-creation-lab-hors-perimetre outils-liste-blanche hooks-non-pontes
-shell-contourne-edit-deny chemins-non-normalises id-session-enfant gardes-chemins-claude"
+shell-contourne-edit-deny chemins-non-normalises id-session-enfant gardes-chemins-claude
+agents-lab-claude-invisibles skill-lab-masque-plugin"
 
 # --- outils d'analyse ----------------------------------------------------------------------------
 # Blocs de code entre clôtures de trois accents graves, séparés par une ligne de séparation.
@@ -140,6 +141,19 @@ echo "-- LIENS --"
 awk '/docs\/INSTALL\.fr\.md/ && /docs\/INSTALL\.md/ { f=1 } END { exit !f }' "$README" && ok "LIENS : les deux renvois sont sur une même ligne du README" || ko "LIENS : renvois sur deux lignes"
 for t in install.sh tools/vf-config.mjs tools/vf-model-probe.mjs; do [ -f "$MOD/$t" ] && ok "LIENS : l'outil cité $t existe" || ko "LIENS : $t absent"; done
 for t in native/commands/vf-init.md native/commands/vf-models.md native/commands/vf-model-probe.md; do [ -f "$MOD/$t" ] && ok "LIENS : la commande native $t existe" || ko "LIENS : $t absent"; done
+
+echo "-- RECETTE (Phase 93, OC-D-25 e-f) --"
+for f in "$FR" "$EN"; do
+  b="$(basename "$f")"; miss=""
+  for m in 'POST /api/session/<id>/command' '~/.gsd/defaults.json' '.claude/memory/' 'OPENCODE_DISABLE_CLAUDE_CODE=1' '.claude/agents' 'R12' 'R13'; do has_str "$f" "$m" || miss="$miss [$m]"; done
+  [ -z "$miss" ] && ok "RECETTE $b : canal de /vf-init, ~/.gsd, .claude/memory, limites de lab, non mesurable sans clé" || ko "RECETTE $b : manque :$miss"
+done
+has_str "$FR" "### Statut de la recette" && ok "RECETTE fr : section « Statut de la recette »" || ko "RECETTE fr : section absente"
+has_str "$EN" "### Recipe status" && ok "RECETTE en : section « Recipe status »" || ko "RECETTE en : section absente"
+for f in "$FR" "$EN"; do
+  b="$(basename "$f")"
+  has_str "$f" ".opencode/" && ok "RECETTE $b : registre d'annulation sous .opencode/" || ko "RECETTE $b : registre sous .opencode/ non dit"
+done
 
 echo "-- MUTANTS (le comparateur sait rougir dans les deux sens) --"
 # 1. copie du français privée d'un bloc de code
