@@ -1,0 +1,78 @@
+{
+  "profile": "venice",
+  "released": "2026-12-03",
+  "env": [
+    "VENICE_API_KEY"
+  ],
+  "roles": {
+    "orchestrator": {
+      "agents": [
+        "vibeflow",
+        "vibeflow-conductor"
+      ],
+      "model": "venice/glm-5-3-flash-uncensored",
+      "fallback": "venice/z-ai-glm-5-3",
+      "uncensored": true,
+      "gate": "R12"
+    },
+    "coder": {
+      "agents": [
+        "vf-coder",
+        "vf-crafter",
+        "skill-creator"
+      ],
+      "model": "venice/z-ai-glm-5-3",
+      "fallback": "venice/deepseek-v4-1-flash-1017",
+      "uncensored": false
+    },
+    "judge": {
+      "agents": [
+        "vf-reviewer",
+        "vf-auditer",
+        "vf-design-judge",
+        "vibeflow-validator",
+        "gsd-plan-checker",
+        "gsd-verifier",
+        "gsd-code-reviewer",
+        "gsd-security-auditor",
+        "gsd-nyquist-auditor"
+      ],
+      "model": "venice/deepseek-v4-pro-0813",
+      "fallback": "venice/z-ai-glm-5-3",
+      "uncensored": false
+    },
+    "worker": {
+      "agents": [
+        "gsd-phase-researcher",
+        "gsd-pattern-mapper",
+        "gsd-codebase-mapper",
+        "gsd-assumptions-analyzer",
+        "gsd-advisor-researcher",
+        "gsd-project-researcher",
+        "gsd-doc-classifier",
+        "gsd-doc-verifier"
+      ],
+      "model": "venice/deepseek-v4-1-flash-1017",
+      "fallback": "venice/z-ai-glm-5-3-flash",
+      "uncensored": false
+    }
+  },
+  "title": {
+    "model": "venice/mistral-small-3-2-24b-instruct",
+    "fallback": "venice/openai-gpt-oss-120b"
+  },
+  "providers": {
+    "venice": {
+      "body": {
+        "venice_parameters": {
+          "include_venice_system_prompt": false
+        }
+      }
+    }
+  },
+  "optional": {
+    "uncensored_worker": {
+      "model": "venice/deepseek-v4-1-flash-1017-uncensored"
+    }
+  }
+}
