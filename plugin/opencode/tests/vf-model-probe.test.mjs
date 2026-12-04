@@ -95,19 +95,31 @@ test('C7 refus du plugin (VF-GARDE) : aucun compteur, comptés à part', () => {
   assert.deepEqual(pluginRefusalsOf(clean()), []);
 });
 
-test('V1 verdicts : garder, basculer, instable, opération non vérifiée', () => {
-  const ctx = { profile: 'venice', role: 'worker', fallback: 'venice/z-ai-glm-5-3-flash' };
-  assert.equal(verdictOf([pass()], ctx).text, 'garder (n = 1)');
-  assert.equal(verdictOf([pass(only('args_vides'))], ctx).status, 'a_rejouer');
-  assert.equal(verdictOf([pass(only('args_vides')), pass(only('reponses_vides'))], ctx).status, 'basculer');
-  assert.equal(verdictOf([pass(only('args_vides')), pass()], ctx).text, 'instable (non reproductible)');
-  assert.equal(isCleanPass(pass(zero, { unverifiedOps: ['2:edit src/big.txt'] })), false, 'compteurs à 0 mais opération non vérifiée = sale');
-  assert.equal(verdictOf([pass(zero, { unverifiedOps: ['x'] })], ctx).status, 'a_rejouer');
-  const refus = pass(zero, { pluginRefusals: ['shell'] });
-  assert.equal(verdictOf([refus], ctx).text, 'NON CONCLUANT (refus du plugin : shell)');
+const CTX = { profile: 'venice', role: 'worker', fallback: 'venice/z-ai-glm-5-3-flash' };
+
+test('V1a verdict garder (n = 1) : une passe propre', () => {
+  assert.equal(verdictOf([pass()], CTX).text, 'garder (n = 1)');
+  assert.equal(verdictOf([pass(only('args_vides'))], CTX).status, 'a_rejouer', 'une passe sale appelle une seconde passe');
+});
+
+test('V1b verdict basculer : deux passes sales', () => {
+  assert.equal(verdictOf([pass(only('args_vides')), pass(only('reponses_vides'))], CTX).status, 'basculer');
+});
+
+test('V1c verdict instable : sale puis propre', () => {
+  assert.equal(verdictOf([pass(only('args_vides')), pass()], CTX).text, 'instable (non reproductible)');
+});
+
+test('V1d une opération non vérifiée sur disque rend la passe sale, un refus du plugin la rend non concluante', () => {
+  assert.equal(isCleanPass(pass(zero, { unverifiedOps: ['2:edit src/big.txt'] })), false);
+  assert.equal(verdictOf([pass(zero, { unverifiedOps: ['x'] })], CTX).status, 'a_rejouer');
+  assert.equal(verdictOf([pass(zero, { pluginRefusals: ['shell'] })], CTX).text, 'NON CONCLUANT (refus du plugin : shell)');
+});
+
+test('V1e codes de sortie : 0 seulement si tout est gardé, 1 l emporte sur 3', () => {
   assert.equal(exitCodeOf([{ status: 'garder' }, { status: 'garder' }]), 0);
   assert.equal(exitCodeOf([{ status: 'garder' }, { status: 'non_mesure' }]), 3);
-  assert.equal(exitCodeOf([{ status: 'non_mesure' }, { status: 'basculer' }]), 1, 'le code 1 l emporte sur le 3');
+  assert.equal(exitCodeOf([{ status: 'non_mesure' }, { status: 'basculer' }]), 1);
   assert.equal(exitCodeOf([{ status: 'non_concluant' }]), 3);
   assert.equal(exitCodeOf([]), 3);
 });
