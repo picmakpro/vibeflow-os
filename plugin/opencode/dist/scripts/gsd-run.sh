@@ -20,7 +20,16 @@
 #   4. `command -v gsd-tools`, EN DERNIER, exécuté directement (pas via node), chemin absolu exigé.
 #   Les candidats 1 à 3 s'exécutent par `exec node <fichier> "$@"`.
 #
-# Variables : GSD_TOOLS (candidat 1) · CLAUDE_CONFIG_DIR (candidat 3) · HOME. Aucune n'est écrite ;
+# Sous VF_RUNTIME=opencode SEULEMENT (P92-D-06, OC-D-23 b : posé par le plugin OpenCode dans chaque
+#   shell), la cascade devient : GSD_TOOLS, ./.opencode/gsd-core/bin/gsd-tools.cjs (ancré au CWD),
+#   ${OPENCODE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/opencode}/gsd-core/bin/gsd-tools.cjs
+#   (SAUTÉ, note « non résolu », si OPENCODE_CONFIG_DIR, XDG_CONFIG_HOME et HOME sont absents), puis
+#   les candidats 2 à 4 ci-dessus dans cet ordre. Sous le défaut (VF_RUNTIME absent, vide, claude, codex ou
+#   kimi-code) la cascade, les codes de sortie et le stderr sont ceux d'avant, octet pour octet : aucun
+#   candidat OpenCode n'est tenté ni nommé. Toute autre valeur de VF_RUNTIME → 64 avant tout candidat.
+#
+# Variables : GSD_TOOLS (candidat 1) · CLAUDE_CONFIG_DIR (candidat 3) · HOME · VF_RUNTIME (opencode) ·
+#   OPENCODE_CONFIG_DIR / XDG_CONFIG_HOME (user OpenCode). Aucune n'est écrite ;
 #   ce script n'écrit jamais dans CLAUDE_ENV_FILE.
 #
 # Codes de sortie :
@@ -37,6 +46,9 @@
 #     projet n'a aucune résolution et la mission ne peut jamais démarrer) ;
 #   - ACCEPTÉ pour `PATH` (raison : un PATH compromis compromet déjà toute la session) ; un résultat
 #     non absolu (entrée relative ou vide du PATH = vecteur CWD déguisé) est REFUSÉ ;
+#   - ACCEPTÉ pour `./.opencode/gsd-core` SOUS `VF_RUNTIME=opencode` SEULEMENT (même frontière de confiance que
+#     `./.claude/gsd-core`, ancré au CWD seulement ; sous le défaut ce n'est pas un candidat : l'édition
+#     Claude n'ouvre aucune surface neuve) ; le dossier user OpenCode est accepté comme le user Claude ;
 #   - NON ACCEPTÉ pour `<racine>/gsd-core/bin/gsd-tools.cjs` NU (sans `.claude/`), ni pour aucun
 #     candidat dérivé de `git rev-parse --show-toplevel` / `pwd` : chemin tracké dans l'arbre de
 #     travail, posable par un checkout hostile. Sentinelle : test-gsd-run.sh, cas (e) ;
@@ -45,6 +57,14 @@
 #
 # Portabilité : bash 3.2 (macOS) et Linux ; aucune commande externe, aucun code Python/Node inline.
 set -u
+
+case "${VF_RUNTIME:-claude}" in
+  claude | opencode | codex | kimi-code) ;;
+  *)
+    echo "gsd-run: VF_RUNTIME invalide : ${VF_RUNTIME} (attendu claude|opencode|codex|kimi-code)" >&2
+    exit 64
+    ;;
+esac
 
 _tried=""
 _try_file() { # <chemin> : retient le candidat s'il est un fichier régulier
@@ -56,14 +76,30 @@ _try_file() { # <chemin> : retient le candidat s'il est un fichier régulier
 _user_dir="${CLAUDE_CONFIG_DIR:-}"
 if [ -z "$_user_dir" ] && [ -n "${HOME:-}" ]; then _user_dir="$HOME/.claude"; fi
 
+# Dossier de config user OpenCode (sous opencode seulement) : OPENCODE_CONFIG_DIR, sinon
+# $XDG_CONFIG_HOME/opencode, sinon $HOME/.config/opencode ; vide si aucun n'est posé.
+_oc_dir=""
+if [ "${VF_RUNTIME:-}" = "opencode" ]; then
+  _oc_dir="${OPENCODE_CONFIG_DIR:-}"
+  if [ -z "$_oc_dir" ] && [ -n "${XDG_CONFIG_HOME:-}" ]; then _oc_dir="$XDG_CONFIG_HOME/opencode"; fi
+  if [ -z "$_oc_dir" ] && [ -n "${HOME:-}" ]; then _oc_dir="$HOME/.config/opencode"; fi
+fi
+
 _engine=""; _direct=0
 if [ -n "${GSD_TOOLS:-}" ] && _try_file "$GSD_TOOLS"; then
   _engine="$GSD_TOOLS"
+elif [ "${VF_RUNTIME:-}" = "opencode" ] && _try_file "./.opencode/gsd-core/bin/gsd-tools.cjs"; then
+  _engine="./.opencode/gsd-core/bin/gsd-tools.cjs"
+elif [ "${VF_RUNTIME:-}" = "opencode" ] && [ -n "$_oc_dir" ] && _try_file "$_oc_dir/gsd-core/bin/gsd-tools.cjs"; then
+  _engine="$_oc_dir/gsd-core/bin/gsd-tools.cjs"
 elif _try_file "./.claude/gsd-core/bin/gsd-tools.cjs"; then
   _engine="./.claude/gsd-core/bin/gsd-tools.cjs"
 elif [ -n "$_user_dir" ] && _try_file "$_user_dir/gsd-core/bin/gsd-tools.cjs"; then
   _engine="$_user_dir/gsd-core/bin/gsd-tools.cjs"
 else
+  if [ "${VF_RUNTIME:-}" = "opencode" ] && [ -z "$_oc_dir" ]; then
+    _tried="${_tried:+$_tried, }<scope user OpenCode non résolu : OPENCODE_CONFIG_DIR, XDG_CONFIG_HOME et HOME absents>"
+  fi
   [ -n "$_user_dir" ] || _tried="${_tried:+$_tried, }<scope user non résolu : CLAUDE_CONFIG_DIR et HOME absents>"
   _tried="${_tried:+$_tried, }gsd-tools (PATH)"
   _p="$(command -v gsd-tools 2>/dev/null || true)"
@@ -74,7 +110,11 @@ fi
 
 if [ -z "$_engine" ]; then
   echo "gsd-run: défaut d'outillage — gsd-tools introuvable. Candidats essayés : ${_tried}." >&2
-  echo "gsd-run: installer le moteur : npx -y \"@opengsd/gsd-core@^1\" --claude --local   (ou --global)" >&2
+  if [ "${VF_RUNTIME:-}" = "opencode" ]; then
+    echo "gsd-run: installer le moteur : npx -y \"@opengsd/gsd-core@^1\" --opencode --global   (ou --local)" >&2
+  else
+    echo "gsd-run: installer le moteur : npx -y \"@opengsd/gsd-core@^1\" --claude --local   (ou --global)" >&2
+  fi
   exit 64
 fi
 
