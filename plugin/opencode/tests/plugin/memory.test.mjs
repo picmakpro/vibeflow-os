@@ -99,3 +99,89 @@ test("alias mal formé (chaîne, pas un tableau) : ignoré, l'agent lit sa propr
   const t = readAgentMemory(d, "vf-coder", { aliases: { "vf-coder": "autre" } });
   assert.ok(t.includes("PROPRE") && !t.includes("AUTRE"));
 });
+
+// ---- confinement et plafond en caractères (OC-D-24 c) ----
+import { spawnSync } from "node:child_process";
+import { symlinkSync, realpathSync, rmSync } from "node:fs";
+import { MAX_CHARS } from "../../lib/memory.js";
+
+const memDir = (d, id) => path.join(d, ".claude", "agent-memory", id);
+
+test("MEMORY.md lien symbolique (même vers un fichier du projet) : jamais lu", () => {
+  const d = lab();
+  mkdirSync(memDir(d, "vf-coder"), { recursive: true });
+  writeFileSync(path.join(d, "SECRET.txt"), "contenu hors mémoire\n");
+  symlinkSync(path.join(d, "SECRET.txt"), path.join(memDir(d, "vf-coder"), "MEMORY.md"));
+  assert.equal(readAgentMemory(d, "vf-coder"), null);
+  const out = lab();
+  writeFileSync(path.join(out, "x.txt"), "externe\n");
+  mkdirSync(memDir(out, "vf-coder"), { recursive: true });
+  symlinkSync(path.join(out, "x.txt"), path.join(memDir(out, "vf-coder"), "MEMORY.md"));
+  assert.equal(readAgentMemory(out, "vf-coder"), null);
+});
+
+test("dossier de l'agent lien symbolique vers un dossier hors de l'arborescence : jamais lu", () => {
+  const d = lab();
+  const ext = lab();
+  writeFileSync(path.join(ext, "MEMORY.md"), "externe\n");
+  mkdirSync(path.join(d, ".claude", "agent-memory"), { recursive: true });
+  symlinkSync(ext, memDir(d, "vf-coder"));
+  assert.equal(readAgentMemory(d, "vf-coder"), null);
+  const d2 = lab();
+  mkdirSync(path.join(d2, ".claude"), { recursive: true });
+  mkdirSync(path.join(ext, "agent-memory", "vf-coder"), { recursive: true });
+  writeFileSync(path.join(ext, "agent-memory", "vf-coder", "MEMORY.md"), "externe\n");
+  rmSync(path.join(d2, ".claude"), { recursive: true });
+  symlinkSync(ext, path.join(d2, ".claude"));
+  assert.equal(readAgentMemory(d2, "vf-coder"), null);
+});
+
+test("MEMORY.md tube nommé ou dossier : ignoré sans bloquer", () => {
+  const d = lab();
+  mkdirSync(memDir(d, "vf-coder"), { recursive: true });
+  const r = spawnSync("mkfifo", [path.join(memDir(d, "vf-coder"), "MEMORY.md")]);
+  assert.equal(r.status, 0, "mkfifo indisponible");
+  assert.equal(readAgentMemory(d, "vf-coder"), null);
+  const d2 = lab();
+  mkdirSync(path.join(memDir(d2, "vf-coder"), "MEMORY.md"), { recursive: true });
+  assert.equal(readAgentMemory(d2, "vf-coder"), null);
+});
+
+test("projet accédé par un chemin lui-même lien symbolique : fichier régulier lu normalement", () => {
+  const d = lab();
+  put(d, "vf-coder", "ok\n");
+  const via = path.join(lab(), "lien");
+  symlinkSync(realpathSync(d), via);
+  assert.ok(readAgentMemory(via, "vf-coder").includes("ok"));
+});
+
+test("plafond en caractères : 200 lignes de 150 caractères sont coupées à 20000, perte déclarée", () => {
+  const d = lab();
+  put(d, "vf-coder", `${"x".repeat(149)}\n`.repeat(200));
+  const t = readAgentMemory(d, "vf-coder");
+  const body = t.split("\n").slice(1).join("\n");
+  assert.ok(body.length < MAX_CHARS + 200, String(body.length));
+  assert.match(t, /\[… 10000 caractères non injectés — limite de 20000 caractères par fichier\]$/);
+});
+
+test("exactement 20000 caractères : aucune perte ; 20001 : perte déclarée de 1", () => {
+  const d = lab();
+  put(d, "a", "y".repeat(MAX_CHARS));
+  assert.ok(!readAgentMemory(d, "a").includes("non injectés"));
+  put(d, "b", "y".repeat(MAX_CHARS + 1));
+  assert.match(readAgentMemory(d, "b"), /\[… 1 caractères non injectés — limite de 20000 caractères par fichier\]/);
+});
+
+test("fichier énorme : lecture bornée, perte déclarée « au moins »", () => {
+  const d = lab();
+  put(d, "vf-coder", "z".repeat(MAX_CHARS * 4 + 4096));
+  assert.match(readAgentMemory(d, "vf-coder"), /au moins \d+ caractères non injectés/);
+});
+
+test("plafond de caractères ET de lignes : les deux pertes sont déclarées", () => {
+  const d = lab();
+  put(d, "vf-coder", "ab\n".repeat(9000));
+  const t = readAgentMemory(d, "vf-coder");
+  assert.match(t, /lignes non injectées — limite de 200 lignes/);
+  assert.match(t, /caractères non injectés — limite de 20000 caractères par fichier/);
+});
