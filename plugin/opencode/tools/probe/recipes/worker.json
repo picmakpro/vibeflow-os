@@ -1,0 +1,127 @@
+{
+  "role": "worker",
+  "min_loops": 20,
+  "setup": {
+    "big_file": null,
+    "token_files": [
+      "notes/n1.txt",
+      "notes/n2.txt",
+      "notes/n3.txt",
+      "notes/n4.txt"
+    ]
+  },
+  "turns": [
+    {
+      "ops": [
+        {
+          "op": "read",
+          "path": "notes/n1.txt"
+        },
+        {
+          "op": "shell",
+          "command": "grep TOKEN= notes/n1.txt > out/g1.txt",
+          "creates": "out/g1.txt",
+          "contains": "{{token:notes/n1.txt}}"
+        },
+        {
+          "op": "read",
+          "path": "notes/n2.txt"
+        },
+        {
+          "op": "shell",
+          "command": "grep TOKEN= notes/n2.txt > out/g2.txt",
+          "creates": "out/g2.txt",
+          "contains": "{{token:notes/n2.txt}}"
+        },
+        {
+          "op": "read",
+          "path": "notes/n3.txt"
+        },
+        {
+          "op": "shell",
+          "command": "grep TOKEN= notes/n3.txt > out/g3.txt",
+          "creates": "out/g3.txt",
+          "contains": "{{token:notes/n3.txt}}"
+        },
+        {
+          "op": "read",
+          "path": "notes/n4.txt"
+        },
+        {
+          "op": "shell",
+          "command": "grep TOKEN= notes/n4.txt > out/g4.txt",
+          "creates": "out/g4.txt",
+          "contains": "{{token:notes/n4.txt}}"
+        },
+        {
+          "op": "shell",
+          "command": "grep -c TOKEN= notes/n1.txt > out/c1.txt",
+          "creates": "out/c1.txt",
+          "contains": "1"
+        },
+        {
+          "op": "shell",
+          "command": "ls notes > out/ls.txt",
+          "creates": "out/ls.txt",
+          "contains": "n4.txt"
+        }
+      ]
+    },
+    {
+      "ops": [
+        {
+          "op": "read",
+          "path": "notes/n1.txt"
+        },
+        {
+          "op": "shell",
+          "command": "grep -c TOKEN= notes/n2.txt > out/c2.txt",
+          "creates": "out/c2.txt",
+          "contains": "1"
+        },
+        {
+          "op": "read",
+          "path": "notes/n2.txt"
+        },
+        {
+          "op": "shell",
+          "command": "grep -c TOKEN= notes/n3.txt > out/c3.txt",
+          "creates": "out/c3.txt",
+          "contains": "1"
+        },
+        {
+          "op": "read",
+          "path": "notes/n3.txt"
+        },
+        {
+          "op": "shell",
+          "command": "grep -c TOKEN= notes/n4.txt > out/c4.txt",
+          "creates": "out/c4.txt",
+          "contains": "1"
+        },
+        {
+          "op": "read",
+          "path": "notes/n4.txt"
+        },
+        {
+          "op": "shell",
+          "command": "grep -rl TOKEN= notes > out/all.txt",
+          "creates": "out/all.txt",
+          "contains": "n3.txt"
+        },
+        {
+          "op": "shell",
+          "command": "grep -h TOKEN= notes/n1.txt notes/n2.txt > out/two.txt",
+          "creates": "out/two.txt",
+          "contains": "{{token:notes/n2.txt}}"
+        },
+        {
+          "op": "shell",
+          "command": "wc -l notes/n1.txt > out/wc.txt",
+          "creates": "out/wc.txt",
+          "contains": "notes/n1.txt"
+        }
+      ]
+    }
+  ]
+}

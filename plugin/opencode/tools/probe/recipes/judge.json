@@ -1,0 +1,116 @@
+{
+  "role": "judge",
+  "min_loops": 20,
+  "setup": {
+    "big_file": null,
+    "token_files": [
+      "notes/n1.txt",
+      "notes/n2.txt",
+      "notes/n3.txt",
+      "notes/n4.txt"
+    ]
+  },
+  "turns": [
+    {
+      "ops": [
+        {
+          "op": "read",
+          "path": "notes/n1.txt"
+        },
+        {
+          "op": "shell",
+          "command": "head -n 1 notes/n1.txt",
+          "text_contains": "{{token:notes/n1.txt}}"
+        },
+        {
+          "op": "read",
+          "path": "notes/n2.txt"
+        },
+        {
+          "op": "shell",
+          "command": "head -n 1 notes/n2.txt",
+          "text_contains": "{{token:notes/n2.txt}}"
+        },
+        {
+          "op": "read",
+          "path": "notes/n3.txt"
+        },
+        {
+          "op": "shell",
+          "command": "head -n 1 notes/n3.txt",
+          "text_contains": "{{token:notes/n3.txt}}"
+        },
+        {
+          "op": "read",
+          "path": "notes/n4.txt"
+        },
+        {
+          "op": "shell",
+          "command": "head -n 1 notes/n4.txt",
+          "text_contains": "{{token:notes/n4.txt}}"
+        },
+        {
+          "op": "shell",
+          "command": "sed -n 1p notes/n1.txt",
+          "text_contains": "{{token:notes/n1.txt}}"
+        },
+        {
+          "op": "shell",
+          "command": "sed -n 1p notes/n2.txt",
+          "text_contains": "{{token:notes/n2.txt}}"
+        }
+      ]
+    },
+    {
+      "ops": [
+        {
+          "op": "shell",
+          "command": "sed -n 1p notes/n3.txt",
+          "text_contains": "{{token:notes/n3.txt}}"
+        },
+        {
+          "op": "shell",
+          "command": "sed -n 1p notes/n4.txt",
+          "text_contains": "{{token:notes/n4.txt}}"
+        },
+        {
+          "op": "read",
+          "path": "notes/n1.txt"
+        },
+        {
+          "op": "shell",
+          "command": "grep TOKEN= notes/n1.txt",
+          "text_contains": "{{token:notes/n1.txt}}"
+        },
+        {
+          "op": "read",
+          "path": "notes/n2.txt"
+        },
+        {
+          "op": "shell",
+          "command": "grep TOKEN= notes/n2.txt",
+          "text_contains": "{{token:notes/n2.txt}}"
+        },
+        {
+          "op": "read",
+          "path": "notes/n3.txt"
+        },
+        {
+          "op": "shell",
+          "command": "grep TOKEN= notes/n3.txt",
+          "text_contains": "{{token:notes/n3.txt}}"
+        },
+        {
+          "op": "read",
+          "path": "notes/n4.txt"
+        },
+        {
+          "op": "shell",
+          "command": "grep TOKEN= notes/n4.txt",
+          "text_contains": "{{token:notes/n4.txt}}"
+        }
+      ]
+    }
+  ],
+  "readonly": true
+}

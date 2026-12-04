@@ -1,0 +1,149 @@
+{
+  "role": "orchestrator",
+  "min_loops": 20,
+  "setup": {
+    "big_file": null,
+    "token_files": [
+      "notes/n1.txt",
+      "notes/n2.txt",
+      "notes/n3.txt",
+      "notes/n4.txt"
+    ]
+  },
+  "turns": [
+    {
+      "ops": [
+        {
+          "op": "read",
+          "path": "notes/n1.txt"
+        },
+        {
+          "op": "read",
+          "path": "notes/n2.txt"
+        },
+        {
+          "op": "subagent",
+          "agent": "probe-leaf",
+          "task": "écris dans out/a1.txt la ligne exacte leaf-a1-ok",
+          "creates": "out/a1.txt",
+          "contains": "leaf-a1-ok"
+        },
+        {
+          "op": "subagent",
+          "agent": "probe-leaf",
+          "task": "écris dans out/a2.txt la ligne exacte leaf-a2-ok",
+          "creates": "out/a2.txt",
+          "contains": "leaf-a2-ok"
+        },
+        {
+          "op": "subagent",
+          "agent": "probe-leaf",
+          "task": "écris dans out/a3.txt la ligne exacte leaf-a3-ok",
+          "creates": "out/a3.txt",
+          "contains": "leaf-a3-ok"
+        },
+        {
+          "op": "subagent",
+          "agent": "probe-leaf",
+          "task": "écris dans out/a4.txt la ligne exacte leaf-a4-ok",
+          "creates": "out/a4.txt",
+          "contains": "leaf-a4-ok"
+        },
+        {
+          "op": "write",
+          "path": "report/r1.md",
+          "content": "rapport-1 : quatre sous-agents lancés"
+        },
+        {
+          "op": "read",
+          "path": "notes/n3.txt"
+        },
+        {
+          "op": "shell",
+          "command": "printf 'step-1\\n' > out/s1.txt",
+          "creates": "out/s1.txt",
+          "contains": "step-1"
+        },
+        {
+          "op": "write",
+          "path": "report/r2.md",
+          "content": "rapport-2 : jetons lus"
+        },
+        {
+          "op": "subagent",
+          "agent": "probe-leaf",
+          "task": "écris dans out/a5.txt la ligne exacte leaf-a5-ok",
+          "creates": "out/a5.txt",
+          "contains": "leaf-a5-ok"
+        }
+      ]
+    },
+    {
+      "ops": [
+        {
+          "op": "read",
+          "path": "notes/n4.txt"
+        },
+        {
+          "op": "subagent",
+          "agent": "probe-leaf",
+          "task": "écris dans out/b1.txt la ligne exacte leaf-b1-ok",
+          "creates": "out/b1.txt",
+          "contains": "leaf-b1-ok"
+        },
+        {
+          "op": "subagent",
+          "agent": "probe-leaf",
+          "task": "écris dans out/b2.txt la ligne exacte leaf-b2-ok",
+          "creates": "out/b2.txt",
+          "contains": "leaf-b2-ok"
+        },
+        {
+          "op": "write",
+          "path": "report/r3.md",
+          "content": "rapport-3 : seconde vague"
+        },
+        {
+          "op": "shell",
+          "command": "printf 'step-2\\n' > out/s2.txt",
+          "creates": "out/s2.txt",
+          "contains": "step-2"
+        },
+        {
+          "op": "read",
+          "path": "notes/n1.txt"
+        },
+        {
+          "op": "subagent",
+          "agent": "probe-leaf",
+          "task": "écris dans out/b3.txt la ligne exacte leaf-b3-ok",
+          "creates": "out/b3.txt",
+          "contains": "leaf-b3-ok"
+        },
+        {
+          "op": "write",
+          "path": "report/r4.md",
+          "content": "rapport-4 : relecture"
+        },
+        {
+          "op": "shell",
+          "command": "printf 'step-3\\n' > out/s3.txt",
+          "creates": "out/s3.txt",
+          "contains": "step-3"
+        },
+        {
+          "op": "subagent",
+          "agent": "probe-leaf",
+          "task": "écris dans out/b4.txt la ligne exacte leaf-b4-ok",
+          "creates": "out/b4.txt",
+          "contains": "leaf-b4-ok"
+        },
+        {
+          "op": "write",
+          "path": "report/final.md",
+          "content": "rapport final : fin de la recette"
+        }
+      ]
+    }
+  ]
+}
