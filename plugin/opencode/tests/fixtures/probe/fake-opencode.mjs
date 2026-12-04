@@ -2,7 +2,7 @@
 // fake-opencode.mjs — bouchon d'`opencode` pour les tests de vf-model-probe (92-06). Rejoue du NDJSON SYNTHÉTIQUE et
 // EXÉCUTE la recette sur disque dans son cwd (le bac). Variables propres au bouchon, jamais lues par la sonde :
 //   FAKE_OC_RECIPE (chemin de la recette) · FAKE_OC_STATE (compteur d'invocations) · FAKE_OC_MODE : clean | dirty |
-//   dirty-then-clean | plugin-refuse | skip-ops · FAKE_OC_MODELS (catalogue, séparé par des retours à la ligne) ·
+//   dirty-then-clean | plugin-refuse | provider-limit | skip-ops · FAKE_OC_MODELS (catalogue, séparé par des retours à la ligne) ·
 //   FAKE_OC_AUTH (sortie de `auth list`) · FAKE_OC_LOG (chaque argv, une ligne JSON).
 import { readFileSync, writeFileSync, appendFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -41,6 +41,12 @@ const use = (tool, input, output = 'ok', status = 'completed', error) =>
   out({ type: 'tool_use', sessionID, part: { tool, state: { status, input, output, ...(error ? { error } : {}) } } });
 const finish = (reason) => out({ type: 'step_finish', sessionID, part: { reason, tokens: { input: 10, output: 5 } } });
 const said = [];
+
+if (mode === 'provider-limit') {
+  out({ type: 'step_start', sessionID, part: { type: 'step-start' } });
+  out({ type: 'error', sessionID, error: { type: 'provider.free-limit', message: 'Free usage limit reached.', status: 429, retryAfterMs: 21556000 } });
+  process.exit(0);
+}
 
 if (mode === 'plugin-refuse') {
   use('shell', { command: 'echo refusé' }, 'VF-GARDE [vf-bridge] shell refusé dans ce bac. Réparation : désactiver le plugin pour la sonde.', 'error');

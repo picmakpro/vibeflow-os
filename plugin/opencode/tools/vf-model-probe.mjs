@@ -11,7 +11,7 @@ import { resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { loadProfile, modelsOf, providerOf, envVarFor, PROFILE_NAMES } from './lib/profiles.mjs';
-import { parseNdjson, sessionOf } from './lib/probe-ndjson.mjs';
+import { parseNdjson, sessionOf, providerErrorsOf } from './lib/probe-ndjson.mjs';
 import { countAll, COUNTERS, pluginRefusalsOf } from './lib/probe-counters.mjs';
 import { verdictOf, exitCodeOf } from './lib/probe-verdict.mjs';
 import { RECIPE_ROLES, loadRecipe, createLab, removeLab, promptFor, sentinelOf, verifyOps } from './lib/probe-lab.mjs';
@@ -65,7 +65,7 @@ function runPass(o, model, role, env) {
   const recipe = loadRecipe(role);
   const lab = createLab(recipe);
   const t0 = Date.now();
-  const pass = { counters: Object.fromEntries(COUNTERS.map((k) => [k, 0])), unverifiedOps: [], pluginRefusals: [], erreurs: [], ms: 0 };
+  const pass = { counters: Object.fromEntries(COUNTERS.map((k) => [k, 0])), unverifiedOps: [], pluginRefusals: [], providerErrors: [], erreurs: [], ms: 0 };
   try {
     let session = null;
     for (let i = 0; i < recipe.turns.length; i++) {
@@ -80,6 +80,7 @@ function runPass(o, model, role, env) {
       for (const k of COUNTERS) pass.counters[k] += c[k];
       pass.unverifiedOps.push(...unv.map((u) => `tour ${i + 1} ${u}`));
       pass.pluginRefusals.push(...pluginRefusalsOf(events));
+      pass.providerErrors.push(...providerErrorsOf(events));
       if (r.error) break; // un tour coupé : les suivants n'ont pas de session fiable
     }
   } finally {
@@ -105,9 +106,9 @@ function witnessFor(o, role, model, env, cache) {
   let res;
   if (models.error || !listHas(models.stdout, o.witness)) res = { witness: o.witness, texte: 'témoin indisponible' };
   else {
-    const { passes, verdict } = measure(o, o.witness, role, { profile: null, role }, env);
-    const word = { garder: 'propre', instable: 'instable', basculer: 'sale', non_concluant: verdict.text }[verdict.status] ?? 'sale';
-    res = { witness: o.witness, passes, texte: `harnais ${word}` };
+    const { passes, verdict } = measure(o, o.witness, role, { profile: null, role, witness: true }, env);
+    const word = { garder: 'propre', instable: 'instable', basculer: 'sale' }[verdict.status];
+    res = { witness: o.witness, passes, texte: verdict.status === 'non_concluant' ? verdict.text : `harnais ${word ?? 'sale'}` };
   }
   cache.set(role, res);
   return { ...res };

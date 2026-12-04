@@ -1,5 +1,6 @@
 // probe-verdict.mjs — règles garder / basculer / instable et code de sortie (92-06, P92-D-14, P92-D-19).
 import { COUNTERS } from './probe-counters.mjs';
+import { providerErrorLabel } from './probe-ndjson.mjs';
 
 const count = (v) => (Array.isArray(v) ? v.length : Number(v) || 0);
 
@@ -15,7 +16,12 @@ const switchHint = (profile, role, fallback) => (profile
 
 // passes : 1 ou 2 passes { counters, unverifiedOps, pluginRefusals }. Rend { status, text }.
 // status : garder | a_rejouer | basculer | instable | non_concluant (jamais attribué au modèle).
-export function verdictOf(passes, { profile = null, role = null, fallback = null } = {}) {
+export function verdictOf(passes, { profile = null, role = null, fallback = null, witness = false } = {}) {
+  // F2 : une erreur de fournisseur (429, quota) rend la mesure impossible : ni harnais sale, ni défaut du modèle.
+  const down = [...new Map(passes.flatMap((p) => p.providerErrors ?? []).map((x) => [`${x.code}|${x.status}`, x])).values()];
+  if (down.length > 0) {
+    return { status: 'non_concluant', text: `NON CONCLUANT : ${witness ? 'témoin' : 'modèle'} indisponible (${providerErrorLabel(down)})` };
+  }
   const refused = passes.find((p) => count(p.pluginRefusals) > 0);
   if (refused) {
     const tool = [...new Set(refused.pluginRefusals)].join(', ') || 'inconnu';

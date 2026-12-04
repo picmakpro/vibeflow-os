@@ -116,6 +116,25 @@ test('W-absent un témoin absent du catalogue : témoin indisponible, rc 3', () 
   } finally { r.cleanup(); }
 });
 
+test('F2 429 du fournisseur sur le témoin : NON CONCLUANT : témoin indisponible (code, statut), jamais « harnais sale », rc 3', () => {
+  const r = worker([], { [KEY_VAR]: undefined, FAKE_OC_MODE: 'provider-limit' });
+  try {
+    assert.equal(r.rc, 3, r.out + r.err);
+    assert.match(r.out, /témoin .*: NON CONCLUANT : témoin indisponible \(provider\.free-limit, 429\)/);
+    assert.ok(!/harnais sale/.test(r.out), r.out);
+    assert.equal(r.log.filter((a) => a[0] === 'run').length, 2, 'une seule passe : pas de seconde passe sur une erreur de fournisseur');
+  } finally { r.cleanup(); }
+});
+
+test('F2 429 du fournisseur sur le modèle cible : NON CONCLUANT : modèle indisponible, rc 3', () => {
+  const r = worker([], { ...keyed, FAKE_OC_MODE: 'provider-limit' });
+  try {
+    assert.equal(r.rc, 3, r.out + r.err);
+    assert.match(r.out, /NON CONCLUANT : modèle indisponible \(provider\.free-limit, 429\)/);
+    assert.ok(!/basculer sur le repli|garder/.test(r.out), r.out);
+  } finally { r.cleanup(); }
+});
+
 test('G-plugin refus VF-GARDE : NON CONCLUANT, outil nommé, rc 3, jamais garder ni basculer', () => {
   const r = worker([], { ...keyed, FAKE_OC_MODE: 'plugin-refuse' });
   try {

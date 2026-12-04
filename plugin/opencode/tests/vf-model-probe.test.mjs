@@ -150,3 +150,13 @@ test('MUT compteur ignoré : le mutant rend garder sur le flux C2, le module ré
     assert.equal(verdictFor((e) => countAll(e)), 'basculer');
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('F2 providerErrorsOf lit error.type provider.* ; verdictOf rend NON CONCLUANT (témoin / modèle), jamais basculer', async () => {
+  const { providerErrorsOf } = await import('../tools/lib/probe-ndjson.mjs');
+  const ev = [{ type: 'error', error: { type: 'provider.free-limit', status: 429 } }, { type: 'error', error: { type: 'provider.free-limit', status: 429 } }, { type: 'error', error: { type: 'autre', status: 500 } }, { type: 'text' }];
+  assert.deepEqual(providerErrorsOf(ev), [{ code: 'provider.free-limit', status: 429 }]);
+  const dirty = { counters: { args_vides: 3 }, unverifiedOps: new Array(22).fill('x'), pluginRefusals: [], providerErrors: providerErrorsOf(ev) };
+  assert.equal(verdictOf([dirty], { witness: true }).text, 'NON CONCLUANT : témoin indisponible (provider.free-limit, 429)');
+  assert.equal(verdictOf([dirty], { profile: 'venice', role: 'worker' }).text, 'NON CONCLUANT : modèle indisponible (provider.free-limit, 429)');
+  assert.equal(verdictOf([dirty], {}).status, 'non_concluant');
+});

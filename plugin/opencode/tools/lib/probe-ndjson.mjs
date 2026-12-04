@@ -46,3 +46,21 @@ export function stepsOf(events) {
   if (cur.length) close(null);
   return steps;
 }
+
+// Erreurs de fournisseur (quota gratuit épuisé, 429, …) : événement `error` dont le type commence par `provider.`
+// (relevé sur 2.4.4 : { type: 'error', error: { type: 'provider.free-limit', status: 429, … } }). Jamais un défaut du harnais
+// ni du modèle : la mesure est impossible (F2, OC-D-25 b). Rend [{ code, status }], dédoublonné.
+export function providerErrorsOf(events) {
+  const seen = new Map();
+  for (const e of events) {
+    if (e?.type !== 'error') continue;
+    const code = e.error?.type ?? e.error?.name;
+    if (typeof code !== 'string' || !code.startsWith('provider.')) continue;
+    const status = e.error?.status ?? e.error?.statusCode ?? null;
+    const key = `${code}|${status}`;
+    if (!seen.has(key)) seen.set(key, { code, status });
+  }
+  return [...seen.values()];
+}
+
+export const providerErrorLabel = (errs) => errs.map((x) => `${x.code}${x.status !== null ? `, ${x.status}` : ''}`).join(' ; ');
