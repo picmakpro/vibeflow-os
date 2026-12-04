@@ -196,7 +196,7 @@
         "exec-91"
       ],
       "scope": [],
-      "status": "ready"
+      "status": "failed"
     },
     {
       "id": "audit-91",
@@ -206,7 +206,7 @@
         "exec-91"
       ],
       "scope": [],
-      "status": "ready"
+      "status": "failed"
     },
     {
       "id": "exec-92",
@@ -315,7 +315,7 @@
       "scope": [
         "plugin/opencode/generator"
       ],
-      "status": "ready"
+      "status": "failed"
     },
     {
       "id": "plancheck-92",
@@ -325,7 +325,43 @@
         "exec-91"
       ],
       "scope": [],
+      "status": "failed"
+    },
+    {
+      "id": "replan-92",
+      "step": "révision plans 92-01/07/08/09 (OC-D-23)",
+      "stage": "",
+      "deps": [
+        "fix-90b"
+      ],
+      "scope": [
+        ".planning/workstreams/opencode/phases/VFDO-92-installation-providers-et-profils-de-mod-les"
+      ],
+      "status": "running",
+      "note": "lancé avant fin de fix-90b (périmètres disjoints, préconditions rejouées à l exécution) — décision manager"
+    },
+    {
+      "id": "fix-91",
+      "step": "correction ciblée revue+audit 91 (OC-D-24) + harnais de mutation",
+      "stage": "",
+      "deps": [
+        "audit-91",
+        "revue-91"
+      ],
+      "scope": [
+        "plugin/opencode/lib"
+      ],
       "status": "ready"
+    },
+    {
+      "id": "rejuge-91",
+      "step": "re-revue+re-audit ciblés 91",
+      "stage": "",
+      "deps": [
+        "fix-91"
+      ],
+      "scope": [],
+      "status": "blocked"
     }
   ],
   "ws": "opencode"

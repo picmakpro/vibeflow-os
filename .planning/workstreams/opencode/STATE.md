@@ -57,6 +57,8 @@ Progress: [░░░░░░░░░░] 0%
 
 ### Decisions
 
+- 2026-12-04 09:35 — Reprise de mission après coupure (quota API hebdomadaire épuisé, 429, session arrêtée la nuit) : verrou `opencode` repris par `takeover` (génération DRIVER.lock.gen.1796373301.50029), 2 agents morts fermés `failed` (révision des plans 92 interrompue, sous-agent résiduel d'exec-90), aucun processus de mutation résiduel. Reprise demandée par Willy via la session principale.
+
 Registre complet : `.planning/workstreams/opencode/DECISIONS.md` (OC-D-01 à OC-D-14, préfixe de registre `OC-D-`).
 Rien n'est recopié ici. Les décisions qui commandent la Phase 90 sont OC-D-03 (module autonome, artefacts
 committés, gate de dérive), OC-D-04 (topologie aplatie à profondeur 2, primaire `vibeflow`), OC-D-06
