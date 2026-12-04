@@ -910,7 +910,7 @@
     },
     {
       "path": "scripts/ensure-deps.sh",
-      "sha256": "7954e0045e84c27503e6ea70957d70598bd527e5606b0f97c5bd24d136d82119",
+      "sha256": "0550f51df7470cdec5ee888cc069f9cbb66e17d7870f5bbf1ca333009da5a187",
       "mode": "755",
       "from": "plugin/dev-orchestrator/scripts/ensure-deps.sh"
     },

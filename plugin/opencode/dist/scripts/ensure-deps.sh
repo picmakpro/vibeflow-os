@@ -861,7 +861,12 @@ main() {
   patch_gsd_executor_mcp
   guard_init
 
-  # Résumé final clair de l'état des deux piliers.
+  # Résumé final clair de l'état des deux piliers. GSD_HOME_NEW / GSD_VERSION_FILE_NEW ont été dérivés au DÉMARRAGE du
+  # script : un moteur posé depuis (installeur --local : <racine>/.claude|.opencode/gsd-core, absent au départ) se lirait
+  # « manquant » à l'endroit périmé juste après « GSD installé via npx ». On les re-dérive donc pour refléter l'état
+  # APRÈS application (F4, OC-D-25 d). Sans effet en dry-run ni sur échec : rien n'a été posé, le chemin reste le même.
+  GSD_HOME_NEW="$(default_gsd_home_new)"
+  GSD_VERSION_FILE_NEW="$GSD_HOME_NEW/VERSION"
   local gsd_state sp_state
   gsd_state=$(detect_gsd && echo "présent" || echo "manquant (étape manuelle affichée)")
   if [ "$RUNTIME" = "opencode" ]; then
