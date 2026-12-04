@@ -318,6 +318,23 @@ test('--undo d\'un fichier créé par l\'outil supprime ce fichier', () => {
   assert.equal(existsSync(join(cwd, 'opencode.json.vf-undo.json')), false);
 });
 
+test('F5 --project : le registre d\'annulation vit sous .opencode/, jamais à la racine du lab ; --undo le retrouve et le supprime', () => {
+  const cwd = tmp();
+  assert.equal(run(['depth', '--project'], { cwd }).rc, 0);
+  assert.equal(existsSync(join(cwd, 'opencode.json.vf-undo.json')), false, 'rien à la racine du lab');
+  assert.equal(existsSync(join(cwd, '.opencode', 'opencode.json.vf-undo.json')), true, 'registre sous .opencode/');
+  assert.equal(statSync(join(cwd, '.opencode', 'opencode.json.vf-undo.json')).mode & 0o777, 0o600);
+  assert.equal(run(['depth', '--project', '--undo'], { cwd }).rc, 0);
+  assert.equal(existsSync(join(cwd, '.opencode', 'opencode.json.vf-undo.json')), false);
+  assert.equal(existsSync(join(cwd, 'opencode.json')), false);
+});
+
+test('F5 --file garde le registre à côté de la cible (choix explicite de l\'appelant)', () => {
+  const f = fixture('commented.jsonc');
+  assert.equal(run(['depth', '--file', f]).rc, 0);
+  assert.equal(existsSync(`${f}.vf-undo.json`), true);
+});
+
 test('--undo --dry-run imprime le diff et ne touche ni le fichier ni le registre', () => {
   const f = fixture('commented.jsonc');
   assert.equal(run(['models', 'venice', '--file', f, '--known-agents', KNOWN]).rc, 0);

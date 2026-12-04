@@ -4,10 +4,10 @@
 //   depth                               experimental.subagent_depth: 2 (absent ou < 2)
 //   show <profil>                       lecture seule : modèle de chaque rôle, variables d'environnement manquantes
 // Cible : --file > --project > --global (défaut). Édition préservante (lib/jsonc.mjs), écriture atomique, registre
-// <fichier>.vf-undo.json et --undo, --dry-run (lib/config-io.mjs). Ne touche que les clés citées ; jamais de clé API,
+// <fichier>.vf-undo.json (sous .opencode/ pour --project) et --undo, --dry-run (lib/config-io.mjs). Ne touche que les clés citées ; jamais de clé API,
 // jamais auth.json. Codes : 0 écrit ou rien à faire · 1 refus · 2 fichier invalide ou agents non objet · 64 usage.
 import { existsSync, readFileSync, realpathSync, readdirSync } from 'node:fs';
-import { join, dirname, resolve } from 'node:path';
+import { join, dirname, resolve, basename } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { JsoncError, JsoncPathError, getAt, parseJsonc } from './lib/jsonc.mjs';
@@ -88,9 +88,12 @@ function knownAgents(o, env, cwd, say) {
 }
 
 // ---------- sous-commandes ----------
+// Registre d'annulation : à côté de la cible pour --file et --global ; pour --project il est rangé sous `.opencode/` du lab
+// (F5, OC-D-25 e) — jamais à la racine du lab, où il traînerait non ignoré par git.
 function begin(o, env, cwd) {
   const target = resolveTarget(o, env, cwd);
-  return { target, regPath: `${target}.vf-undo.json` };
+  const regDir = o.project && !o.file ? join(dirname(target), '.opencode') : dirname(target);
+  return { target, regPath: join(regDir, `${basename(target)}.vf-undo.json`) };
 }
 
 function cmdModels(o, env, cwd, say) {
