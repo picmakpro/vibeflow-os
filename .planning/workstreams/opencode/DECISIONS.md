@@ -224,6 +224,12 @@ TQ = tel quel · RÉ = réimplémenté · IMP = impossible (parade = repli dégr
   comme texte d'`opencode run`, que la garde de début de session pose `.claude/memory/` dans le lab, et que les agents
   de lab posés sous `.claude/agents` sont invisibles sous OpenCode (limite v1, OC-D-22 c).
 
+- **OC-D-26 — Gate de fidélité des descriptions et copies générées** (manager, rejeu local de la CI, 2026-12-05) : la copie
+  `plugin/opencode/dist/skills/consolidator/SKILL.md` reprend à l'identique une description déjà en exception dans
+  `check-description-fidelity.sh` ; l'exception est étendue à cette copie, avec le même motif et la mention « copie
+  générée, fidélité garantie par `check-opencode-drift.sh` et `check-artifact-fidelity.sh --target opencode` ». Pas
+  d'exclusion de `dist/` en bloc : une exception porte sur un fichier nommé, jamais sur une famille.
+
 ## 5. Profils de modèles (relevé du 2026-12-03, ids vérifiés sur l'API Venice, OpenRouter et models.dev)
 
 | Rôle | `venice` (défaut) | `openrouter` | `direct` |
