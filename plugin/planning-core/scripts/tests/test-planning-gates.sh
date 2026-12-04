@@ -978,6 +978,7 @@ RECENSEMENT_LECTURE = {
     "lire_surveillance": "BORNE_LECTURE_SURVEILLANCE",
     "_verifier_un_juge": "BORNE_SORTIE_PIEGEE + 1",
     "poser_gitignore_planning": "BORNE_GITIGNORE_PLANNING + 1",    # Q-B (fix-46-c) : .planning/.gitignore existant, lecture bornée à 64 Kio
+    "lire_etat_g4p": "BORNE_LECTURE_ETAT_G4P + 1",                 # 46.1-09 (P461-D-04a) : .planning/g4p-etat.log, lecture bornée à 64 Kio, sous le verrou du config.json voisin
 }
 GARDES_COMPTEUR = {"_hacher_dans": "_borne_depassee", "consommer": "BORNE_LECTURE_FICHIER", "empreinte_fichier": "BORNE_OCTETS_LIVRABLES"}
 

@@ -32,6 +32,10 @@
 #                 jugement = celui du cwd, dérogation du lab du cwd consommée, celle du seul lab du projet non), argument vide, absent ou relatif (repli sur le cwd et
 #                 ligne `gate=REPLI-LAB`), payload sans cwd (lab du projet, jamais le cwd du processus), agent défini dans le seul lab du projet ; silence : aucun lab
 #                 adhérent, projet hors lab, repli hors adhésion, mode auto, lab dev ; la base de la suite expose un projet NEUTRE (cas existants : cwd seul)
+#   R-G4P-11      P461-D-04 (46.1-09, compteur propre du repli SubagentStop) : copie armée, producteur doté de Bash, rapport sans sortie brute — le PREMIER arrêt
+#                 d'un `agent_id` est bloqué (`decision: block`, code 0) et inscrit `etat=bloque` dans `.planning/g4p-etat.log` ; le SECOND passe (stdout vide, état
+#                 inchangé, UNE ligne d'observation `contournement-plafond`) ; un autre `agent_id` est bloqué à son propre premier arrêt ; copie observe : une ligne
+#                 `gate=G4P` par arrêt, aucun fichier d'état. Tout cas qui rejoue plusieurs événements d'agent dans un même lab porte un `agent_id` PROPRE (`AUTO`)
 #   R-G4P-14      P461-D-02 (W3) : dossier d'agents EXISTANT mais non listable (racine du lab, racine du compte, sous-dossier, sous-dossier lisible sans droit de
 #                 traverser ; droits retirés par chmod, refus d'accès CONSTATÉ avant les cas) -> jugé aux deux événements ; les mêmes dossiers lisibles et le dossier
 #                 ABSENT -> silence. Accès non refusé (suite exécutée par root) : le cas et son mutant sont SAUTÉS, jamais verts — `SAUT R-G4P-14 <motif>` (et
@@ -129,9 +133,22 @@ def court(octets, n=200):
 
 
 # --- Payloads du harnais -----------------------------------------------------------------------------------------
-def payload_handback(cwd, agent_type, message, agent_id="agent-test", mode="default"):
+# P461-D-04 (46.1-09) : le repli SubagentStop de G4′ tient un compteur par (session_id, agent_id). Un cas qui rejoue plusieurs événements d'agent dans un même
+# lab porte donc un `agent_id` PROPRE : par défaut (`AUTO`) un identifiant neuf à chaque appel, jamais une constante partagée ; un identifiant explicite
+# (ou `None`, ou `""`) reste possible pour les cas qui le fixent exprès (R-G4P-11, R-G4P-12, agent anonyme de R-G4P-03).
+AUTO = object()
+_N_ID_CAS = [0]
+
+
+def id_cas():
+    _N_ID_CAS[0] += 1
+    return "agent-cas-%d" % _N_ID_CAS[0]
+
+
+def payload_handback(cwd, agent_type, message, agent_id=AUTO, mode="default"):
     """PreToolUse de SubagentHandback : le rapport est `tool_input.message`. `agent_type` None : fil principal (ni agent_id ni agent_type)."""
     obj = {"session_id": "sess-test", "transcript_path": "transcript.jsonl", "cwd": cwd, "prompt_id": "prompt-test", "permission_mode": mode}
+    agent_id = id_cas() if agent_id is AUTO else agent_id
     if agent_type is not None:
         if agent_id is not None:
             obj["agent_id"] = agent_id
@@ -143,13 +160,16 @@ def payload_handback(cwd, agent_type, message, agent_id="agent-test", mode="defa
     return json.dumps(obj, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
 
-def payload_stop(cwd, agent_type, message, agent_id="agent-test", mode="default"):
+def payload_stop(cwd, agent_type, message, agent_id=AUTO, mode="default", actif=False):
     """SubagentStop (46-RECHERCHE-HOOKS §2) : `last_assistant_message` est le rapport ; `mode` None : `permission_mode` absent ; `message` ABSENT : la
-    clé est omise. `agent_type` None : ni agent_id ni agent_type (fil principal)."""
+    clé est omise. `agent_type` None : ni agent_id ni agent_type (fil principal). `actif` : valeur de `stop_hook_active` (ABSENT : clé omise)."""
     obj = {"session_id": "sess-test", "transcript_path": "transcript.jsonl", "cwd": cwd}
     if mode is not None:
         obj["permission_mode"] = mode
-    obj.update({"hook_event_name": "SubagentStop", "stop_hook_active": False})
+    obj.update({"hook_event_name": "SubagentStop"})
+    if actif is not ABSENT:
+        obj["stop_hook_active"] = actif
+    agent_id = id_cas() if agent_id is AUTO else agent_id
     if agent_type is not None:
         if agent_id is not None:
             obj["agent_id"] = agent_id
@@ -429,7 +449,7 @@ def controle_temoin(ctx, script):
     return classer(rc, out) == "silence" and not err, classer(rc, out)
 
 
-def jouer_handback(ctx, dossier_hook, lab, agent_type, message, cache=None, agent_id="agent-test", mode="default"):
+def jouer_handback(ctx, dossier_hook, lab, agent_type, message, cache=None, agent_id=AUTO, mode="default"):
     extra = {"XDG_CACHE_HOME": cache} if cache else None
     return ctx.lancer(payload_handback(lab, agent_type, message, agent_id=agent_id, mode=mode), cwd=lab, dossier=dossier_hook, extra_env=extra)
 
@@ -598,9 +618,9 @@ def controle_g4p_02(ctx, script):
 # =================================================================================================
 # Périmètre, repli SubagentStop, dérogation, erreur interne, lab dev
 # =================================================================================================
-def jouer_stop(ctx, dossier_hook, lab, agent_type, message, cache=None, agent_id="agent-test", mode="default"):
+def jouer_stop(ctx, dossier_hook, lab, agent_type, message, cache=None, agent_id=AUTO, mode="default", actif=False):
     extra = {"XDG_CACHE_HOME": cache} if cache else None
-    return ctx.lancer(payload_stop(lab, agent_type, message, agent_id=agent_id, mode=mode), cwd=lab, dossier=dossier_hook, extra_env=extra)
+    return ctx.lancer(payload_stop(lab, agent_type, message, agent_id=agent_id, mode=mode, actif=actif), cwd=lab, dossier=dossier_hook, extra_env=extra)
 
 
 def raison_block(out):
@@ -1038,6 +1058,78 @@ def controle_g4p_08(ctx, script):
 
 
 # =================================================================================================
+# P461-D-04 / P461-D-04a (46.1-09) : compteur propre du repli SubagentStop, un seul blocage par agent_id (R-G4P-11, R-G4P-12)
+# =================================================================================================
+def lignes_etat(lab):
+    """Lignes de `<lab>/.planning/g4p-etat.log` (None : le fichier n'existe pas)."""
+    chemin = os.path.join(lab, ".planning", "g4p-etat.log")
+    if not os.path.exists(chemin):
+        return None
+    return [l for l in open(chemin, encoding="utf-8").read().split("\n") if l]
+
+
+def etat_du_couple(lab, agent, etat):
+    """Nombre de lignes de l'état qui portent le couple (session de la suite, `agent`) et l'état `etat`."""
+    return len([l for l in (lignes_etat(lab) or []) if "  agent=%s  etat=%s" % (agent, etat) in l and "  session=sess-test  " in l])
+
+
+def raisons_journal(cache, motif):
+    """Lignes du journal d'observation dont la raison (décodée) porte `motif`."""
+    sortie = []
+    for l in lignes_journal(cache):
+        morceaux = [c for c in l.split("  ") if c.startswith("raison=")]
+        if morceaux and motif in urllib.parse.unquote(morceaux[0]):
+            sortie.append(urllib.parse.unquote(morceaux[0]))
+    return sortie
+
+
+def controle_g4p_11(ctx, script):
+    """Compteur (copie armée, producteur doté de Bash, rapport sans sortie brute) : le PREMIER arrêt d'un `agent_id` A est bloqué (`decision: block`, code 0)
+    et inscrit `etat=bloque` pour (session, A) dans `.planning/g4p-etat.log` ; le SECOND arrêt de A passe (stdout vide, code 0), l'état ne change pas et UNE
+    ligne d'observation `contournement-plafond` est inscrite ; un autre `agent_id` B est bloqué à son propre premier arrêt ; copie observe : une ligne
+    d'observation `gate=G4P` par arrêt et AUCUN fichier d'état."""
+    d = ctx.copie_forcee(_dossier(ctx, script), "armed")
+    lab = fabriquer_lab(ctx, "g4p-11")
+    cache = dossier_neuf(ctx, "cache-g4p-11")
+    A, B = "agent-g4p11-a", "agent-g4p11-b"
+    fautes = []
+    rc, out, err = jouer_stop(ctx, d, lab, "producteur-bash", RAPPORT_SANS_PREUVE, cache=cache, agent_id=A)
+    if rc != 0 or classer(rc, out) != "block" or err:
+        fautes.append("1er arrêt de A : block en code 0 attendu — obtenu rc=%d %s %s" % (rc, classer(rc, out), court(out)))
+    if etat_du_couple(lab, A, "bloque") != 1:
+        fautes.append("entrée bloque inscrite : une ligne etat=bloque pour (sess-test, A) attendue — obtenu %s" % ("fichier absent" if lignes_etat(lab) is None else lignes_etat(lab)))
+    avant = lignes_etat(lab)
+    rc, out, err = jouer_stop(ctx, d, lab, "producteur-bash", RAPPORT_SANS_PREUVE, cache=cache, agent_id=A)
+    if rc != 0 or out != b"" or err:
+        fautes.append("2e arrêt de A : passage (stdout vide, code 0) attendu — obtenu rc=%d %s %s" % (rc, classer(rc, out), court(out)))
+    plafond = raisons_journal(cache, "contournement-plafond")
+    if len(plafond) != 1 or "second arrêt du même agent_id" not in plafond[0]:
+        fautes.append("une ligne contournement-plafond (second arrêt du même agent_id) attendue — obtenu %d : %s" % (len(plafond), plafond))
+    if lignes_etat(lab) != avant:
+        fautes.append("le second arrêt ne change pas l'état — obtenu %s" % lignes_etat(lab))
+    rc, out, err = jouer_stop(ctx, d, lab, "producteur-bash", RAPPORT_SANS_PREUVE, cache=cache, agent_id=B)
+    if rc != 0 or classer(rc, out) != "block" or err:
+        fautes.append("1er arrêt de B (autre agent_id) : block attendu — obtenu rc=%d %s %s" % (rc, classer(rc, out), court(out)))
+    if etat_du_couple(lab, B, "bloque") != 1 or etat_du_couple(lab, A, "bloque") != 1:
+        fautes.append("une ligne etat=bloque par agent_id attendue — obtenu %s" % lignes_etat(lab))
+    o = ctx.copie_forcee(_dossier(ctx, script), "observe")
+    lab_o = fabriquer_lab(ctx, "g4p-11-observe")
+    cache_o = dossier_neuf(ctx, "cache-g4p-11-observe")
+    for n in (1, 2):
+        rc, out, err = jouer_stop(ctx, o, lab_o, "producteur-bash", RAPPORT_SANS_PREUVE, cache=cache_o, agent_id=A)
+        if rc != 0 or out != b"" or err:
+            fautes.append("copie observe, arrêt %d : stdout vide attendu — obtenu rc=%d %s" % (n, rc, court(out)))
+    lignes = [l for l in lignes_journal(cache_o) if "  gate=G4P  " in l]
+    if len(lignes) != 2 or raisons_journal(cache_o, "contournement-plafond"):
+        fautes.append("copie observe : une ligne gate=G4P par arrêt (2), aucune ligne contournement-plafond — obtenu %d, plafond %s" % (len(lignes), raisons_journal(cache_o, "contournement-plafond")))
+    if lignes_etat(lab_o) is not None:
+        fautes.append("copie observe : aucun fichier d'état attendu — obtenu %s" % lignes_etat(lab_o))
+    return (not fautes), ("; ".join(fautes[:4]) if fautes else
+                          "armée : 1er arrêt de A bloqué et inscrit etat=bloque, 2e arrêt de A passé (stdout vide, état inchangé, UNE ligne contournement-plafond), B bloqué à son "
+                          "propre premier arrêt ; observe : une ligne gate=G4P par arrêt, aucun fichier d'état")
+
+
+# =================================================================================================
 # P461-D-03 / P461-D-03a (46.1-07) : lab du cwd OU du projet de session pour SubagentHandback et SubagentStop (R-G4P-10)
 # =================================================================================================
 _N_ID_A3 = [0]
@@ -1316,7 +1408,8 @@ def sec_stop(ctx):
             ("R-G4P-07", controle_g4p_07, "erreur interne : armée refuse, observe observe"),
             ("R-G4P-08", controle_g4p_08, "lab dev : octet vide"),
             ("R-G4P-09", controle_g4p_09, "P461-D-02 : jugé dès l'ambiguïté, union des portées, incomplétude, exclusions, absence"),
-            ("R-G4P-10", controle_g4p_10, "P461-D-03 : lab du cwd OU du projet pour SubagentHandback et SubagentStop")):
+            ("R-G4P-10", controle_g4p_10, "P461-D-03 : lab du cwd OU du projet pour SubagentHandback et SubagentStop"),
+            ("R-G4P-11", controle_g4p_11, "P461-D-04 : un seul blocage par agent_id, passage tracé")):
         bon, detail = original_de(ctx, ident, ctrl)
         ok(ident + " " + titre + " : " + detail) if bon else ko(ident, titre, "conforme", detail)
     bon, detail = original_de(ctx, "R-G4P-14", controle_g4p_14)
@@ -1360,6 +1453,10 @@ def sec_mutants_stop(ctx):
     tuer(ctx, "G4P-UNION-LABS", "# a3-union-labs", "agents = [jugement] if jugement is not None else []  # a3-union-labs", "R-G4P-10", controle_g4p_10)
     tuer(ctx, "G4P-CWD-PROCESSUS", "# a3-cwd-payload",
          "racine_cwd = racine_lab(cwd_payload if cwd_payload is not None else os.getcwd())  # a3-cwd-payload", "R-G4P-10", controle_g4p_10)
+    # P461-D-04 (46.1-09) : un mutant par règle du compteur, chacun sur la ligne de son marqueur `# g4p-*`.
+    tuer(ctx, "G4P-COMPTEUR", "# g4p-compteur", "if False:  # g4p-compteur", "R-G4P-11", controle_g4p_11)
+    tuer(ctx, "G4P-ETAT-ECRITURE", "# g4p-etat-ecriture", "pass  # g4p-etat-ecriture", "R-G4P-11", controle_g4p_11)
+    tuer(ctx, "G4P-PLAFOND-TRACE", "# g4p-plafond-trace", "pass  # g4p-plafond-trace", "R-G4P-11", controle_g4p_11)
     tuer(ctx, "G4P-CODE2", "                sortie_blocage_subagent(raisons)", "sortie_blocage_subagent(raisons); os._exit(2)", "R-G4P-04", controle_g4p_04)
     # Adhésion forcée vraie : la sortie silencieuse d'un lab non adhérent retirée (la commande rejouée n'a pas son pré-filtre, `cmd_np`)
     tuer(ctx, "G4P-ADHESION", "sys.exit(0)  # non-adherent", "pass", "R-G4P-08", controle_g4p_08)

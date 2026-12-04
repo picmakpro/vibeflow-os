@@ -3527,6 +3527,133 @@ def juges_diagnostic(racine):
     sys.stdout.write(json.dumps(verifier_juges(racine), ensure_ascii=False) + "\n")
 
 
+# --- État du compteur de G4′ (46.1-09 ; P461-D-04, P461-D-04a) ---------------------------------------------------------------
+# Le repli SubagentStop de G4′ tient son PROPRE compteur par (session_id, agent_id), car le plafond natif de huit continuations repart à zéro à
+# chaque outil. Un seul blocage par couple ; un agent jugé au hand-back n'est jamais rejugé à l'arrêt. L'état est `<lab>/.planning/g4p-etat.log`,
+# une ligne par fait : `<horodatage ISO UTC>  session=<jeton>  agent=<jeton>  etat=<bloque|juge-handback>` (jetons de `_jeton_journal`). Lecture,
+# décision et remplacement se font sous UN verrou exclusif pris sur le `config.json` voisin (stable, jamais remplacé : le verrou d'un fichier qu'on
+# remplace ne verrouille plus rien), ouvert sans suivre de lien ; l'écriture est un remplacement atomique (temporaire `O_EXCL`, 0600, `os.replace`).
+# Lecture bornée en octets, état borné en entrées (les plus anciennes évincées, tracées). Aucune erreur d'état ne change la décision : elle est tracée.
+NOM_ETAT_G4P = "g4p-etat.log"
+BORNE_ENTREES_ETAT_G4P = 256
+BORNE_LECTURE_ETAT_G4P = 65536
+LIGNE_ETAT_G4P_RE = re.compile(r"^(\S+)  session=(\S+)  agent=(\S+)  etat=(bloque|juge-handback)$")
+
+
+def verrou_etat_g4p(racine):
+    """Descripteur du verrou de l'état : `<racine>/.planning/config.json` ouvert en lecture seule SANS suivre de lien (`O_NOFOLLOW`), régulier (`fstat`),
+    verrou exclusif posé quand `fcntl` existe. Un `.planning` en lien, un `config.json` absent, en lien ou irrégulier : exception (l'appelant la trace).
+    Fermer le descripteur relâche le verrou."""
+    planning = os.path.join(racine, NOM_PLANNING)
+    if os.path.islink(planning):
+        raise OSError("planning en lien : aucun état")
+    descripteur = os.open(os.path.join(planning, NOM_CONFIG), os.O_RDONLY | SANS_SUIVI_DE_LIEN | SANS_BLOCAGE)
+    try:
+        if not stat.S_ISREG(os.fstat(descripteur).st_mode):
+            raise OSError("verrou de l'état : fichier irrégulier")
+        if fcntl is not None:
+            fcntl.flock(descripteur, fcntl.LOCK_EX)  # g4p-etat-verrou
+    except BaseException:
+        os.close(descripteur)
+        raise
+    return descripteur
+
+
+def lire_etat_g4p(racine):
+    """Entrées `(horodatage, session, agent, etat)` du fichier d'état, anciennes d'abord. À appeler SOUS le verrou. Fichier absent, ou qui n'est pas régulier
+    (lien, dossier, tube : jamais suivi, jamais ouvert), ou de plus de BORNE_LECTURE_ETAT_G4P octets : état vide (il sera remplacé). Une ligne qui ne se lit
+    pas (troncature, corruption) est ignorée."""
+    chemin = os.path.join(racine, NOM_PLANNING, NOM_ETAT_G4P)
+    try:
+        if not stat.S_ISREG(os.lstat(chemin).st_mode):
+            return []
+    except FileNotFoundError:
+        return []
+    with os.fdopen(os.open(chemin, os.O_RDONLY | SANS_SUIVI_DE_LIEN | SANS_BLOCAGE), "rb") as fh:
+        if not stat.S_ISREG(os.fstat(fh.fileno()).st_mode):
+            return []
+        octets = fh.read(BORNE_LECTURE_ETAT_G4P + 1)
+    if len(octets) > BORNE_LECTURE_ETAT_G4P:  # g4p-etat-lecture
+        return []
+    entrees = []
+    for ligne in octets.decode("utf-8", "replace").split("\n"):
+        lue = LIGNE_ETAT_G4P_RE.match(ligne)
+        if lue:
+            entrees.append(lue.groups())
+    return entrees
+
+
+def ecrire_etat_g4p(racine, entrees):
+    """Remplace le fichier d'état par `entrees` (au plus BORNE_ENTREES_ETAT_G4P, les plus anciennes évincées ; jamais plus de BORNE_LECTURE_ETAT_G4P octets).
+    À appeler SOUS le verrou. Fichier temporaire du même dossier (`O_EXCL`, sans suivre de lien, 0600) puis `os.replace` : jamais d'écriture à travers un lien.
+    Rend le nombre d'entrées évincées."""
+    planning = os.path.join(racine, NOM_PLANNING)
+    if os.path.islink(planning):
+        raise OSError("planning en lien : aucun état")
+    evincees = 0
+    if len(entrees) > BORNE_ENTREES_ETAT_G4P:  # g4p-etat-borne
+        evincees = len(entrees) - BORNE_ENTREES_ETAT_G4P
+        entrees = entrees[evincees:]
+    lignes = ["%s  session=%s  agent=%s  etat=%s\n" % entree for entree in entrees]
+    while len(lignes) > 1 and sum(len(ligne.encode("utf-8")) for ligne in lignes) > BORNE_LECTURE_ETAT_G4P:
+        lignes.pop(0)
+        evincees += 1
+    chemin = os.path.join(planning, NOM_ETAT_G4P)
+    temporaire = os.path.join(planning, NOM_ETAT_G4P + ".%d.tmp" % os.getpid())
+    try:
+        descripteur = os.open(temporaire, os.O_WRONLY | os.O_CREAT | os.O_EXCL | SANS_SUIVI_DE_LIEN, 0o600)
+        with os.fdopen(descripteur, "wb") as fh:
+            fh.write("".join(lignes).encode("utf-8"))
+        os.replace(temporaire, chemin)  # g4p-etat-ecriture
+    finally:
+        try:
+            os.unlink(temporaire)
+        except OSError:
+            pass
+    return evincees
+
+
+def etat_g4p(contexte, etat, ajouter, jugees):
+    """Sous UN verrou : vrai si une entrée du couple (session_id, agent_id) du payload porte l'un des états `jugees` ; sinon, si `ajouter`, inscrit
+    `etat` pour le couple (éviction au-delà de la borne, tracée) et rend faux. Lève sur toute erreur d'état (l'appelant, `etat_g4p_protege`, la trace)."""
+    racine, payload = contexte["racine"], contexte["payload"]
+    session, agent = _jeton_journal(payload.get("session_id"), "-"), _jeton_journal(payload.get("agent_id"), "-")
+    descripteur = verrou_etat_g4p(racine)
+    try:
+        entrees = lire_etat_g4p(racine)
+        if any(e[1] == session and e[2] == agent and e[3] in jugees for e in entrees):
+            return True
+        if ajouter:
+            entrees.append((time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), session, agent, etat))
+            evincees = ecrire_etat_g4p(racine, entrees)
+            if evincees:
+                observer(Verdict("G4P", None, "eviction-etat-g4p : %d entrée(s)" % evincees), contexte)  # g4p-etat-eviction
+        return False
+    finally:
+        os.close(descripteur)
+
+
+def etat_g4p_protege(contexte, etat, ajouter, jugees):
+    """`etat_g4p` sans exception : une erreur d'état est TRACÉE (ligne d'observation, jamais le contenu) et rend None ; elle ne change jamais la décision
+    de l'appelant."""
+    try:
+        return etat_g4p(contexte, etat, ajouter, jugees)
+    except Exception as exc:
+        observer(Verdict("G4P", None, "erreur-etat-g4p : " + type(exc).__name__), contexte)
+        return None
+
+
+def agent_suivi_g4p(payload):
+    """Vrai si le payload porte un `agent_id` : seul un agent identifié a un compteur (jamais le fil principal, jamais l'identifiant vide)."""
+    agent_id = payload.get("agent_id")
+    return isinstance(agent_id, str) and agent_id != ""
+
+
+def tracer_plafond_g4p(contexte, motif):
+    """Le passage qui suit un blocage déjà rendu laisse une ligne d'observation (même en G4P armé : c'est une trace, pas un refus)."""
+    observer(Verdict("G4P", "agents/" + str(contexte["payload"].get("agent_type")), "contournement-plafond : " + motif), contexte)  # g4p-plafond-trace
+
+
 # --- Modes par événement (Phase 46, P46-D-09, P46-D-10) ----------------------------------------------------------------
 # Chaque mode reçoit le contexte du lab adhérent. Seul SubagentStop REFUSE (il rend ses raisons de blocage à `main`, qui émet la décision
 # `block`, code 0) ; SessionStart, CwdChanged et FileChanged ne refusent JAMAIS. Les modes de D1 (46-07) ne rendent rien : SessionStart et
@@ -3540,8 +3667,14 @@ def mode_subagent_stop(contexte):
     if contexte["payload"].get("permission_mode") == "auto":  # g4p-auto
         return None
     suivi = dict(contexte, outil=EVT_SUBAGENT_STOP)
+    compte = TABLE_ARMEMENT.get("G4P") == "armed" and agent_suivi_g4p(contexte["payload"])  # compteur (46.1-09, P461-D-04) : G4P armé et agent identifié seulement
     refus, _citations = decider(evaluer_protege("G4P", evaluer_g4p, suivi), suivi)
     if refus:
+        if compte:
+            deja = etat_g4p_protege(suivi, "bloque", True, ("bloque",))
+            if deja:  # g4p-compteur
+                tracer_plafond_g4p(suivi, "second arrêt du même agent_id")
+                return None
         return refus
     return None  # evt-mode-subagentstop
 
