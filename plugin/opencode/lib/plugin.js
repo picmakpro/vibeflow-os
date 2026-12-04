@@ -1,5 +1,5 @@
 // Composition UNIQUE du plugin V2 (P91-D-01 à P91-D-17). Ordre retenu : les gardes (`execute.before`) et l'environnement des
-// shells sont posés AVANT tout enregistrement d'artefact, puis le contexte, la fin de tour, enfin les transforms : une
+// shells sont posés AVANT tout enregistrement d'artefact, puis le filtre NUL (`execute.after`), le contexte, la fin de tour, enfin les transforms : une
 // erreur d'enregistrement ou une table illisible ne désarme jamais les gardes (une table illisible refuse tout outil).
 // Sous V1 / < 2.4 / version absente : rien n'est posé (P91-D-03). Lecture retenue de la tension « aucun hook posé » /
 // « laissé en note de contexte » : aucun crochet DE PONT n'est posé, le seul geste est le message de refus (console +
@@ -13,6 +13,7 @@ import { createSessionIndex, resolveIndexDir } from "./session-index.js";
 import { installPretool } from "./pretool.js";
 import { parseAllowList } from "./tool-policy.js";
 import { installShellEnv } from "./shell-env.js";
+import { installSanitize } from "./sanitize.js";
 import { createSessionStart } from "./session-start.js";
 import { installContext } from "./context.js";
 import { installIdle } from "./idle.js";
@@ -94,6 +95,14 @@ export async function setup(ctx, deps = {}) {
     if (!r.installed) declare("[vf-bridge] crochet shell non posé : VF_SESSIONS_DIR absent, driver-lock.sh refusera acquire et takeover.");
   } catch (err) {
     declare(`[vf-bridge] crochet shell non posé : ${err.message}`);
+  }
+
+  // 2b. purge de l'octet NUL des sorties d'outil (F3, OC-D-25 c) — isolée : ce n'est pas une garde
+  try {
+    const r = await installSanitize(ctx);
+    if (!r.installed) declare("[vf-bridge] filtre NUL non posé : ctx.tool.hook indisponible.");
+  } catch (err) {
+    declare(`[vf-bridge] filtre NUL non posé : ${err.message}`);
   }
 
   // 3. contexte de démarrage, mémoire d'agent, racine du plugin
