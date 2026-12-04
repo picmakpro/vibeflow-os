@@ -13,7 +13,7 @@ const env = process.env;
 const out = (o) => process.stdout.write(`${JSON.stringify(o)}\n`);
 if (env.FAKE_OC_LOG) appendFileSync(env.FAKE_OC_LOG, `${JSON.stringify(argv)}\n`);
 // FAKE_OC_ENVLOG : l'environnement reçu par un `run` (noms, HOME, variable de clé) — vérifie la réduction d'environnement de la sonde.
-if (env.FAKE_OC_ENVLOG && argv[0] === 'run') appendFileSync(env.FAKE_OC_ENVLOG, `${JSON.stringify({ keys: Object.keys(env).sort(), HOME: env.HOME, XDG_CONFIG_HOME: env.XDG_CONFIG_HOME, VENICE_API_KEY: env.VENICE_API_KEY })}\n`);
+if (env.FAKE_OC_ENVLOG && argv[0] === 'run') appendFileSync(env.FAKE_OC_ENVLOG, `${JSON.stringify({ keys: Object.keys(env).sort(), HOME: env.HOME, XDG_CONFIG_HOME: env.XDG_CONFIG_HOME, cle_fournisseur: env.VENICE_API_KEY })}\n`);
 
 if (argv[0] === 'models') {
   process.stdout.write(`${env.FAKE_OC_MODELS ?? 'opencode/deepseek-v4.1-flash-free\nvenice/deepseek-v4-1-flash-1017\nvenice/z-ai-glm-5-3-flash'}\n`);

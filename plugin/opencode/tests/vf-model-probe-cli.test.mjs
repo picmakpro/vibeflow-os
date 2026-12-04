@@ -215,7 +215,7 @@ test('E environnement de l\'opencode sondé réduit : PATH, HOME et XDG isolés,
     assert.ok(envs.length >= 1, 'le bouchon a reçu au moins un run');
     for (const e of envs) {
       assert.ok(e.keys.includes('PATH'));
-      assert.equal(e.VENICE_API_KEY, 'dummy', 'la variable du fournisseur sondé est transmise');
+      assert.equal(e.cle_fournisseur, 'dummy', 'la variable du fournisseur sondé est transmise');
       for (const k of ['OPENAI_API_KEY', 'MA_VARIABLE_SECRETE']) assert.ok(!e.keys.includes(k), `${k} ne doit pas atteindre l'opencode sondé`);
       assert.notEqual(e.HOME, process.env.HOME);
       assert.notEqual(e.XDG_CONFIG_HOME, '/chemin/reel');
