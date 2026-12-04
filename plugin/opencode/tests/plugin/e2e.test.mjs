@@ -2,7 +2,7 @@
 import test, { mock } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { MEMOIRE, boot, makeLab } from "./helpers/e2e-env.mjs";
@@ -14,6 +14,7 @@ import { childTestEnv, pluginRoot } from "./helpers/mutate.mjs";
 import { makePaths } from "../../lib/paths.js";
 import { resolveIndexDir } from "../../lib/session-index.js";
 
+const resolveGitCommon = (lab) => realpathSync(path.resolve(lab, spawnSync("git", ["-C", lab, "rev-parse", "--git-common-dir"], { encoding: "utf8" }).stdout.trim()));
 const skip = hasPython() ? false : "python3 absent : gardes réelles non jouées";
 const real = makePaths(pluginRoot());
 const countMd = (d) => readdirSync(d).filter((f) => f.endsWith(".md")).length;
@@ -182,5 +183,26 @@ test("table valide mais sans entrée pretool : traitée comme illisible, tout ou
     writeFileSync(f, JSON.stringify(t));
     const b = await boot({ paths: { ...real, bridgeTable: f } });
     await assert.rejects(fireExec(b, "glob", { pattern: "**" }, "CA"), (e) => e.message.startsWith("VF-GARDE [vf-bridge] "));
+  } finally { spy.mock.restore(); }
+});
+
+test("index de sessions indisponible (dossier ouvert à tous) : le pont REFUSE chaque geste et le dit (mutant N8)", { skip }, async () => {
+  const spy = quiet();
+  try {
+    const lab = makeLab();
+    const dir = path.join(lab, ".opencode", "vf-sessions");
+    mkdirSync(dir, { recursive: true });
+    chmodSync(dir, 0o777);
+    // lab git : l'index vit sous le dossier git commun ; on y pose le dossier ouvert
+    const common = resolveGitCommon(lab);
+    const gdir = path.join(common, "vf-opencode", "sessions");
+    mkdirSync(gdir, { recursive: true });
+    chmodSync(gdir, 0o777);
+    const b = await boot({ lab });
+    assert.ok(b.rec.hooks["tool:execute.before"], "les gardes sont posées malgré l'index indisponible");
+    for (const [tool, input] of [["glob", { pattern: "**" }], ["write", { path: "a.txt", content: "x" }], ["shell", { command: "ls" }]]) {
+      await assert.rejects(fireExec(b, tool, input, "CA"), (e) => e.name === "GuardRefusal" && e.kind === "internal" && e.message.includes("index de sessions"), tool);
+    }
+    assert.equal(existsSync(path.join(lab, "a.txt")), false);
   } finally { spy.mock.restore(); }
 });
