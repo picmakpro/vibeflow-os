@@ -1,0 +1,197 @@
+{
+  "nodes": [
+    {
+      "id": "jalon1-r2",
+      "step": "jalon 1 rejoué sur 3f6e4c9a (toutes --contre-base, 202 suites)",
+      "stage": "",
+      "deps": [],
+      "scope": [],
+      "status": "done"
+    },
+    {
+      "id": "ckpt-g4-question",
+      "step": "CKPT-G4 : écart code-diverge, question à Willy",
+      "stage": "",
+      "deps": [],
+      "scope": [],
+      "status": "done"
+    },
+    {
+      "id": "exec-05",
+      "step": "46.1-05 : rejeu 5b + re-mesure (0)-(7) + armement G4 (suspendu au repos des labs, P461-HEAD-D-02)",
+      "stage": "",
+      "deps": [
+        "jalon1-r2",
+        "ckpt-g4-question",
+        "repos-5b"
+      ],
+      "scope": [
+        "plugin/planning-core/scripts/planning-hook.sh",
+        "plugin/planning-core/scripts/tests/test-planning-gates.sh",
+        "plugin/planning-core/references/modele-cycles.md"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "exec-06",
+      "step": "46.1-06",
+      "stage": "",
+      "deps": [
+        "ckpt-g4-question"
+      ],
+      "scope": [],
+      "status": "done"
+    },
+    {
+      "id": "exec-15",
+      "step": "46.1-15",
+      "stage": "",
+      "deps": [
+        "exec-06"
+      ],
+      "scope": [],
+      "status": "done"
+    },
+    {
+      "id": "exec-07",
+      "step": "46.1-07",
+      "stage": "",
+      "deps": [
+        "exec-15"
+      ],
+      "scope": [],
+      "status": "done"
+    },
+    {
+      "id": "exec-08",
+      "step": "46.1-08",
+      "stage": "",
+      "deps": [
+        "exec-07"
+      ],
+      "scope": [],
+      "status": "ready"
+    },
+    {
+      "id": "exec-09",
+      "step": "46.1-09",
+      "stage": "",
+      "deps": [
+        "exec-08"
+      ],
+      "scope": [],
+      "status": "blocked"
+    },
+    {
+      "id": "exec-16",
+      "step": "46.1-16",
+      "stage": "",
+      "deps": [
+        "exec-09"
+      ],
+      "scope": [],
+      "status": "blocked"
+    },
+    {
+      "id": "exec-10",
+      "step": "46.1-10",
+      "stage": "",
+      "deps": [
+        "exec-16"
+      ],
+      "scope": [],
+      "status": "blocked"
+    },
+    {
+      "id": "revue-6",
+      "step": "revue jointure 06-10",
+      "stage": "",
+      "deps": [
+        "exec-10"
+      ],
+      "scope": [],
+      "status": "blocked"
+    },
+    {
+      "id": "audit-6",
+      "step": "audit jointure 06-10",
+      "stage": "",
+      "deps": [
+        "exec-10"
+      ],
+      "scope": [],
+      "status": "blocked"
+    },
+    {
+      "id": "nonreg-6",
+      "step": "jalon 2 (manager)",
+      "stage": "",
+      "deps": [
+        "exec-10"
+      ],
+      "scope": [],
+      "status": "blocked"
+    },
+    {
+      "id": "exec-11",
+      "step": "46.1-11 rejeu réel 6 (checkpoint)",
+      "stage": "",
+      "deps": [
+        "revue-6",
+        "audit-6",
+        "nonreg-6"
+      ],
+      "scope": [],
+      "status": "blocked"
+    },
+    {
+      "id": "exec-12",
+      "step": "46.1-12 armement G4′ (checkpoint)",
+      "stage": "",
+      "deps": [
+        "exec-11",
+        "exec-05"
+      ],
+      "scope": [],
+      "status": "blocked"
+    },
+    {
+      "id": "exec-13",
+      "step": "46.1-13 clôture",
+      "stage": "",
+      "deps": [
+        "exec-12"
+      ],
+      "scope": [],
+      "status": "blocked"
+    },
+    {
+      "id": "final",
+      "step": "revue/audit/verif/jalon 3",
+      "stage": "",
+      "deps": [
+        "exec-13"
+      ],
+      "scope": [],
+      "status": "blocked"
+    },
+    {
+      "id": "docs",
+      "step": "hygiène documentaire",
+      "stage": "",
+      "deps": [
+        "final"
+      ],
+      "scope": [],
+      "status": "blocked"
+    },
+    {
+      "id": "repos-5b",
+      "step": "repos des deux labs atteint (sonde passive à chaque fin de plan)",
+      "stage": "",
+      "deps": [],
+      "scope": [],
+      "status": "running"
+    }
+  ]
+}
