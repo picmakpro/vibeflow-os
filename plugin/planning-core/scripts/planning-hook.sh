@@ -3737,24 +3737,23 @@ def main():
         # longue lève ici et part dans la décision dans le doute sur son nom décodé. Un lab est adhérent dès que l'UNE des formes y tombe.
         cwd_brut = payload.get("cwd")  # a3-cwd-brut : lu AVANT `cible_de`, qui remplace un cwd trop long irréductible par le cwd du processus
         ecrit, cwd, variantes = cible_de(payload, sys.argv[3] if len(sys.argv) > 3 else "")
-        extra_g4p = {}  # racines des agents et repli de G4′ (SubagentHandback et SubagentStop seulement, P461-D-03)
+        extra_g4p = {}  # racines des agents de G4′ (SubagentHandback et SubagentStop seulement, P461-D-03)
         sans_chemin = evenement == EVT_SUBAGENT_STOP or (evenement == EVT_PRETOOLUSE and payload.get("tool_name") == OUTIL_HANDBACK and ecrit is None)  # a3-evenements
         if sans_chemin:
             # Aucun chemin écrit : deux labs candidats, celui du cwd du payload et celui du projet de session (argument 5) ; le cwd du processus n'en est jamais un.
             depart = None
             racine, racines_agents, repli = labs_g4p(cwd_brut, sys.argv[5] if len(sys.argv) > 5 else "")
-            adherent = racine is not None
-            autres = []
             extra_g4p = {"racines_agents": racines_agents, "repli": repli}
+            variantes = []
         else:
             depart = depart_evenement(payload, evenement, cwd, ecrit)  # racine-depart evt-depart
             racine = racine_lab(depart)
-            adherent = racine is not None and verifier_adhesion(os.path.join(racine, ".planning"))["adherente"]
-            autres = []  # formes supplémentaires (N3-01) qui tombent, elles, dans un lab adhérent : (chemin écrit, racine du lab)
-            for forme in variantes:
-                racine_forme = racine_lab(forme)
-                if racine_forme is not None and verifier_adhesion(os.path.join(racine_forme, ".planning"))["adherente"]:
-                    autres.append((forme, racine_forme))
+        adherent = racine is not None and verifier_adhesion(os.path.join(racine, ".planning"))["adherente"]
+        autres = []  # formes supplémentaires (N3-01) qui tombent, elles, dans un lab adhérent : (chemin écrit, racine du lab)
+        for forme in variantes:
+            racine_forme = racine_lab(forme)
+            if racine_forme is not None and verifier_adhesion(os.path.join(racine_forme, ".planning"))["adherente"]:
+                autres.append((forme, racine_forme))
     except AdhesionIndeterminee:  # adhesion-inconnue
         sys.exit(3 if evenement == EVT_PRETOOLUSE else 0)
     except BaseException as exc_doute:  # phase-a-doute
