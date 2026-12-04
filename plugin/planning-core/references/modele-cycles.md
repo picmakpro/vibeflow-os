@@ -1107,6 +1107,25 @@ plus rapide que sans pré-filtre sur les huit séries : médiane de 36,1 à 48,2
 synthétique, elle est plus lente sur les huit séries (le pré-filtre diffère puis le cœur travaille) : écart de médiane de 5,5 à 29,1 ms.
 `FileChanged` hors adhésion n'est pas mesuré : le watcher ne démarre pas (aucun `watchPaths` rendu), preuve par R-INST-DEV-03.
 
+Depuis 46.1-08 (P461-D-03b), pour un payload SubagentStop ou SubagentHandback (JSON compact, comme la couche shell), le pré-filtre lit aussi
+`CLAUDE_PROJECT_DIR` : absolu, il est traité comme le cwd du processus (le pré-filtre diffère dès que ce lab pourrait être adhérent) ; vide,
+absent ou relatif, il est ignoré, comme le cœur l'ignore ; tout autre événement est inchangé. Un SubagentStop dont le cwd est un lab dev mais
+dont le projet de session est un lab adhérent atteint donc le cœur et y est jugé (G4′, A3). Coût mesuré de cette commande (relevé de phase
+`46.1-COUT-COMMANDE.md`, P461-D-03b, commit mesuré `f5f44752`, informatif : aucun seuil n'en est tiré ; une passe, six séries, 40 rejeux
+entrelacés par série, médiane / p90 en ms, **machine à charge 27 à 46**, seules les comparaisons au sein d'une ligne sont fiables) :
+
+| Lieu | Événement | Commande complète | Sans pré-filtre |
+|---|---|---|---|
+| 1 : cwd ce dépôt, projet ce dépôt (dev) | SubagentStop | 82,5 / 107,6 | 1412,4 / 1808,0 |
+| 1 : cwd ce dépôt, projet ce dépôt (dev) | SubagentHandback | 87,0 / 134,5 | 1423,6 / 2001,8 |
+| 2 : cwd ce dépôt, projet lab adhérent | SubagentStop | 1266,4 / 1448,4 | 1026,6 / 1456,9 |
+| 2 : cwd ce dépôt, projet lab adhérent | SubagentHandback | 987,2 / 1344,8 | 913,4 / 1215,6 |
+| 3 : lab adhérent (cwd et projet) | SubagentStop | 835,5 / 1124,7 | 673,2 / 1064,9 |
+| 3 : lab adhérent (cwd et projet) | SubagentHandback | 749,4 / 1151,8 | 728,5 / 1081,7 |
+
+Dans le lieu 1 (aucun lab adhérent) la commande complète court-circuite avant le script et avant `python3`, projet lu ; dans les lieux 2 et 3
+le pré-filtre diffère puis le cœur travaille.
+
 ### Table d'armement livrée
 
 L'état de chaque gate vit **dans le code livré** (une constante `ARMEMENT_<gate>` par gate dans
