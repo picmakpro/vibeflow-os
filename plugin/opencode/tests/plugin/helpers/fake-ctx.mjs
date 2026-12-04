@@ -75,6 +75,8 @@ export function makeFakeCtx(opts = {}) {
       const key = `${prefix}:${name}`;
       rec.hooks[key] = cb;
       rec.order.push(key);
+      // `hookResult(clé)` : valeur rendue par l'enregistrement (promesse rejetée ou différée pour les tests d'`await`)
+      return opts.hookResult ? opts.hookResult(key) : undefined;
     };
   }
 

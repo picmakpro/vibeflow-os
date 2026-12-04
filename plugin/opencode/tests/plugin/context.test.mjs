@@ -50,7 +50,7 @@ const lines = (p) => readFileSync(p, "utf8").split("\n").filter(Boolean).length;
 
 test("racine : bloc de démarrage (ALPHA avant BETA) puis mémoire ; installé", async () => {
   const s = setup();
-  assert.deepEqual(s.install, { installed: true });
+  assert.deepEqual(await s.install, { installed: true });
   const t = await s.req("R");
   const start = startPart(t);
   assert.ok(start, "bloc de démarrage absent");
@@ -127,7 +127,7 @@ test("événement sans tableau system : retour sans lever", async () => {
   await assert.doesNotReject(() => s.req("R").then(() => s.rawFire({ sessionID: "R", agent: "vf-coder" })));
 });
 
-test("installContext sans racine de plugin : refus explicite", () => {
+test("installContext sans racine de plugin : refus explicite", async () => {
   const { ctx } = makeFakeCtx();
-  assert.throws(() => installContext(ctx, { roots: {}, index: {}, notes: createNotes(), sessionStart: {}, projectDir: "/x" }), TypeError);
+  await assert.rejects(() => installContext(ctx, { roots: {}, index: {}, notes: createNotes(), sessionStart: {}, projectDir: "/x" }), TypeError);
 });

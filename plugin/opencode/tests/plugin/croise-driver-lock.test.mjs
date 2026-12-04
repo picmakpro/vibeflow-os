@@ -14,7 +14,7 @@ import { repoRoot, pluginRoot, childTestEnv } from "./helpers/mutate.mjs";
 const lockScript = path.join(repoRoot(), "plugin/conductor/scripts/driver-lock.sh");
 
 async function shellEnvFor(sessionID, indexDir, fake) {
-  installShellEnv(fake.ctx, { indexDir, pluginRoot: pluginRoot() });
+  await installShellEnv(fake.ctx, { indexDir, pluginRoot: pluginRoot() });
   const ev = { command: "x", cwd: "/", timeout: 0, shell: "bash", env: {} };
   await fake.fire("shell:create.before", ev);
   const env = childTestEnv(ev.env);
@@ -33,7 +33,7 @@ test("petit-enfant → racine → index → shell → driver-lock.sh lit la raci
   assert.equal(root, "R");
   createSessionIndex(dir).write("C2", root);
   const ev = { command: "x", cwd: "/", timeout: 0, shell: "bash", env: {} };
-  installShellEnv(fake.ctx, { indexDir: dir, pluginRoot: pluginRoot() });
+  await installShellEnv(fake.ctx, { indexDir: dir, pluginRoot: pluginRoot() });
   await fake.fire("shell:create.before", ev);
   assert.equal(ev.env.VF_SESSIONS_DIR, dir);
   assert.equal(ev.env.VF_OPENCODE_ROOT, pluginRoot());

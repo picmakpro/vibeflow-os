@@ -14,12 +14,12 @@ export function rootLinePart(pluginRoot) {
   ].join("\n");
 }
 
-export function installContext(ctx, { roots, index, notes, sessionStart, projectDir, pluginRoot, paths, memoryAliases } = {}) {
+export async function installContext(ctx, { roots, index, notes, sessionStart, projectDir, pluginRoot, paths, memoryAliases } = {}) {
   const pRoot = pluginRoot ?? paths?.root;
   if (typeof pRoot !== "string" || pRoot === "") throw new TypeError("installContext : `pluginRoot` (ou `paths.root`) absent");
   const rootLine = rootLinePart(pRoot);
 
-  ctx.session.hook("context", async (event) => {
+  await ctx.session.hook("context", async (event) => {
     const system = event?.system;
     if (!Array.isArray(system)) return;
     const push = (text) => { if (typeof text === "string" && text !== "") system.push({ type: "text", text }); };

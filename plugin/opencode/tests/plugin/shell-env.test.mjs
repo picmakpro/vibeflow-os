@@ -7,7 +7,7 @@ import { pluginRoot, repoRoot, childTestEnv } from "./helpers/mutate.mjs";
 
 const fireWith = async (env) => {
   const f = makeFakeCtx({ version: "2.4.4" });
-  assert.deepEqual(installShellEnv(f.ctx, { indexDir: "/idx", pluginRoot: "/mod" }), { installed: true });
+  assert.deepEqual(await installShellEnv(f.ctx, { indexDir: "/idx", pluginRoot: "/mod" }), { installed: true });
   const ev = { command: "x", cwd: "/", timeout: 0, shell: "bash" };
   if (env !== undefined) ev.env = env;
   await f.fire("shell:create.before", ev);
@@ -31,16 +31,16 @@ test("env existant : clés conservées, variables posées, jamais VF_SESSION_ID"
   assert.equal("VF_SESSION_ID" in env, false);
 });
 
-test("sans pluginRoot : lève ; sans ctx.shell.hook : installed false", () => {
+test("sans pluginRoot : lève ; sans ctx.shell.hook : installed false", async () => {
   const f = makeFakeCtx({ version: "2.4.4" });
-  assert.throws(() => installShellEnv(f.ctx, { indexDir: "/idx" }), TypeError);
+  await assert.rejects(() => installShellEnv(f.ctx, { indexDir: "/idx" }), TypeError);
   const g = makeFakeCtx({ version: "2.4.4", noShellHook: true });
-  assert.deepEqual(installShellEnv(g.ctx, { indexDir: "/idx", pluginRoot: "/mod" }), { installed: false });
+  assert.deepEqual(await installShellEnv(g.ctx, { indexDir: "/idx", pluginRoot: "/mod" }), { installed: false });
 });
 
 test("un vrai shell lit $VF_OPENCODE_ROOT/dist/scripts/driver-lock.sh (chemin réécrit par la règle R5)", async () => {
   const f = makeFakeCtx({ version: "2.4.4" });
-  installShellEnv(f.ctx, { indexDir: "/idx", pluginRoot: pluginRoot() });
+  await installShellEnv(f.ctx, { indexDir: "/idx", pluginRoot: pluginRoot() });
   const ev = { command: "x", cwd: "/", timeout: 0, shell: "bash", env: {} };
   await f.fire("shell:create.before", ev);
   const r = spawnSync("bash", ["-c", 'test -f "$VF_OPENCODE_ROOT/dist/scripts/driver-lock.sh" && test -n "$VF_RUNTIME"'], { env: childTestEnv(ev.env) });

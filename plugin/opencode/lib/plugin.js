@@ -37,7 +37,10 @@ export async function setup(ctx, deps = {}) {
   }
 
   const projectDir = ctx.location?.directory ?? process.cwd();
-  const paths = deps.paths ?? makePaths(pluginRootFromUrl(import.meta.url));
+  // `deps.paths` est réservé aux tests (OC-D-24 f) : hors d'un processus de test (NODE_TEST_CONTEXT), il est IGNORÉ et dit —
+  // un appelant ne redirige pas les scripts de garde vers un autre dossier.
+  const testRun = typeof process.env.NODE_TEST_CONTEXT === "string" && process.env.NODE_TEST_CONTEXT !== "";
+  const paths = deps.paths && testRun ? deps.paths : makePaths(pluginRootFromUrl(import.meta.url));
   const options = ctx.options ?? {};
   const bash = options.bash ?? "bash";
   const notes = createNotes();
@@ -49,6 +52,8 @@ export async function setup(ctx, deps = {}) {
   // Liste explicite d'outils ouverts hors liste blanche (OC-D-24 a) : variable d'environnement du processus OpenCode.
   const allowTools = parseAllowList(process.env.VF_ALLOW_TOOLS);
   if (allowTools.size > 0) declare(`[vf-bridge] VF_ALLOW_TOOLS ouvre sans garde : ${[...allowTools].join(", ")} (limite déclarée).`);
+
+  if (deps.paths && !testRun) declare("[vf-bridge] option de test `deps.paths` ignorée hors d'un processus de test : dist/ du module installé utilisé.");
 
   let table = { entries: [] };
   let tableError;
@@ -85,7 +90,7 @@ export async function setup(ctx, deps = {}) {
 
   // 2. environnement des shells
   try {
-    const r = indexDir ? installShellEnv(ctx, { indexDir, pluginRoot: paths.root }) : { installed: false };
+    const r = indexDir ? await installShellEnv(ctx, { indexDir, pluginRoot: paths.root }) : { installed: false };
     if (!r.installed) declare("[vf-bridge] crochet shell non posé : VF_SESSIONS_DIR absent, driver-lock.sh refusera acquire et takeover.");
   } catch (err) {
     declare(`[vf-bridge] crochet shell non posé : ${err.message}`);
@@ -97,7 +102,7 @@ export async function setup(ctx, deps = {}) {
     const sessionStart = createSessionStart({
       entries: entriesFor(table, "sessionstart"), scriptsDir: paths.scriptsDir, bash, projectDir, pluginRoot: paths.root,
     });
-    installContext(ctx, { roots, index, notes, sessionStart, projectDir, pluginRoot: paths.root, paths, memoryAliases: options.memoryAliases });
+    await installContext(ctx, { roots, index, notes, sessionStart, projectDir, pluginRoot: paths.root, paths, memoryAliases: options.memoryAliases });
   } catch (err) {
     declare(`[vf-bridge] contexte de démarrage non posé : ${err.message}`);
   }
@@ -105,7 +110,7 @@ export async function setup(ctx, deps = {}) {
   // 4. gardes de fin de tour
   try {
     if (typeof ctx.session?.hook !== "function") throw new Error("ctx.session.hook indisponible");
-    installIdle(ctx, {
+    await installIdle(ctx, {
       entries: entriesFor(table, "stop"), scriptsDir: paths.scriptsDir, bash, projectDir, pluginRoot: paths.root,
       roots, notes, timeoutMs: options.guardTimeoutMs,
     });

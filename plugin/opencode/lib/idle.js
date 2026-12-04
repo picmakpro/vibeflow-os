@@ -6,13 +6,18 @@ import { existsSync } from "node:fs";
 import { resolveCommand } from "./paths.js";
 import { runScript as defaultRunScript, scriptEnv } from "./run-script.js";
 import { entriesFor } from "./bridge-table.js";
+import { capText } from "./notes.js";
+
+// Texte de violation plafonné (OC-D-24 f) : par garde, puis pour la relance entière.
+export const MAX_VIOLATION_CHARS = 1000;
+export const MAX_RELAUNCH_CHARS = 4000;
 
 export const RELAUNCH_HEADER =
   "[vf-garde-fin] Une garde de fin refuse de clore ce tour — la fin de tour n'est pas bloquée sous OpenCode ; une seule relance. Traite le point ci-dessous avant de rendre la main :";
 export const IDLE_UNAVAILABLE_NOTE =
   "[vf-bridge] `experimental.idle` indisponible sur cette version d'OpenCode : les gardes de fin `guard-planning-updated` et `guard-fin-de-geste` ne sont pas jouées (dégradation déclarée).";
 
-export function installIdle(
+export async function installIdle(
   ctx,
   { entries, scriptsDir, bash = "bash", projectDir, pluginRoot, roots, notes, runScript = defaultRunScript, timeoutMs = 15000 } = {},
 ) {
@@ -39,7 +44,7 @@ export function installIdle(
     }
     if (res.code === 2) {
       const msg = String(res.stderr ?? "").trim() || String(res.stdout ?? "").trim() || "violation sans message";
-      return { violation: `[${entry.script}] ${msg}` };
+      return { violation: capText(`[${entry.script}] ${msg}`, MAX_VIOLATION_CHARS) };
     }
     if (res.code === 0) {
       const out = String(res.stdout ?? "").trim();
@@ -82,7 +87,9 @@ export function installIdle(
     }
     try {
       if (event.sessionID !== root) return;
-      if (Array.isArray(event.background) && event.background.length > 0) return;
+      // Seules les tâches de FOND DE LA RACINE retiennent les gardes : un descendant encore en arrière-plan (entrée dont le
+      // sessionID n'est pas la racine) ne les empêche plus (OC-D-24 f).
+      if (Array.isArray(event.background) && event.background.some((entry) => entry?.sessionID === root)) return;
       if (launched.has(root)) return;
       if (running.has(root)) return;
       running.add(root);
@@ -93,7 +100,7 @@ export function installIdle(
         running.delete(root);
       }
       if (violations.length === 0) return;
-      const payload = { sessionID: root, text: `${RELAUNCH_HEADER}\n${violations.join("\n")}`, description: "vf-garde-fin" };
+      const payload = { sessionID: root, text: capText(`${RELAUNCH_HEADER}\n${violations.join("\n")}`, MAX_RELAUNCH_CHARS), description: "vf-garde-fin" };
       launched.add(root); // avant l'appel
       try {
         await ctx.session.synthetic(payload);
@@ -108,7 +115,7 @@ export function installIdle(
 
   try {
     if (typeof ctx?.session?.hook !== "function") throw new Error("session.hook absent");
-    ctx.session.hook("experimental.idle", handler);
+    await ctx.session.hook("experimental.idle", handler);
   } catch (err) {
     console.error(`${IDLE_UNAVAILABLE_NOTE} (${err?.message ?? err})`);
     notes.addGlobal(IDLE_UNAVAILABLE_NOTE);
