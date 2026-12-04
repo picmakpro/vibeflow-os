@@ -142,28 +142,28 @@ par défaut, et aucune clé ne passe par le dépôt.
 
 ### Recette réelle sur OpenCode (Phase 93)
 
-- [ ] **OCED-29**: OpenCode V2 (≥ 2.4) est installé sur le poste par un canal V2 documenté. La commande
+- [x] **OCED-29**: OpenCode V2 (≥ 2.4) est installé sur le poste par un canal V2 documenté. La commande
   d'installation et la sortie de `opencode --version` sont consignées (R1) (OC-D-01).
-- [ ] **OCED-30**: Sur un lab de test, VibeFlow est installé par le canal de OCED-20 et gsd-core par `/vf-init`
+- [x] **OCED-30**: Sur un lab de test, VibeFlow est installé par le canal de OCED-20 et gsd-core par `/vf-init`
   (`--opencode`, R15). Les agents, skills et commandes `/vf-*` y sont visibles, et la liste observée est consignée
   (OC-D-02).
-- [ ] **OCED-31**: Les mesures prioritaires R2 (profondeur réelle), R6 (hooks dans les sessions enfants), R7
+- [x] **OCED-31**: Les mesures prioritaires R2 (profondeur réelle), R6 (hooks dans les sessions enfants), R7
   (blocage par `throw`), R15 (gsd-core sous V2) et R16 (dispatch d'un agent nommé) sont jouées. Chacune est
   consignée avec sa commande et sa sortie brute. Un rouge déclenche le repli déclaré (profondeur 1 et briques
   gsd en skill pour R2, OC-D-04) ou un correctif dans la phase qui le doit (OC-D-04, OC-D-05).
-- [ ] **OCED-32**: Les autres mesures (R1, R3 à R5, R8 à R14, R17 à R22) sont jouées. Celles qui ne peuvent pas
+- [x] **OCED-32**: Les autres mesures (R1, R3 à R5, R8 à R14, R17 à R22) sont jouées. Celles qui ne peuvent pas
   l'être sont déclarées non mesurables avec leur raison exacte, et aucune n'est omise (OC-D-10).
 - [ ] **OCED-33**: Une mission est jouée de bout en bout sur le lab de test : `/vf-init`, cadrage, plan, exécution
   par `vf-coder`, jugement par `vf-reviewer` et `vf-auditer`, puis gates verts. Elle passe par l'agent primaire
   `vibeflow` et sa transcription est consignée (OC-D-04, OC-D-11).
-- [ ] **OCED-34**: `vf-model-probe` est joué sur le profil par défaut. S'il n'y a ni clé Venice ni clé OpenRouter
+- [x] **OCED-34**: `vf-model-probe` est joué sur le profil par défaut. S'il n'y a ni clé Venice ni clé OpenRouter
   dans l'environnement, le rapport nomme exactement les variables absentes et les mesures bloquées (au moins
   R11, R12, R13, R19 et R20), et la sonde joue sur un modèle gratuit. Aucun défaut n'est figé sans mesure
   (OC-D-07, OC-D-10).
-- [ ] **OCED-35**: Un rapport de recette dans le dossier de la Phase 93 donne un verdict par mesure R1-R22 :
+- [x] **OCED-35**: Un rapport de recette dans le dossier de la Phase 93 donne un verdict par mesure R1-R22 :
   mesurée, repli ou non mesurable. Il porte les commandes et les sorties. Chaque correctif rebouclé vers 90, 91 ou
   92 est tracé à son exigence OCED, avec ses suites rejouées après correction (OC-D-10, OC-D-13).
-- [ ] **OCED-36**: Le jalon est livré sur la branche `feat/opencode-edition`, par une PR ouverte avec une CI
+- [x] **OCED-36**: Le jalon est livré sur la branche `feat/opencode-edition`, par une PR ouverte avec une CI
   verte : ni merge, ni tag, ni release. La release (une minor) est laissée à la décision de Willy (OC-D-13).
 
 ## Hors périmètre (opencode-v1.0)
@@ -210,14 +210,14 @@ par défaut, et aucune clé ne passe par le dépôt.
 | OCED-26 | Phase 92 | OC-D-10 | Complete |
 | OCED-27 | Phase 92 | OC-D-01, OC-D-02, OC-D-09 | Complete |
 | OCED-28 | Phase 92 | OC-D-03, OC-D-09 | Complete |
-| OCED-29 | Phase 93 | OC-D-01 | Pending |
-| OCED-30 | Phase 93 | OC-D-02 | Pending |
-| OCED-31 | Phase 93 | OC-D-04, OC-D-05 | Pending |
-| OCED-32 | Phase 93 | OC-D-10 | Pending |
-| OCED-33 | Phase 93 | OC-D-04, OC-D-11 | Pending |
-| OCED-34 | Phase 93 | OC-D-07, OC-D-10 | Pending |
-| OCED-35 | Phase 93 | OC-D-10, OC-D-13 | Pending |
-| OCED-36 | Phase 93 | OC-D-13 | Pending |
+| OCED-29 | Phase 93 | OC-D-01 | Complete |
+| OCED-30 | Phase 93 | OC-D-02 | Complete |
+| OCED-31 | Phase 93 | OC-D-04, OC-D-05 | Complete |
+| OCED-32 | Phase 93 | OC-D-10 | Complete |
+| OCED-33 | Phase 93 | OC-D-04, OC-D-11 | Partial (sans clé Venice/OpenRouter, voir 93-RECETTE) |
+| OCED-34 | Phase 93 | OC-D-07, OC-D-10 | Complete |
+| OCED-35 | Phase 93 | OC-D-10, OC-D-13 | Complete |
+| OCED-36 | Phase 93 | OC-D-13 | Complete |
 
 **Coverage:** 36/36 exigences mappées, aucune orpheline, aucune en double. Phase 90 : 10 · Phase 91 : 9 ·
 Phase 92 : 9 · Phase 93 : 8. Décisions couvertes : OC-D-01 à OC-D-13 ; OC-D-14 (numérotation) est appliquée par

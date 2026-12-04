@@ -230,7 +230,8 @@
         "exec-92"
       ],
       "scope": [],
-      "status": "running"
+      "status": "failed",
+      "note": "juge muet depuis ~18:34 (aucune trace), remplacé par juge-final"
     },
     {
       "id": "audit-92",
@@ -240,7 +241,8 @@
         "exec-92"
       ],
       "scope": [],
-      "status": "running"
+      "status": "failed",
+      "note": "juge muet depuis ~18:34 (aucune trace), remplacé par juge-final"
     },
     {
       "id": "exec-93",
@@ -250,8 +252,8 @@
         "exec-92"
       ],
       "scope": [],
-      "status": "running",
-      "note": "lancé en parallèle des juges 92 (écrit seulement le dossier de phase 93) — décision manager"
+      "status": "done",
+      "note": "gaps_found : 7 findings (F1 moyenne) -> fix-final"
     },
     {
       "id": "docs",
@@ -261,7 +263,7 @@
         "exec-93"
       ],
       "scope": [],
-      "status": "blocked"
+      "status": "done"
     },
     {
       "id": "pr",
@@ -271,7 +273,7 @@
         "docs"
       ],
       "scope": [],
-      "status": "blocked"
+      "status": "running"
     },
     {
       "id": "plancheck-91",
@@ -375,6 +377,36 @@
       "scope": [
         "plugin/opencode/lib"
       ]
+    },
+    {
+      "id": "fix-final",
+      "step": "correction ciblée findings recette (OC-D-25)",
+      "deps": [],
+      "status": "done"
+    },
+    {
+      "id": "juge-final",
+      "step": "juge combiné revue+sécurité 92 + fix-final",
+      "deps": [],
+      "status": "done"
+    },
+    {
+      "id": "ci-local",
+      "step": "rejeu local des jobs ci.yml (CI bloquée par facturation)",
+      "deps": [],
+      "status": "done"
+    },
+    {
+      "id": "fix-juge",
+      "step": "fix-juge",
+      "deps": [],
+      "status": "done"
+    },
+    {
+      "id": "fix-ci",
+      "step": "fix-ci",
+      "deps": [],
+      "status": "done"
     }
   ],
   "ws": "opencode"

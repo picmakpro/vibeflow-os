@@ -5,7 +5,7 @@ milestone: opencode-v1.0
 milestone_name: « VibeFlow édition OpenCode : gouvernance souveraine, multi-fournisseurs »
 current_phase: 90
 current_phase_name: Générateur d'artefacts OpenCode
-status: "Phases 90-92 exécutées (22/22 plans) ; revue et audit 92 en cours ; recette 93 en cours"
+status: "Jalon opencode-v1.0 livré en PR (Phases 90-93) ; recette réelle partielle faute de clé Venice/OpenRouter ; sans merge, tag ni release"
 created: 2026-12-03
 last_updated: "2026-12-03T00:00:00.000Z"
 last_activity: 2026-12-03
@@ -15,12 +15,11 @@ last_activity_desc: >-
   ROADMAP (Phases 90-93) et REQUIREMENTS (OCED-01..36, 36/36 mappées). Autonomie déléguée par
   Willy (arbitrage Willy, /vf-auto session principale, 2026-12-03).
 stopped_at: >-
-  Phases 90-92 planifiées (90 : 5 plans/4 vagues ; 91 : 8 plans/4 vagues ; 92 : 9 plans/4 vagues),
-  amendements croisés OC-D-19/20, OCED-15/18. Prochain geste : exécution séquentielle 90 → 91 → 92
-  dans le worktree feat/opencode-edition, puis recette 93.
+  PR feat/opencode-edition ouverte (CI GitHub bloquée par la facturation, rejeu local vert). Prochain geste :
+  Willy décide merge et release (minor) ; mesurer les défauts de modèles avec une clé Venice (vf-model-probe).
 progress:
   total_phases: 4
-  completed_phases: 3
+  completed_phases: 4
   total_plans: 22
   completed_plans: 22
   percent: 0
