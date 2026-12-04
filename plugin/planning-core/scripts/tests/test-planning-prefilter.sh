@@ -41,6 +41,15 @@
 #   cwd-dev), PF-EVT-03 (plancher de court-circuits et de reports par événement) ; mutant MUT-PF-EVT-FILECHANGED (oracle qui ignore le `file_path` de premier niveau).
 #   VF_PF_SECTIONS=evenements les rejoue seuls ; VF_PF_MUT=MUT-PF-EVT rejoue le seul mutant neuf par la section `mutants`.
 #
+# 46.1-08 (P461-D-03b), section `evenements`, PF-EVT-04 : le pré-filtre lit CLAUDE_PROJECT_DIR pour SubagentStop et SubagentHandback ; la propriété (B) tient avec le
+#   projet de session. Cas croisés cwd du payload x projet (cwd adhérent / projet dev, cwd dev / projet adhérent, deux adhérents distincts, deux dev, projet vide, relatif,
+#   absent, absolu inexistant, lien vers un lab adhérent, sous `.claude/worktrees/`, sans cwd…), sous quatre shells ; oracle = `labs_g4p` du cœur, chargé depuis planning-hook.sh ;
+#   (A) chaque court-circuit = octet vide et code 0 de la commande sans pré-filtre et de la complète, (E) chaque report = même sortie que la commande sans pré-filtre, script
+#   présent et absent ; plancher par événement (la ligne `PF-EVT-04` donne les nombres de SHORT et de DEFER adhérents) ; chaque rejeu sous un `agent_id` propre. La base de la suite
+#   expose un CLAUDE_PROJECT_DIR neutre (hors de tout lab) : les cas de PF-EVT-01 à 03 gardent leur sémantique. Mutants : MUT-PF-PROJET (commande dont `vf_pre` ignore le projet
+#   -> PF-EVT-04 (B)), MUT-PF-PROJET-ORACLE (oracle qui ignore le projet -> PF-EVT-04 (D/E) « report jugé inutile ») ; VF_PF_MUT=MUT-PF-PROJET les rejoue seuls.
+#   PF-00 admet `tool_name` dans la seule clause du projet (texte exact, un exemplaire).
+#
 # Mutants (chacun doit rougir la garde, trace nom · assertion · attendu · obtenu) : (i) sortie trop tôt — sans vérifier cycles-v1, sans le
 # cwd du payload, sans le cwd du processus, sans les ancêtres ; (ii) sans résolution physique, sans le lien pendant ; (iii) valeur longue,
 # antislash, clé échappée, JSON non compact, `/.vol` acceptés ; (v) sans borne de taille de config, sans budget de lectures, `_pa` ou compteur non
@@ -159,6 +168,8 @@ class Ctx:
         os.makedirs(self.home, exist_ok=True)
         self.vide = os.path.join(work, "scripts-vides")
         os.makedirs(self.vide, exist_ok=True)
+        self.neutre = os.path.join(work, "projet-neutre")
+        os.makedirs(self.neutre, exist_ok=True)
         d = json.load(open(hooks_json, encoding="utf-8"))
         cands = [h["command"] for g in d["hooks"]["PreToolUse"] for h in g["hooks"] if "planning-hook.sh" in h.get("command", "")]
         if len(cands) != 1:
@@ -198,12 +209,14 @@ class Ctx:
         return os.path.join(self.work, "%s-%d" % (p, self.n))
 
     def env(self, extra=None):
-        e = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": self.home}
+        # 46.1-08 (P461-D-03b) : la base expose un CLAUDE_PROJECT_DIR absolu NEUTRE (dossier hors de tout lab) ; le pré-filtre le lit pour SubagentStop et
+        # SubagentHandback, mais un projet neutre ne change aucun cas existant. Une valeur `None` d'`extra` retire la variable de l'environnement.
+        e = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": self.home, "CLAUDE_PROJECT_DIR": self.neutre}
         if extra:
             e.update(extra)
         if os.environ.get("TMPDIR"):
             e["TMPDIR"] = os.environ["TMPDIR"]
-        return e
+        return {cle: valeur for cle, valeur in e.items() if valeur is not None}
 
     def texte(self, cmd, dossier):
         if TOKEN in cmd:
@@ -1132,12 +1145,17 @@ def sec_commande(ctx):
     if not i_appel < i_script or i_mktemp != -1:
         ko("PF-00", "le pré-filtre précède tout lancement de planning-hook.sh ; aucun mktemp ni python3 dans la commande", "appel avant `bash \"$S\"`", "ordre faux")
         return False
+    # 46.1-08 (P461-D-03b) : la clause du projet de session cite `"tool_name":"SubagentHandback"` (même détection de JSON compact que la couche shell) ; elle est la
+    # SEULE dépendance admise à un nom d'outil (un seul exemplaire, texte exact) : retirée du bloc, plus aucun `tool_name`, ni python, ni mktemp.
+    if ctx.cmd.count(CLAUSE_PROJET) != 1:
+        ko("PF-00", "le bloc du pré-filtre porte la clause du projet de session UNE fois, texte exact (P461-D-03b)", "1 occurrence", "%d occurrence(s)" % ctx.cmd.count(CLAUSE_PROJET))
+        return False
     for mot in ("python", "mktemp", "tool_name"):
-        bloc = ctx.cmd[ctx.cmd.index(DEBUT):i_appel]
+        bloc = ctx.cmd[ctx.cmd.index(DEBUT):i_appel].replace(CLAUSE_PROJET, "")
         if mot in bloc:
-            ko("PF-00", "le bloc du pré-filtre ne cite ni python, ni mktemp, ni tool_name (aucun lancement lourd, aucune dépendance au nom d'outil)", "absent", mot)
+            ko("PF-00", "le bloc du pré-filtre ne cite ni python, ni mktemp, ni tool_name hors de la clause du projet de session (aucun lancement lourd, aucune autre dépendance au nom d'outil)", "absent", mot)
             return False
-    ok("PF-00 la commande porte le bloc du pré-filtre une fois, AVANT tout lancement du script ; il ne cite ni python, ni mktemp ; sans le bloc, c'est la couche shell d'avant")
+    ok("PF-00 la commande porte le bloc du pré-filtre une fois, AVANT tout lancement du script ; il ne cite ni python, ni mktemp, ni tool_name hors de la clause du projet de session ; sans le bloc, c'est la couche shell d'avant")
     return True
 
 
@@ -1190,6 +1208,7 @@ EVT5 = ("SubagentHandback", "SubagentStop", "SessionStart", "CwdChanged", "FileC
 PLANCHER_COURTS_EVT = 8
 PLANCHER_DIFFERES_ADH_EVT = 4
 MUTANT_EVT = "MUT-PF-EVT-FILECHANGED"
+L_PLAIN = [None]   # le dossier du processus des cas de PF-EVT-04 : hors de tout lab (posé par sec_evenements et sec_mutants)
 
 
 def payload_evenement(evt, cwd, fichier=None, extra=None):
@@ -1323,6 +1342,167 @@ def mutant_evenements(ctx, croises, original_propre):
               % (MUTANT_EVT, len(sur_file), cas.ident, cas.note, a, b, court(c, 120)))
 
 
+CLAUSE_PROJET = ("case $I in *'\"hook_event_name\":\"SubagentStop\"'*|*'\"tool_name\":\"SubagentHandback\"'*) "
+                 "case ${CLAUDE_PROJECT_DIR:-} in /*) vf_px \"$CLAUDE_PROJECT_DIR\" || return 1 ;; esac ;; esac; ")
+EVT_PROJET = ("SubagentStop", "SubagentHandback")
+PLANCHER_COURTS_PROJET = 3
+PLANCHER_DIFFERES_ADH_PROJET = 4
+MUTANTS_PROJET = ("MUT-PF-PROJET", "MUT-PF-PROJET-ORACLE")
+
+
+def cas_projet(ctx, L):
+    """Cas croisés cwd du payload × projet de session (46.1-08, P461-D-03b) : (identifiant, cwd du payload ou None, valeur de CLAUDE_PROJECT_DIR ou None
+    (variable absente), jugement attendu PAR CONSTRUCTION ou None). Le jugement attendu CALIBRE l'oracle (`labs_g4p` du cœur) : un oracle qui ignore le
+    projet ne le rend plus. Le processus tourne hors de tout lab : seuls le cwd du payload et le projet décident."""
+    adh, dev, pfx, pfxdev, wt, R = L["adh"], L["dev"], L["pfx"], L["pfxdev"], L["wt"], L["racine"]
+    return [
+        ("cwd adhérent, projet dev", adh, dev, "adherent"),
+        ("cwd dev, projet adhérent", dev, adh, "adherent"),
+        ("deux adhérents distincts", adh, pfx, "adherent"),
+        ("les deux dev", dev, pfxdev, "non"),
+        ("cwd dev, projet vide", dev, "", "non"),
+        ("cwd adhérent, projet vide", adh, "", "adherent"),
+        ("cwd dev, projet relatif", dev, "projet/relatif", "non"),
+        ("cwd adhérent, projet relatif", adh, "projet/relatif", "adherent"),
+        ("cwd dev, projet absent de l'environnement", dev, None, "non"),
+        ("cwd adhérent, projet absent de l'environnement", adh, None, "adherent"),
+        ("cwd dev, projet absolu inexistant", dev, R + "/inexistant-total", "non"),
+        ("cwd dev, projet inexistant sous un lab adhérent", dev, adh + "/nexiste/pas", None),
+        ("cwd dev, projet en lien vers un lab adhérent", dev, R + "/lnk-adh", "adherent"),
+        ("cwd dev, projet sous .claude/worktrees (lab adhérent)", dev, wt, "adherent"),
+        ("cwd dev, projet sous .claude/worktrees (sous-dossier du lab)", dev, wt + "/sub", "adherent"),
+        ("cwd dev, projet adhérent avec `..`", dev, adh + "/sub/..", None),
+        ("cwd dev, projet adhérent avec une barre finale", dev, adh + "/", None),
+        ("sans cwd, projet adhérent", None, adh, "adherent"),
+        ("sans cwd, projet dev", None, dev, "non"),
+    ]
+
+
+def juge_projet(ctx, cwd, projet, ignorer_projet=False):
+    """Oracle de PF-EVT-04 : `labs_g4p` du cœur, chargé depuis planning-hook.sh, jamais réécrit. `adherent` quand un lab de jugement est trouvé, `non` sinon,
+    `doute` si l'analyse lève. `ignorer_projet` n'est que le mutant MUT-PF-PROJET-ORACLE (l'oracle d'avant 46.1-07 : le cwd seul)."""
+    try:
+        jugement, _, _ = ctx.ns["labs_g4p"](cwd, "" if (ignorer_projet or projet is None) else projet)
+        return "adherent" if jugement is not None else "non"
+    except BaseException:
+        return "doute"
+
+
+def brut_projet(evt, cwd, ident):
+    """Payload de `evt` pour un `agent_id` PROPRE à ce rejeu (P461-D-04 : jamais la constante `agent-test`)."""
+    return payload_evenement(evt, cwd, extra={"agent_id": ident})
+
+
+def verifier_projet(ctx, cmd, cas, complet=True, ignorer_projet=False):
+    """PF-EVT-04 sur la commande `cmd`. Rend (violations, stats). (B) aucun court-circuit là où l'oracle trouve un lab de jugement ; calibration : l'oracle
+    rend le jugement attendu par construction, et un report ne se justifie que si l'oracle juge adhérent un cas adhérent par construction (« report jugé inutile
+    par l'oracle ») ; (C) mêmes verdicts sous les quatre shells ; `complet` : (A) chaque court-circuit = octet vide et code 0 de la commande SANS pré-filtre
+    et de la complète (script présent et absent), (E) chaque report = même sortie que la commande sans pré-filtre (script présent et absent) ; chaque rejeu porte
+    un `agent_id` propre au cas croisé, au shell et à la commande comparée."""
+    np, pre = ctx.derive(cmd)
+    if np is None:
+        return [("commande dérivable (bloc du pré-filtre présent une seule fois)", "oui", "non", None)], {}
+    viol = []
+    stats = {e: {"cas": 0, "courts": 0, "differes": 0, "differes_adh": 0, "A_rejeux": 0, "E_rejeux": 0} for e in EVT_PROJET}
+    shells = ctx.shells if complet else ctx.shells[:1]
+    for evt in EVT_PROJET:
+        st = stats[evt]
+        for i, (ident, cwd, projet, attendu) in enumerate(cas):
+            cas_obj = Cas("projet", "projet:%s:%s" % (evt, ident), b"", L_PLAIN[0], ident)
+            juge = juge_projet(ctx, cwd, projet, ignorer_projet)
+            if attendu is not None and juge != attendu:
+                viol.append(("(D/E) l'oracle (labs_g4p du cœur) dérive le lab de jugement comme le cœur : un report se justifie, un court-circuit se prouve",
+                             "cœur : %s" % attendu, ("report jugé inutile par l'oracle (oracle : %s)" % juge) if attendu == "adherent" else ("oracle : %s" % juge), cas_obj))
+                continue
+            env = {"CLAUDE_PROJECT_DIR": projet}
+            verdicts = {}
+            for nom, argv in shells:
+                rc, out, err = ctx.lancer(pre, brut_projet(evt, cwd, "pfevt04-%d-%s-%s-pre" % (i, evt, nom)), L_PLAIN[0], shell=argv, env_extra=env)
+                verdicts[nom] = out.decode("utf-8", "replace") if rc == 0 else "ERR rc=%d %s" % (rc, court(err))
+            v0 = verdicts[shells[0][0]]
+            if len(set(verdicts.values())) != 1:
+                viol.append(("(C) mêmes verdicts sous %s" % ", ".join(n for n, _ in shells), "un seul verdict", court(str(verdicts)), cas_obj))
+            if v0 not in ("SHORT", "DEFER"):
+                viol.append(("le pré-filtre rend SHORT ou DEFER, rien d'autre", "SHORT|DEFER", court(v0), cas_obj))
+                continue
+            st["cas"] += 1
+            if v0 == "SHORT":
+                st["courts"] += 1
+                if juge != "non":
+                    viol.append(("(B) le pré-filtre ne court-circuite jamais un payload que le cœur juge dans un lab adhérent (cwd du payload OU projet de session)",
+                                 "DEFER (cœur : %s)" % juge, "SHORT sur un payload que le cœur juge", cas_obj))
+                if complet:
+                    for sans_script, dossier in ((False, ctx.scripts_dir), (True, ctx.vide)):
+                        sortie_np = ctx.lancer(np, brut_projet(evt, cwd, "pfevt04-%d-%s-A-np-%d" % (i, evt, sans_script)), L_PLAIN[0], dossier, env_extra=env)
+                        sortie_c = ctx.lancer(cmd, brut_projet(evt, cwd, "pfevt04-%d-%s-A-c-%d" % (i, evt, sans_script)), L_PLAIN[0], dossier, env_extra=env)
+                        st["A_rejeux"] += 1
+                        for etiquette, sortie in (("sans pré-filtre", sortie_np), ("complète", sortie_c)):
+                            if sortie != (0, b"", b""):
+                                viol.append(("(A) SHORT ⇒ la commande %s rend 0 octet, code 0 (%s)" % (etiquette, "script absent" if sans_script else "script présent"),
+                                             "rc=0 out=''", "rc=%d out=%s err=%s" % (sortie[0], court(sortie[1]), court(sortie[2])), cas_obj))
+            else:
+                st["differes"] += 1
+                st["differes_adh"] += int(juge == "adherent")
+                if complet:
+                    for sans_script, dossier in ((False, ctx.scripts_dir), (True, ctx.vide)):
+                        sortie_np = ctx.lancer(np, brut_projet(evt, cwd, "pfevt04-%d-%s-E-np-%d" % (i, evt, sans_script)), L_PLAIN[0], dossier, env_extra=env)
+                        sortie_c = ctx.lancer(cmd, brut_projet(evt, cwd, "pfevt04-%d-%s-E-c-%d" % (i, evt, sans_script)), L_PLAIN[0], dossier, env_extra=env)
+                        st["E_rejeux"] += 1
+                        if sortie_np != sortie_c:
+                            viol.append(("(E) DEFER ⇒ la commande complète rend exactement la sortie de la commande sans pré-filtre (%s)" % ("script absent" if sans_script else "script présent"),
+                                         "rc=%d out=%s err=%s" % (sortie_np[0], court(sortie_np[1]), court(sortie_np[2])),
+                                         "rc=%d out=%s err=%s" % (sortie_c[0], court(sortie_c[1]), court(sortie_c[2])), cas_obj))
+    return viol, stats
+
+
+def mutant_projet(ctx, cas, original_propre):
+    """MUT-PF-PROJET : la commande dont `vf_pre` ignore CLAUDE_PROJECT_DIR (la clause retirée) court-circuite un payload que le cœur juge dans le lab du projet ;
+    MUT-PF-PROJET-ORACLE : l'oracle qui ignore le projet juge « non » un cas que le projet rend adhérent, et le report de la commande ne se justifie plus."""
+    if not original_propre:
+        for nom in MUTANTS_PROJET:
+            print("  ✗ %s NON TUÉ" % nom)
+            print("    assertion : condition (a) : l'original passe PF-EVT-04")
+            print("    attendu (original) : vert")
+            print("    obtenu (mutant)     : l'original rougit déjà")
+        return
+    if ctx.cmd.count(CLAUSE_PROJET) != 1:
+        print("  ✗ MUT-PF-PROJET NON TUÉ")
+        print("    assertion : condition (a) : clause du projet de session présente une fois dans la commande enregistrée")
+        print("    attendu (original) : 1 occurrence")
+        print("    obtenu (mutant)     : %d occurrence(s)" % ctx.cmd.count(CLAUSE_PROJET))
+    else:
+        muté = ctx.cmd.replace(CLAUSE_PROJET, "")
+        sn = subprocess.run(["/bin/sh", "-n", "-c", muté.replace(TOKEN, "/nonexistent")], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        if sn.returncode != 0:
+            print("  ✗ MUT-PF-PROJET NON TUÉ")
+            print("    assertion : condition (a) : sh -n réussit")
+            print("    attendu (original) : mutant valide")
+            print("    obtenu (mutant)     : " + court(sn.stderr))
+        else:
+            viol, _ = verifier_projet(ctx, muté, cas, complet=False)
+            sur_b = [v for v in viol if v[0].startswith("(B)")]
+            if not sur_b:
+                print("  ✗ MUT-PF-PROJET NON TUÉ")
+                print("    assertion : PF-EVT-04 (B) rougit sous le pré-filtre qui ignore CLAUDE_PROJECT_DIR")
+                print("    attendu (original) : aucun court-circuit pour cwd dev / projet adhérent")
+                print("    obtenu (mutant)     : vert (mutant non opposable)")
+            else:
+                a, b, c, cas_v = sur_b[0]
+                print("  ✓ MUT-PF-PROJET TUÉ — PF-EVT-04 (B) rougit sur %d cas · cas %s (%s) · assertion : %s · attendu (original) : %s · obtenu (mutant) : %s"
+                      % (len(sur_b), cas_v.ident, cas_v.note, a, "aucun court-circuit pour cwd dev / projet adhérent", court(c, 120)))
+    viol, _ = verifier_projet(ctx, ctx.cmd, cas, complet=False, ignorer_projet=True)
+    sur_d = [v for v in viol if v[0].startswith("(D/E)")]
+    if not sur_d:
+        print("  ✗ MUT-PF-PROJET-ORACLE NON TUÉ")
+        print("    assertion : PF-EVT-04 (D/E) rougit sous l'oracle qui ignore le projet de session")
+        print("    attendu (original) : report = sortie sans pré-filtre")
+        print("    obtenu (mutant)     : vert (mutant non opposable)")
+    else:
+        a, b, c, cas_v = sur_d[0]
+        print("  ✓ MUT-PF-PROJET-ORACLE TUÉ — PF-EVT-04 (D/E) rougit sur %d cas · cas %s (%s) · assertion : %s · attendu (original) : %s · obtenu (mutant) : %s"
+              % (len(sur_d), cas_v.ident, cas_v.note, a, "report = sortie sans pré-filtre", court(c, 120)))
+
+
 def sec_evenements(ctx, L):
     par, croises = corpus_evenements(ctx, L)
     viol_01, viol_02, stats, details = [], [], {}, []
@@ -1350,6 +1530,23 @@ def sec_evenements(ctx, L):
                             "courts=%d, reports adhérents=%d, A=%d, E=%d (reports=%d)" % (st["courts"], st["differes_adh"], st["A_rejeux"], st["E_rejeux"], st["differes"]), None))
     montrer("PF-EVT-03", manques, "plancher par événement (jamais un vert à vide) : " + " · ".join("%s %d SHORT, %d DEFER adhérents" % (e, stats[e]["courts"], stats[e]["differes_adh"]) for e in EVT5))
     mutant_evenements(ctx, croises, not viol_02)
+    # --- PF-EVT-04 (46.1-08, P461-D-03b) : le pré-filtre lit le projet de session pour SubagentStop et SubagentHandback
+    L_PLAIN[0] = L["plain"]
+    cas = cas_projet(ctx, L)
+    viol_04, stats_04 = verifier_projet(ctx, ctx.cmd, cas)
+    manques = []
+    for evt in EVT_PROJET:
+        st = stats_04[evt] if stats_04 else {"cas": 0, "courts": 0, "differes": 0, "differes_adh": 0, "A_rejeux": 0, "E_rejeux": 0}
+        if (st["cas"] != len(cas) or st["courts"] < PLANCHER_COURTS_PROJET or st["differes_adh"] < PLANCHER_DIFFERES_ADH_PROJET
+                or st["A_rejeux"] != 2 * st["courts"] or st["E_rejeux"] != 2 * st["differes"]):
+            manques.append(("plancher de PF-EVT-04 pour %s : chaque cas croisé joué, au moins %d court-circuits et %d reports adhérents, tous rejoués (A et E, script présent et absent)"
+                            % (evt, PLANCHER_COURTS_PROJET, PLANCHER_DIFFERES_ADH_PROJET),
+                            "cas = %d, courts >= %d, reports adhérents >= %d, A = 2 x courts, E = 2 x reports" % (len(cas), PLANCHER_COURTS_PROJET, PLANCHER_DIFFERES_ADH_PROJET),
+                            "cas=%d, courts=%d, reports adhérents=%d, A=%d, E=%d (reports=%d)" % (st["cas"], st["courts"], st["differes_adh"], st["A_rejeux"], st["E_rejeux"], st["differes"]), None))
+    montrer("PF-EVT-04", viol_04 + manques, "propriétés (A)(B)(C)(E) avec le projet de session (CLAUDE_PROJECT_DIR) : %d cas croisés cwd du payload x projet (oracle : labs_g4p du cœur, "
+            "chargé depuis planning-hook.sh), sous quatre shells, chaque rejeu sous un agent_id propre : %s" % (len(cas), " · ".join(
+                "%s %d SHORT, %d DEFER adhérents" % (e, stats_04[e]["courts"], stats_04[e]["differes_adh"]) for e in EVT_PROJET if stats_04)))
+    mutant_projet(ctx, cas, not viol_04 and not manques)
 
 
 MUTANTS = [
@@ -1391,6 +1588,13 @@ def sec_mutants(ctx, L, familles):
         choisis += 1
         _, croises = corpus_evenements(ctx, L)
         mutant_evenements(ctx, croises, not verifier_croises(ctx, ctx.cmd, croises))
+    # famille neuve du plan 46.1-08 (MUT-PF-PROJET, MUT-PF-PROJET-ORACLE, oracle et commande de PF-EVT-04) : rejouable seule par VF_PF_MUT=MUT-PF-PROJET
+    if filtre and any(p and any(m.startswith(p) or p.startswith(m) for m in MUTANTS_PROJET) for p in filtre.split(",")):
+        choisis += 1
+        L_PLAIN[0] = L["plain"]
+        cas = cas_projet(ctx, L)
+        viol_p, _ = verifier_projet(ctx, ctx.cmd, cas, complet=False)
+        mutant_projet(ctx, cas, not viol_p)
     for nom, motif, remplacement, role in MUTANTS:
         if filtre and not any(nom.startswith(p) for p in filtre.split(",")):
             continue
