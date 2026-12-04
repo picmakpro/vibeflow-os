@@ -131,3 +131,13 @@ test('V3 : dist/, tools/, profiles/, index.js, lib/ ne sont exclus de la livrais
   }
   for (const d of needed) assert.ok(existsSync(join(MODULE, d)), d);
 });
+
+// F-ARGS (fix-juge 5) : aucune commande native n'injecte `$ARGUMENTS` brut dans une ligne de shell — la consigne dit
+// « chaque argument entre guillemets » ; la ligne d'exécution porte un marqueur <arguments>, jamais la substitution nue.
+test('F-ARGS : $ARGUMENTS n\'est jamais expansé nu dans une ligne `node …` des commandes natives', () => {
+  for (const n of NAMES) {
+    const bad = split(TEXT[n]).body.split('\n').filter((l) => /node\s+"[^"]*\.mjs"[^`]*\$ARGUMENTS/.test(l));
+    assert.deepEqual(bad, [], `${n} : $ARGUMENTS nu dans une ligne de shell`);
+  }
+  assert.match(split(TEXT['vf-model-probe']).body, /vf-model-probe\.mjs" <arguments>/);
+});

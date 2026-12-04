@@ -376,7 +376,7 @@
     },
     {
       "path": "commands/vf-model-probe.md",
-      "sha256": "655b3e470d29282ab4f9f9c48b37d6d4fa33b27f192e05768e273f652af818df",
+      "sha256": "977be0c98b0f7b19d5e8859f9b2b4949b0ba834a932f3da6e44481ba6b0e793c",
       "mode": "644",
       "from": "plugin/opencode/native/commands/vf-model-probe.md"
     },
