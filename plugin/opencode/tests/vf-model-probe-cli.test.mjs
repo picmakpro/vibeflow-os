@@ -1,6 +1,6 @@
 // vf-model-probe-cli.test.mjs — CLI de la sonde contre le bouchon fake-opencode (92-06, P92-D-14, P92-D-19).
 // Aucune clé : une valeur factice courte de variable est posée par le test.
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, existsSync } from 'node:fs';
@@ -16,12 +16,22 @@ const KEY_VAR = 'VENICE_API_KEY';
 const WORKER_MODEL = 'venice/deepseek-v4-1-flash-1017';
 const WITNESS = 'opencode/deepseek-v4.1-flash-free';
 
+// Hygiène (fix-juge 7) : tout dossier `vfv-cli-*` créé ici est supprimé même si probe() lève avant de rendre son handle
+// (délai dépassé, journal illisible) et, en dernier recours, à la fin de la suite.
+const made = new Set();
+after(() => { for (const d of made) rmSync(d, { recursive: true, force: true }); });
+// La sonde réduit l'environnement de l'opencode sondé : les variables du bouchon passent par VF_PROBE_ENV_PASS.
+const FAKE_VARS = ['FAKE_OC_STATE', 'FAKE_OC_LOG', 'FAKE_OC_MODE', 'FAKE_OC_RECIPE', 'FAKE_OC_AUTH', 'FAKE_OC_MODELS', 'FAKE_OC_ENVLOG'];
+
 function probe(args, extra = {}, { tmp = mkdtempSync(join(tmpdir(), 'vfv-cli-')) } = {}) {
-  const env = { ...process.env, TMPDIR: tmp, FAKE_OC_STATE: join(tmp, 'state.json'), FAKE_OC_LOG: join(tmp, 'argv.log'), FAKE_OC_MODE: 'clean', ...extra };
-  for (const [k, v] of Object.entries(extra)) if (v === undefined) delete env[k];
-  const r = spawnSync(process.execPath, [CLI, ...args], { env, cwd: tmp, encoding: 'utf8', timeout: 140000, stdio: ['ignore', 'pipe', 'pipe'] });
-  const log = existsSync(env.FAKE_OC_LOG) ? readFileSync(env.FAKE_OC_LOG, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
-  return { rc: r.status, out: r.stdout, err: r.stderr, log, tmp, cleanup: () => rmSync(tmp, { recursive: true, force: true }) };
+  made.add(tmp);
+  try {
+    const env = { ...process.env, TMPDIR: tmp, FAKE_OC_STATE: join(tmp, 'state.json'), FAKE_OC_LOG: join(tmp, 'argv.log'), FAKE_OC_ENVLOG: join(tmp, 'env.log'), FAKE_OC_MODE: 'clean', VF_PROBE_ENV_PASS: FAKE_VARS.join(','), ...extra };
+    for (const [k, v] of Object.entries(extra)) if (v === undefined) delete env[k];
+    const r = spawnSync(process.execPath, [CLI, ...args], { env, cwd: tmp, encoding: 'utf8', timeout: 140000, stdio: ['ignore', 'pipe', 'pipe'] });
+    const log = existsSync(env.FAKE_OC_LOG) ? readFileSync(env.FAKE_OC_LOG, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
+    return { rc: r.status, out: r.stdout, err: r.stderr, log, tmp, envlog: env.FAKE_OC_ENVLOG, cleanup: () => rmSync(tmp, { recursive: true, force: true }) };
+  } catch (e) { rmSync(tmp, { recursive: true, force: true }); throw e; }
 }
 const worker = (more = [], extra = {}) => probe(['--profile', 'venice', '--role', 'worker', '--opencode', FAKE, ...more], { FAKE_OC_RECIPE: join(ROOT, 'tools/probe/recipes/worker.json'), ...extra });
 const keyed = { [KEY_VAR]: 'dummy' };
@@ -194,5 +204,23 @@ test('J --json et --witness : rapport JSON, code repris, témoin choisi, variabl
     assert.equal(j.results[0].status, 'non_mesure');
     assert.equal(j.results[0].variable, KEY_VAR);
     assert.equal(j.results[0].temoin.id, 'opencode/autre-gratuit');
+  } finally { r.cleanup(); }
+});
+
+test('E environnement de l\'opencode sondé réduit : PATH, HOME et XDG isolés, seule la variable de clé du fournisseur sondé', () => {
+  const r = worker([], { ...keyed, OPENAI_API_KEY: 'autre-secret', MA_VARIABLE_SECRETE: 'x', XDG_CONFIG_HOME: '/chemin/reel' });
+  try {
+    assert.equal(r.rc, 0, r.out + r.err);
+    const envs = readFileSync(r.envlog, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
+    assert.ok(envs.length >= 1, 'le bouchon a reçu au moins un run');
+    for (const e of envs) {
+      assert.ok(e.keys.includes('PATH'));
+      assert.equal(e.VENICE_API_KEY, 'dummy', 'la variable du fournisseur sondé est transmise');
+      for (const k of ['OPENAI_API_KEY', 'MA_VARIABLE_SECRETE']) assert.ok(!e.keys.includes(k), `${k} ne doit pas atteindre l'opencode sondé`);
+      assert.notEqual(e.HOME, process.env.HOME);
+      assert.notEqual(e.XDG_CONFIG_HOME, '/chemin/reel');
+      assert.ok(e.HOME.includes('vf-pbenv-'));
+    }
+    assert.deepEqual(readdirSync(r.tmp).filter((n) => n.startsWith('vf-pbenv-')), [], 'dossiers d\'environnement supprimés');
   } finally { r.cleanup(); }
 });

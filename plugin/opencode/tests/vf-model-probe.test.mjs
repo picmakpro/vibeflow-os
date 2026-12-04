@@ -160,3 +160,27 @@ test('F2 providerErrorsOf lit error.type provider.* ; verdictOf rend NON CONCLUA
   assert.equal(verdictOf([dirty], { profile: 'venice', role: 'worker' }).text, 'NON CONCLUANT : modèle indisponible (provider.free-limit, 429)');
   assert.equal(verdictOf([dirty], {}).status, 'non_concluant');
 });
+
+test('PE probeEnv : liste blanche, HOME/XDG isolés, variable de clé du seul fournisseur sondé, VF_PROBE_ENV_PASS, XDG_DATA_HOME réel si clé stockée', async () => {
+  const { probeEnv } = await import('../tools/lib/probe-lab.mjs');
+  const env = { PATH: '/bin', HOME: '/h', LANG: 'C', VENICE_API_KEY: 'v', OPENROUTER_API_KEY: 'o', SECRET: 's', EXTRA: 'e', XDG_CONFIG_HOME: '/x', VF_PROBE_ENV_PASS: 'EXTRA, HOME ,pas valide' };
+  const e = probeEnv(env, { variable: 'VENICE_API_KEY', home: '/iso' });
+  assert.equal(e.PATH, '/bin'); assert.equal(e.LANG, 'C'); assert.equal(e.VENICE_API_KEY, 'v'); assert.equal(e.EXTRA, 'e');
+  for (const k of ['OPENROUTER_API_KEY', 'SECRET', 'VF_PROBE_ENV_PASS']) assert.ok(!(k in e), k);
+  assert.equal(e.HOME, '/iso', 'HOME ne se rouvre pas par la liste de passage');
+  assert.equal(e.XDG_CONFIG_HOME, '/iso/.config'); assert.equal(e.XDG_DATA_HOME, '/iso/.local/share');
+  assert.ok(!('pas valide' in e));
+  assert.equal(probeEnv(env, { variable: null, home: '/iso' }).VENICE_API_KEY, undefined);
+  assert.equal(probeEnv({ ...env, XDG_DATA_HOME: '/d' }, { variable: 'VENICE_API_KEY', home: '/iso', keepData: true }).XDG_DATA_HOME, '/d');
+  assert.equal(probeEnv({ PATH: '/bin', HOME: '/h' }, { variable: 'VENICE_API_KEY', home: '/iso', keepData: true }).XDG_DATA_HOME, '/h/.local/share');
+});
+
+test('PX external_directory refusé au modèle sondé : agents du bac (primaire et feuille), après l\'autorisation générale', () => {
+  for (const f of ['probe-main.md', 'probe-leaf.md']) {
+    const t = readFileSync(join(LIB, '..', 'probe', 'lab', f), 'utf8');
+    const allow = t.indexOf('action: "*"');
+    const ext = t.indexOf('action: external_directory');
+    assert.ok(allow >= 0 && ext > allow, `${f} : règle external_directory absente ou avant l'autorisation générale`);
+    assert.match(t.slice(ext, ext + 80), /resource: "\*"\s+effect: deny/, f);
+  }
+});

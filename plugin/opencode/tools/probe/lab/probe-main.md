@@ -15,6 +15,9 @@ permissions:
   - action: question
     resource: "*"
     effect: deny
+  - action: external_directory
+    resource: "*"
+    effect: deny
 ---
 Tu es l'agent primaire d'un bac de test jetable. Chaque message te donne une liste numérotée d'opérations.
 

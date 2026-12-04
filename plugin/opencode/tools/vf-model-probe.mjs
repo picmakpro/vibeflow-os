@@ -14,7 +14,7 @@ import { loadProfile, modelsOf, providerOf, envVarFor, PROFILE_NAMES } from './l
 import { parseNdjson, sessionOf, providerErrorsOf } from './lib/probe-ndjson.mjs';
 import { countAll, COUNTERS, pluginRefusalsOf } from './lib/probe-counters.mjs';
 import { verdictOf, exitCodeOf } from './lib/probe-verdict.mjs';
-import { RECIPE_ROLES, loadRecipe, createLab, removeLab, promptFor, sentinelOf, verifyOps } from './lib/probe-lab.mjs';
+import { RECIPE_ROLES, loadRecipe, createLab, removeLab, promptFor, sentinelOf, verifyOps, probeEnv, createProbeHome } from './lib/probe-lab.mjs';
 
 const DEFAULT_WITNESS = 'opencode/deepseek-v4.1-flash-free';
 const USAGE = `vf-model-probe.mjs (--profile <${PROFILE_NAMES.join('|')}> | --model <fournisseur/modèle>) [--role <${RECIPE_ROLES.join('|')}>]...
@@ -64,13 +64,17 @@ function call(bin, args, { cwd, timeoutMs, env }) {
 function runPass(o, model, role, env) {
   const recipe = loadRecipe(role);
   const lab = createLab(recipe);
+  // Environnement réduit de l'opencode sondé (défense en profondeur) : HOME/XDG jetables, seule la clé du fournisseur sondé.
+  const variable = envVarFor(providerOf(model));
+  const home = createProbeHome();
+  const probedEnv = probeEnv(env, { variable, home, keepData: Boolean(variable) && !env[variable] });
   const t0 = Date.now();
   const pass = { counters: Object.fromEntries(COUNTERS.map((k) => [k, 0])), unverifiedOps: [], pluginRefusals: [], providerErrors: [], erreurs: [], ms: 0 };
   try {
     let session = null;
     for (let i = 0; i < recipe.turns.length; i++) {
       const args = ['run', '--standalone', '--format', 'json', '--agent', 'probe-main', '--model', model, ...(session ? ['--session', session] : []), promptFor(recipe, i, lab.tokens)];
-      const r = call(o.opencode, args, { cwd: lab.dir, timeoutMs: o.timeoutS * 1000, env });
+      const r = call(o.opencode, args, { cwd: lab.dir, timeoutMs: o.timeoutS * 1000, env: probedEnv });
       if (r.error) pass.erreurs.push(`tour ${i + 1} : ${r.error.code ?? r.error.message}`);
       else if (r.status !== 0) pass.erreurs.push(`tour ${i + 1} : code ${r.status}`);
       const { events } = parseNdjson(r.stdout);
@@ -85,6 +89,7 @@ function runPass(o, model, role, env) {
     }
   } finally {
     if (o.keepLab) process.stderr.write(`bac conservé : ${lab.dir}\n`); else removeLab(lab.dir);
+    removeLab(home);
     pass.ms = Date.now() - t0;
   }
   return pass;

@@ -1,7 +1,7 @@
 // probe-lab.mjs — bac jetable de la sonde : création, consignes, vérification SUR DISQUE, suppression (92-06, P92-D-14).
 // Bac 100 % synthétique (T-92-19) : jetons aléatoires, gros fichier généré ; jamais un fichier de l'utilisateur.
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, copyFileSync, rmSync, existsSync, readdirSync, statSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { tmpdir, homedir } from 'node:os';
 import { join, dirname, relative } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -102,3 +102,24 @@ export function verifyOps(dir, ops, tokens, events, { snapshot = null, readonly 
   }
   return bad;
 }
+
+// Environnement de l'opencode SONDÉ (défense en profondeur, fix-juge 6) : le modèle sondé tourne avec des outils shell
+// et lecture ; il ne voit donc que PATH et quelques variables de locale/réseau, un HOME et des XDG isolés (dossier
+// jetable `home`), et la SEULE variable de clé du fournisseur sondé. `VF_PROBE_ENV_PASS` (noms séparés par des virgules)
+// ajoute explicitement d'autres variables (diagnostic) ; elle ne rouvre jamais HOME ni XDG. `keepData` (clé stockée par
+// `opencode auth`) laisse le dossier de DONNÉES réel lisible, faute de quoi la clé serait introuvable.
+export const ENV_BASE = Object.freeze(['PATH', 'LANG', 'LC_ALL', 'TERM', 'TMPDIR', 'SSL_CERT_FILE', 'HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY', 'https_proxy', 'http_proxy', 'no_proxy']);
+export function probeEnv(env, { variable = null, home, keepData = false }) {
+  const out = {};
+  const pass = String(env.VF_PROBE_ENV_PASS || '').split(',').map((n) => n.trim()).filter((n) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(n));
+  for (const k of [...ENV_BASE, ...pass]) if (env[k] !== undefined) out[k] = env[k];
+  if (variable && env[variable]) out[variable] = env[variable];
+  out.HOME = home;
+  out.XDG_CONFIG_HOME = join(home, '.config');
+  out.XDG_CACHE_HOME = join(home, '.cache');
+  out.XDG_STATE_HOME = join(home, '.state');
+  out.XDG_DATA_HOME = keepData ? (env.XDG_DATA_HOME || join(env.HOME || homedir(), '.local', 'share')) : join(home, '.local', 'share');
+  return out;
+}
+export const ENV_PREFIX = 'vf-pbenv-';
+export const createProbeHome = ({ baseDir = tmpdir() } = {}) => mkdtempSync(join(baseDir, ENV_PREFIX));

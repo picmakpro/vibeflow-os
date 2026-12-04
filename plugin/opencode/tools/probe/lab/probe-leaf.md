@@ -13,5 +13,8 @@ permissions:
   - action: question
     resource: "*"
     effect: deny
+  - action: external_directory
+    resource: "*"
+    effect: deny
 ---
 Tu exécutes une tâche courte dans le bac : écris dans le fichier indiqué la ligne exacte demandée (outil `write`), puis rends une seule ligne de rapport : `report: <chemin du fichier> écrit`. Ne fais rien d'autre.
