@@ -63,7 +63,6 @@ test("mutant neutre (copie du harnais complète, enveloppeur compris) : survit s
 });
 
 test("mutant qui pend : tué PAR DÉLAI, jamais relancé, dossier retiré, aucun processus du groupe ne survit", async () => {
-  const t0 = Date.now();
   const r = await runMutant({
     file: "lib/frontmatter.js",
     from: "// Analyseur de frontmatter BORNÉ au sous-ensemble",
@@ -74,7 +73,7 @@ test("mutant qui pend : tué PAR DÉLAI, jamais relancé, dossier retiré, aucun
   });
   assert.equal(r.killedBy, "timeout");
   assert.equal(r.code, 124);
-  assert.ok(Date.now() - t0 < 30000, "un seul essai borné, pas de relance");
+  assert.ok(r.ms < 30000, `un seul essai borné, pas de relance (${r.ms} ms, hors attente de créneau)`);
   assert.equal(existsSync(r.tmp), false, "dossier temporaire retiré");
   assert.deepEqual(survivors(r.tmp), [], "aucun processus du mutant ne survit (groupe et descendants sortis du groupe)");
 });

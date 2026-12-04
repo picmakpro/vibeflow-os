@@ -165,6 +165,7 @@ export async function runMutant({ file, from, to, testFile, env = {}, timeoutMs 
 
   hookExit();
   const slot = await acquireSlot(limit);
+  const t0 = Date.now(); // après l'attente d'un créneau : la durée mesurée est celle du mutant seul
   stats.live += 1;
   stats.peak = Math.max(stats.peak, stats.live);
   let tmp = null;
@@ -190,7 +191,7 @@ export async function runMutant({ file, from, to, testFile, env = {}, timeoutMs 
     });
     const timedOutByTest = /test timed out after|testTimeoutFailure/.test(`${r.stdout}\n${r.stderr}`);
     const killedBy = r.timedOut || timedOutByTest ? "timeout" : r.code !== 0 ? "assertion" : "survived";
-    return { code: r.code, killedBy, stdout: r.stdout, stderr: r.stderr, tmp };
+    return { code: r.code, killedBy, stdout: r.stdout, stderr: r.stderr, tmp, ms: Date.now() - t0 };
   } finally {
     if (tmp) {
       sweepByPath(tmp);
