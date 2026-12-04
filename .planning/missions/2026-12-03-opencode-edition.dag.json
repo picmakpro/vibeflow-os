@@ -213,9 +213,9 @@
       "step": "exécution Phase 92",
       "stage": "",
       "deps": [
-        "plan-92",
-        "revue-91",
-        "audit-91"
+        "replan-92",
+        "fix-91b",
+        "fix-90b"
       ],
       "scope": [
         "plugin/opencode"
@@ -315,7 +315,8 @@
       "scope": [
         "plugin/opencode/generator"
       ],
-      "status": "failed"
+      "status": "running",
+      "note": "worker silencieux ~100 min puis session coupée (quota) ; repris après fix-91"
     },
     {
       "id": "plancheck-92",
@@ -337,7 +338,7 @@
       "scope": [
         ".planning/workstreams/opencode/phases/VFDO-92-installation-providers-et-profils-de-mod-les"
       ],
-      "status": "running",
+      "status": "done",
       "note": "lancé avant fin de fix-90b (périmètres disjoints, préconditions rejouées à l exécution) — décision manager"
     },
     {
@@ -351,7 +352,7 @@
       "scope": [
         "plugin/opencode/lib"
       ],
-      "status": "ready"
+      "status": "done"
     },
     {
       "id": "rejuge-91",
@@ -361,7 +362,19 @@
         "fix-91"
       ],
       "scope": [],
-      "status": "blocked"
+      "status": "done",
+      "note": "gaps_found F1 moyenne, F3 basse -> fix-91b ; reste passed"
+    },
+    {
+      "id": "fix-91b",
+      "step": "correction courte F1/F3 (re-vérification 91)",
+      "deps": [
+        "rejuge-91"
+      ],
+      "status": "done",
+      "scope": [
+        "plugin/opencode/lib"
+      ]
     }
   ],
   "ws": "opencode"

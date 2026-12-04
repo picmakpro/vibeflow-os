@@ -56,6 +56,7 @@ Progress: [░░░░░░░░░░] 0%
 ## Accumulated Context
 
 ### Decisions
+- 2026-12-04 13:45 — Reprise après redémarrage du Mac (~12:44) : verrou `opencode` repris par `takeover` (génération DRIVER.lock.gen.1796388257.57076), agent `fix-90b` mort fermé `failed` ; son travail non commité (générateur, dist, tests) est confié à un worker de reprise pour vérification avant commit. Fixes 91 (sécurité, harnais anti-orphelins, F1/F3) commités jusqu'à 8cc02497.
 
 - 2026-12-04 09:35 — Reprise de mission après coupure (quota API hebdomadaire épuisé, 429, session arrêtée la nuit) : verrou `opencode` repris par `takeover` (génération DRIVER.lock.gen.1796373301.50029), 2 agents morts fermés `failed` (révision des plans 92 interrompue, sous-agent résiduel d'exec-90), aucun processus de mutation résiduel. Reprise demandée par Willy via la session principale.
 
