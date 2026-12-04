@@ -329,3 +329,129 @@ test('--undo --dry-run imprime le diff et ne touche ni le fichier ni le registre
   assert.equal(read(f), t);
   assert.equal(read(`${f}.vf-undo.json`), reg);
 });
+
+// ---------- découverte des agents connus (K1, K2), show (S1), preuve OCED-24 (C1), auth.json (A1) ----------
+function stub(dir, body) {
+  const p = join(dir, 'opencode-stub');
+  writeFileSync(p, `#!${process.execPath}\nrequire('node:fs').appendFileSync(process.env.STUB_LOG, process.argv.slice(2).join(' ') + '\\n');\n${body}\n`);
+  chmodSync(p, 0o755);
+  return p;
+}
+
+test('K1 : sans --known-agents, la sortie de `opencode debug agents --standalone` fait foi', () => {
+  const dir = tmp();
+  const log = join(dir, 'stub.log');
+  const bin = stub(dir, "console.log(JSON.stringify([{ name: 'vf-coder' }, { name: 'vibeflow' }, 'vf-reviewer']));");
+  const f = fixture('empty-agents.jsonc', dir);
+  const r = run(['models', 'venice', '--file', f, '--opencode', bin], { env: { STUB_LOG: log } });
+  assert.equal(r.rc, 0, r.err);
+  assert.match(r.out, /agents connus : source=opencode debug agents \(4 ids\)/);
+  assert.equal(read(log).trim(), 'debug agents --standalone');
+  assert.deepEqual(Object.keys(val(f).agents).sort(), ['title', 'vf-coder', 'vf-reviewer', 'vibeflow']);
+  assert.match(r.out, /NON ÉCRIT vf-crafter \(agent inconnu, source : opencode debug agents\)/);
+});
+
+test('K1 : la sortie peut être un objet indexé par id', () => {
+  const dir = tmp();
+  const bin = stub(dir, "console.log(JSON.stringify({ 'vf-coder': { mode: 'subagent' }, build: {} }));");
+  const f = fixture('empty-agents.jsonc', dir);
+  const r = run(['models', '--set', 'vf-coder=venice/z-ai-glm-5-3', '--file', f, '--opencode', bin], { env: { STUB_LOG: join(dir, 'l') } });
+  assert.equal(r.rc, 0, r.err);
+  assert.equal(val(f).agents['vf-coder'].model, 'venice/z-ai-glm-5-3');
+});
+
+test('K2 : bouchon illisible, en échec ou introuvable -> repli disque, union des trois dossiers, .compact.md exclus', () => {
+  const dir = tmp();
+  const cfg = join(tmp(), 'cfg');
+  mkdirSync(join(cfg, 'agents'), { recursive: true });
+  writeFileSync(join(cfg, 'agents', 'cfg-only.md'), '---\n---\n');
+  writeFileSync(join(cfg, 'agents', 'gsd-verifier.md'), '---\n---\n');
+  writeFileSync(join(cfg, 'agents', 'gsd-plan-checker.compact.md'), '---\n---\n');
+  const cwd = tmp();
+  mkdirSync(join(cwd, '.opencode', 'agents'), { recursive: true });
+  writeFileSync(join(cwd, '.opencode', 'agents', 'proj-only.md'), '---\n---\n');
+  const dist = readdirSync(join(HERE, '..', 'dist', 'agents')).filter((n) => n.endsWith('.md') && !n.endsWith('.compact.md')).length;
+  const stubs = [stub(dir, "console.log('pas du json');"), stub(tmp(), 'process.exit(3);'), join(dir, 'introuvable')];
+  for (const bin of stubs) {
+    const f = join(tmp(), 'c.json');
+    writeFileSync(f, '{}\n');
+    const env = { STUB_LOG: join(dir, 'l'), OPENCODE_CONFIG_DIR: cfg };
+    const r = run(['models', '--set', 'cfg-only=venice/x', '--set', 'proj-only=venice/x', '--set', 'gsd-verifier=venice/x', '--set', 'vf-coder=venice/x', '--file', f, '--opencode', bin], { cwd, env });
+    assert.equal(r.rc, 0, r.err);
+    assert.match(r.out, new RegExp(`agents connus : source=disque \\(${dist + 4} ids\\)`));
+    assert.match(r.out, /repli sur le disque/);
+    const p = run(['models', '--set', 'gsd-plan-checker=venice/x', '--file', f, '--opencode', bin], { cwd, env });
+    assert.equal(p.rc, 1, 'un .compact.md n\'est pas un id');
+    assert.equal(run(['models', '--set', 'title=venice/x', '--file', f, '--opencode', bin], { cwd, env }).rc, 0);
+  }
+});
+
+test('S1 : show liste chaque rôle et agent face au profil, les variables manquantes et les références vides', () => {
+  const f = fixture('commented.jsonc');
+  const original = read(f);
+  const r = run(['show', 'venice', '--file', f], { env: { VENICE_API_KEY: undefined } });
+  assert.equal(r.rc, 0, r.err);
+  assert.match(r.out, /^orchestrator : profil venice\/glm-5-3-flash-uncensored/m);
+  assert.match(r.out, /^coder : profil venice\/z-ai-glm-5-3/m);
+  assert.match(r.out, /^title : profil venice\/mistral-small-3-2-24b-instruct/m);
+  assert.match(r.out, /vf-coder : anthropic\/ancien-modele ≠ profil/);
+  assert.match(r.out, /vf-crafter : \(hérité\)/);
+  assert.match(r.out, /variables manquantes : VENICE_API_KEY/);
+  assert.match(r.out, /référence \{env:VENICE_API_KEY\} : variable absente \(valeur vide\)/);
+  assert.equal(read(f), original);
+  assert.equal(existsSync(`${f}.vf-undo.json`), false);
+  const ok = run(['show', 'venice', '--file', f], { env: { VENICE_API_KEY: 'x' } });
+  assert.match(ok.out, /variables : toutes définies/);
+  assert.doesNotMatch(ok.out, /variable absente/);
+  assert.equal(run(['show', 'venice', '--file', fixture('invalid.jsonc')]).rc, 2);
+  assert.equal(run(['show', 'inconnu']).rc, 64);
+  assert.equal(run(['show']).rc, 64);
+  const absent = run(['show', 'direct', '--file', join(tmp(), 'nope.json')]);
+  assert.equal(absent.rc, 0);
+  assert.match(absent.out, /\(absent\)/);
+});
+
+test('C1 : sur le .jsonc commenté, les lignes non touchées forment une sous-séquence exacte du résultat', () => {
+  const f = fixture('commented.jsonc');
+  const original = read(f);
+  const before = val(f);
+  assert.equal(run(['models', 'venice', '--file', f, '--known-agents', KNOWN]).rc, 0);
+  const after = read(f).split('\n');
+  const untouched = original.split('\n').filter((l) => !l.includes('"vf-coder"') && !l.includes('"temperature"'));
+  let k = 0;
+  for (const line of after) if (k < untouched.length && line === untouched[k]) k++;
+  assert.equal(k, untouched.length, `ligne d'origine perdue ou déplacée : ${untouched[k]}`);
+  const comments = original.split('\n').filter((l) => /\/\/|\/\*/.test(l));
+  assert.ok(comments.length >= 5);
+  let c = 0;
+  for (const line of after) if (c < comments.length && (line === comments[c] || (comments[c].includes('"vf-coder"') && line.includes('// modèle à remplacer, ce commentaire reste')))) c++;
+  assert.equal(c, comments.length, 'les commentaires doivent rester présents et dans le même ordre');
+  assert.deepEqual([...changedLeaves(before, val(f))].sort(), [...expectedModelPaths('venice')].sort());
+});
+
+test('A1 : auth.json n\'est ni lu ni écrit (même illisible)', () => {
+  const cfg = tmp();
+  const auth = join(cfg, 'auth.json');
+  writeFileSync(auth, '{"piege": true}\n');
+  chmodSync(auth, 0o000);
+  const m0 = statSync(auth).mtimeMs;
+  const r = run(['models', 'venice', '--global', '--known-agents', KNOWN], { env: { OPENCODE_CONFIG_DIR: cfg } });
+  assert.equal(r.rc, 0, r.err);
+  assert.equal(statSync(auth).mtimeMs, m0);
+  assert.equal(statSync(auth).mode & 0o777, 0o000);
+  assert.equal(existsSync(join(cfg, 'opencode.json')), true);
+  chmodSync(auth, 0o600);
+  assert.equal(read(auth), '{"piege": true}\n');
+});
+
+test('M3 : une valeur déjà égale à celle du profil n\'entre ni dans le registre ni dans le diff', () => {
+  const f = fixture('commented.jsonc');
+  assert.equal(run(['models', 'venice', '--file', f, '--known-agents', KNOWN]).rc, 0);
+  const g = join(dirname(f), 'g.jsonc');
+  copyFileSync(f, g);
+  const r = run(['models', 'venice', '--file', g, '--known-agents', KNOWN]);
+  assert.equal(r.rc, 0);
+  assert.match(r.out, /INCHANGÉ agents\.vf-coder\.model/);
+  assert.match(r.out, /aucun changement/);
+  assert.equal(existsSync(`${g}.vf-undo.json`), false);
+});

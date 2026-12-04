@@ -10,7 +10,7 @@ import { existsSync, readFileSync, realpathSync, readdirSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { JsoncError, JsoncPathError, getAt } from './lib/jsonc.mjs';
+import { JsoncError, JsoncPathError, getAt, parseJsonc } from './lib/jsonc.mjs';
 import { loadProfile, validateProfile, modelsOf, PROFILE_NAMES } from './lib/profiles.mjs';
 import {
   Usage, Refuse, Invalid, configDir, resolveTarget, loadTarget, readRegistry, stage, flush, undo,
@@ -62,18 +62,29 @@ function leaves(v, path = []) {
 }
 
 // ---------- agents connus ----------
-function parseIds(raw) {
+function parseIds(raw, lines = false) {
   const t = raw.trim();
   if (!t) return [];
   let j;
-  try { j = JSON.parse(t); } catch { return t.split(/\r?\n/).map((l) => l.trim()).filter(Boolean); }
+  try { j = JSON.parse(t); } catch { return lines ? t.split(/\r?\n/).map((l) => l.trim()).filter(Boolean) : []; }
   const arr = Array.isArray(j) ? j : (isObj(j) ? Object.keys(j) : []);
   return arr.map((x) => (typeof x === 'string' ? x : x?.name ?? x?.id)).filter((x) => typeof x === 'string' && x);
 }
 
-function knownAgents(o, env, cwd) {
-  if (o.knownAgents) return { ids: new Set([...parseIds(readFileSync(resolve(cwd, o.knownAgents), 'utf8')), 'title']), source: 'known-agents' };
-  throw new Usage('--known-agents ou --opencode attendu');
+function mdIds(dir) {
+  try { return readdirSync(dir).filter((f) => f.endsWith('.md') && !f.endsWith('.compact.md')).map((f) => f.slice(0, -3)); } catch { return []; }
+}
+
+// Ordre (P92-D-10) : --known-agents, puis `opencode debug agents --standalone`, puis le disque ; la source est dite.
+function knownAgents(o, env, cwd, say) {
+  if (o.knownAgents) return { ids: new Set([...parseIds(readFileSync(resolve(cwd, o.knownAgents), 'utf8'), true), 'title']), source: 'known-agents' };
+  const bin = o.opencode ?? 'opencode';
+  const r = spawnSync(bin, ['debug', 'agents', '--standalone'], { cwd, env, encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
+  const ids = r.status === 0 ? parseIds(r.stdout ?? '') : [];
+  if (ids.length > 0) return { ids: new Set([...ids, 'title']), source: 'opencode debug agents' };
+  say(`opencode debug agents indisponible (${r.error ? r.error.code ?? r.error.message : `rc ${r.status}, sortie inexploitable`}) : repli sur le disque`);
+  const disk = [...mdIds(join(HERE, '..', 'dist', 'agents')), ...mdIds(join(configDir(env), 'agents')), ...mdIds(join(cwd, '.opencode', 'agents')), 'title'];
+  return { ids: new Set(disk), source: 'disque' };
 }
 
 // ---------- sous-commandes ----------
@@ -147,7 +158,30 @@ function cmdDepth(o, env, cwd, say) {
   return 0;
 }
 
-function cmdShow() { throw new Usage('show : non disponible'); }
+// Lecture seule : le modèle configuré de chaque agent face au profil, et les variables d'environnement absentes.
+function cmdShow(o, env, cwd, say) {
+  if (!o.pos[1]) throw new Usage('show : un profil est attendu');
+  const profile = profileOrUsage(o.pos[1]);
+  const target = resolveTarget(o, env, cwd);
+  const exists = existsSync(target);
+  const text = exists ? readFileSync(target, 'utf8') : '{}';
+  parseJsonc(text);
+  say(`fichier : ${target}${exists ? '' : ' (absent)'}`);
+  say(`profil : ${profile.profile}`);
+  for (const row of modelsOf(profile)) {
+    say(`${row.role} : profil ${row.model} (repli ${row.fallback})`);
+    for (const a of row.role === 'title' ? ['title'] : row.agents) {
+      const cfg = getAt(text, ['agents', a, 'model']);
+      say(`  ${a} : ${cfg === undefined ? '(hérité)' : `${cfg} ${cfg === row.model ? '= profil' : '≠ profil'}`}`);
+    }
+  }
+  const missing = profile.env.filter((v) => !env[v]);
+  say(missing.length ? `variables manquantes : ${missing.join(', ')}` : 'variables : toutes définies');
+  for (const name of new Set([...text.matchAll(/\{env:([A-Za-z0-9_]+)\}/g)].map((m) => m[1]))) {
+    if (!env[name]) say(`référence {env:${name}} : variable absente (valeur vide)`);
+  }
+  return 0;
+}
 
 export function main(argv, env = process.env, cwd = process.cwd(), write = (l) => process.stdout.write(`${l}\n`)) {
   try {
@@ -169,5 +203,3 @@ export function main(argv, env = process.env, cwd = process.cwd(), write = (l) =
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   process.exitCode = main(process.argv.slice(2));
 }
-
-export { HERE, existsSync, readdirSync, spawnSync, join, configDir, getAt };
