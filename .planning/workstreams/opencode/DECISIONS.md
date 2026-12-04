@@ -194,6 +194,23 @@ TQ = tel quel · RÉ = réimplémenté · IMP = impossible (parade = repli dégr
   limites d'INSTALL dérive des décisions en vigueur (OC-D-20, OC-D-22 c, P91-D-14 compris), pas d'un nombre fixé ;
   (e) le job CI porte un `timeout-minutes` et sa durée est mesurée en local.
 
+- **OC-D-24 — Sécurité du plugin (audit-91) et harnais de mutation (incident du 2026-12-04)** :
+  (a) **liste blanche d'outils** : un nom d'outil inconnu est **refusé** ; seuls les outils en lecture seule nommés
+  (`read`, `glob`, `grep`, `webfetch`, `websearch`, `question`, `skill`, `subagent`, `todo*`) passent sans garde
+  d'écriture ; les noms sont normalisés avant correspondance (casse, alias `bash`/`Bash`→`shell`,
+  `apply_patch`→`patch`) ; `patch` est éclaté en `Write`/`Edit` par fichier (`*** Add|Update|Delete File:`,
+  `*** Move to:`) ; outils MCP et `execute` (Code Mode) refusés par défaut, ouvrables par une liste explicite de
+  configuration (`VF_ALLOW_TOOLS`), limite déclarée ; (b) le `cwd` effectif de `shell` est transmis aux gardes et
+  un `cwd` hors projet est refusé ; (c) la mémoire d'agent n'est lue que si c'est un fichier régulier réellement sous
+  `<projet>/.claude/agent-memory/<id>/` (aucun lien symbolique suivi) ; (d) `driver-lock.sh` valide `VF_SESSION_ID`
+  comme les autres ids et refuse un `acquire` sans id valide sous OpenCode ; (e) index de sessions : contenu relu à
+  chaque écriture, dossier préexistant trop ouvert refusé ; (f) textes de violation et notes plafonnés ;
+  `deps.paths` réservé aux tests ; (g) **harnais de mutation** (incident mesuré par la session principale : processus
+  `node --test` orphelins, load 330, mission voisine bloquée) : délai par mutant (`--test-timeout` non nul + délai dur
+  côté harnais), lancement en groupe de processus (`detached` + `process.kill(-pid)`), nettoyage garanti des dossiers
+  temporaires (`finally`), un mutant qui fait pendre la suite compte comme **tué par délai** (jamais relancé),
+  concurrence plafonnée à 2 ; preuve exigée : zéro processus `vf-mut-*`/`vfv-*` après une campagne complète.
+
 ## 5. Profils de modèles (relevé du 2026-12-03, ids vérifiés sur l'API Venice, OpenRouter et models.dev)
 
 | Rôle | `venice` (défaut) | `openrouter` | `direct` |
