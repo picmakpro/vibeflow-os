@@ -36,7 +36,7 @@ chmod +x "$STUB/npx" "$STUB/claude" "$STUB/npm" "$STUB/node"
 P="$STUB:/usr/bin:/bin"
 
 new_lab() { # <nom> → LAB, HOME_T, NPXLOG, CLAUDELOG (vides)
-  LAB="$TMP/$1/lab"; HOME_T="$TMP/$1/home"; NPXLOG="$TMP/$1/npx.log"; CLAUDELOG="$TMP/$1/claude.log"
+  rm -rf "$TMP/$1"; LAB="$TMP/$1/lab"; HOME_T="$TMP/$1/home"; NPXLOG="$TMP/$1/npx.log"; CLAUDELOG="$TMP/$1/claude.log"
   mkdir -p "$LAB" "$HOME_T"; : > "$NPXLOG"; : > "$CLAUDELOG"
 }
 
