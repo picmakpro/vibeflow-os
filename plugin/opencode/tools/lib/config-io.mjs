@@ -3,6 +3,7 @@
 import { existsSync, readFileSync, writeFileSync, renameSync, chmodSync, mkdirSync, realpathSync, statSync, unlinkSync } from 'node:fs';
 import { join, basename, dirname, resolve } from 'node:path';
 import { homedir } from 'node:os';
+import { randomBytes } from 'node:crypto';
 import { parseJsonc, getAt, setAt, unsetAt } from './jsonc.mjs';
 
 export class Usage extends Error {}
@@ -37,10 +38,16 @@ export function resolveTarget(o, env, cwd) {
 export function atomicWrite(target, data, mode) {
   let real = target;
   try { real = realpathSync(target); } catch { mkdirSync(dirname(target), { recursive: true }); }
-  const tmp = join(dirname(real), `.${basename(real)}.vf-tmp-${process.pid}`);
-  writeFileSync(tmp, data, { mode });
-  chmodSync(tmp, mode);
-  renameSync(tmp, real);
+  // Nom non prévisible + création exclusive ('wx') : un lien planté à un nom deviné ne détourne jamais l'écriture.
+  const tmp = join(dirname(real), `.${basename(real)}.vf-tmp-${process.pid}-${randomBytes(8).toString('hex')}`);
+  try {
+    writeFileSync(tmp, data, { mode, flag: 'wx' });
+    chmodSync(tmp, mode);
+    renameSync(tmp, real);
+  } catch (e) {
+    try { unlinkSync(tmp); } catch { /* jamais créé, ou déjà renommé */ }
+    throw e;
+  }
 }
 const modeOf = (t) => { try { return statSync(t).mode & 0o777; } catch { return 0o644; } };
 

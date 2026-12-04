@@ -472,3 +472,20 @@ test('M3 : une valeur déjà égale à celle du profil n\'entre ni dans le regis
   assert.match(r.out, /aucun changement/);
   assert.equal(existsSync(`${g}.vf-undo.json`), false);
 });
+
+// T1 (fix-juge 4) : le fichier temporaire d'atomicWrite n'a pas de nom prévisible — un lien symbolique planté à l'ancien nom
+// (`.<base>.vf-tmp-<pid>`) ne détourne pas l'écriture : la cible du lien reste intacte, le fichier voulu est écrit.
+test('T1 atomicWrite : un lien planté au nom prévisible laisse sa cible intacte', async () => {
+  const { atomicWrite } = await import('../tools/lib/config-io.mjs');
+  const d = tmp();
+  const victim = join(d, 'victime.txt');
+  writeFileSync(victim, 'INTACT');
+  const target = join(d, 'opencode.json');
+  writeFileSync(target, '{}');
+  symlinkSync(victim, join(d, `.opencode.json.vf-tmp-${process.pid}`));
+  atomicWrite(target, '{"a":1}', 0o600);
+  assert.equal(read(victim), 'INTACT');
+  assert.equal(read(target), '{"a":1}');
+  assert.equal(statSync(target).mode & 0o777, 0o600);
+  assert.deepEqual(readdirSync(d).filter((n) => n.includes('vf-tmp') && !n.endsWith(String(process.pid))), []);
+});
