@@ -164,14 +164,21 @@ meta_get() { [ -f "$META" ] && grep "^$1=" "$META" 2>/dev/null | head -1 | cut -
 sanitize_session_id() { printf '%s' "$1" | tr -dc 'A-Za-z0-9._-'; }
 
 # Identite de session du driver (P91-D-05, OCED-15) : UNE fonction, trois sources, dans cet ordre exact.
-# (1) VF_SESSION_ID non vide (identite deja racine). (2) OPENCODE_SESSION_ID non vide : la racine est
+# (1) VF_SESSION_ID non vide (identite deja racine ; sous OpenCode, valide par ^[A-Za-z0-9_-]+$ comme les autres ids, sinon non resolue). (2) OPENCODE_SESSION_ID non vide : la racine est
 # la premiere ligne du fichier $VF_SESSIONS_DIR/<id> (index publie par le plugin OpenCode) ; nom et
 # contenu valides par ^[A-Za-z0-9_-]+$ (pur bash, avant tout acces disque) ; sinon rend 3 (non resolue)
 # SANS jamais retomber sur la variable de session Claude Code, heritee quand OpenCode est lance depuis
-# Claude Code (R6). (3) la variable de session Claude Code, eventuellement vide. Rend 0 hors cas 3. Aucune ecriture.
+# Claude Code (R6) ; VF_RUNTIME=opencode sans aucun id valide est lui aussi non resolu. (3) la variable de session Claude Code,
+# eventuellement vide (hors contexte OpenCode). Rend 0 hors cas 3. Aucune ecriture.
 vf_session_id() {
-  local _vf_n _vf_r=""
-  if [ -n "${VF_SESSION_ID:-}" ]; then printf '%s' "$VF_SESSION_ID"; return 0; fi
+  local _vf_n _vf_r="" _vf_oc=0
+  # Contexte OpenCode (OC-D-24 d) : OPENCODE_SESSION_ID non vide OU VF_RUNTIME=opencode. Il durcit la lecture : une identite
+  # invalide ou absente est « non resolue » (3), jamais un repli. Hors de ce contexte (Claude Code), tout est inchange.
+  if [ -n "${OPENCODE_SESSION_ID:-}" ] || [ "${VF_RUNTIME:-}" = "opencode" ]; then _vf_oc=1; fi
+  if [ -n "${VF_SESSION_ID:-}" ]; then
+    if [ "$_vf_oc" = 1 ]; then case "$VF_SESSION_ID" in *[!A-Za-z0-9_-]*) return 3 ;; esac; fi
+    printf '%s' "$VF_SESSION_ID"; return 0
+  fi
   if [ -n "${OPENCODE_SESSION_ID:-}" ]; then
     _vf_n="$OPENCODE_SESSION_ID"
     case "$_vf_n" in *[!A-Za-z0-9_-]*) return 3 ;; esac
@@ -181,6 +188,7 @@ vf_session_id() {
     case "$_vf_r" in ""|*[!A-Za-z0-9_-]*) return 3 ;; esac
     printf '%s' "$_vf_r"; return 0
   fi
+  if [ "$_vf_oc" = 1 ]; then return 3; fi
   printf '%s' "${CLAUDE_CODE_SESSION_ID:-}"
 }
 # Calculee une seule fois (arguments deja analyses) : valeur + etat « non resolue » (branche (2) sans racine).

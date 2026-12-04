@@ -886,7 +886,7 @@
     },
     {
       "path": "scripts/driver-lock.sh",
-      "sha256": "0fc8309dbb30be993ba5abf467d9260f4d0f6a91f5b350783ea0ef98cd23ba48",
+      "sha256": "0b8333073ceafb47c53f00a623dfc3199a6ba8f9ec859f904e6d97baad9befcd",
       "mode": "755",
       "from": "plugin/conductor/scripts/driver-lock.sh"
     },

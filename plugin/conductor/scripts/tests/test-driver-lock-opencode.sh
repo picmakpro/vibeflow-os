@@ -13,10 +13,16 @@
 # O9  contenus d'index hostiles (vide, root,b, root b, 1re ligne vide) -> no-session-id
 # O10 recover journalise la racine ; jamais refuse pour l'identite
 # O11 non-regression sans variable OpenCode ni VF_SESSION_ID    O12 VF_SESSION_ID avant OPENCODE_SESSION_ID
+# O13 sous OpenCode, VF_SESSION_ID hostile (virgule, espace, .., ;) -> no-session-id, acquire ET takeover (OC-D-24 d)
+# O14 VF_RUNTIME=opencode + VF_SESSION_ID hostile (sans OPENCODE_SESSION_ID) -> no-session-id
+# O15 VF_RUNTIME=opencode sans aucun id (CLAUDE_CODE_SESSION_ID heritee) -> no-session-id, jamais de repli sur Claude
+# O16 sous Claude Code (ni OPENCODE_SESSION_ID ni VF_RUNTIME) : VF_SESSION_ID hostile INCHANGE (assaini comme avant)
 # Mutants (copie mutee du script, remplacement exact, cas rejoue, « non tue » = FAIL) :
 #   M-DL-1 refus d'acquire neutralise -> O3        M-DL-2 repli sur CLAUDE_CODE_SESSION_ID -> O3
 #   M-DL-3 validation du nom retiree -> O8         M-DL-4 ordre (2) avant (1) -> O12
 #   M-DL-5 refus de takeover neutralise -> O4      M-DL-6 validation du contenu retiree -> O9
+#   M-DL-7 validation de VF_SESSION_ID retiree -> O13   M-DL-8 repli Claude sous VF_RUNTIME=opencode -> O15
+#   M-DL-9 VF_RUNTIME ne declenche plus le contexte OpenCode -> O14
 # Sans diff ni timeout ; compatible bash 3.2 et GNU.
 
 set -uo pipefail
@@ -24,7 +30,7 @@ cd "$(dirname "$0")/../.."
 SCRIPT="$(pwd)/scripts/driver-lock.sh"
 
 # Desarmement : un poste qui tourne sous OpenCode ou Claude Code poserait ces variables.
-unset VF_SESSION_ID OPENCODE_SESSION_ID VF_SESSIONS_DIR CLAUDE_CODE_SESSION_ID
+unset VF_SESSION_ID OPENCODE_SESSION_ID VF_SESSIONS_DIR CLAUDE_CODE_SESSION_ID VF_RUNTIME
 
 WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "$WORK_DIR"' EXIT
@@ -184,6 +190,43 @@ case_O12() { local s="$1"; reset_lock; set_idx child-1 root-a
   run "$s" VF_SESSION_ID=root-v OPENCODE_SESSION_ID=child-1 VF_SESSIONS_DIR="$IDX" acquire --owner=M
   assert "O12.1 — VF_SESSION_ID avant OPENCODE_SESSION_ID" "$OUT" '"session_ids": ["root-v"]'; }
 
+case_O13() { local s="$1" n; reset_lock
+  for n in 'a,b' 'a b' '../x' 'x;y' 'a/b'; do
+    reset_lock
+    run "$s" "VF_SESSION_ID=$n" OPENCODE_SESSION_ID=child-1 VF_SESSIONS_DIR="$IDX" acquire --owner=M
+    assert "O13.1 — VF_SESSION_ID « $n » sous OpenCode : no-session-id" "$OUT" '"reason": "no-session-id"'
+    assert_exit "O13.2 — exit 1 pour « $n »" "$RC" 1
+    [ ! -e "$VF_DRIVER_LOCK" ] && [ ! -L "$VF_DRIVER_LOCK" ]; assert_exit "O13.3 — aucun verrou pour « $n »" $? 0
+  done
+  reset_lock
+  run "$s" VF_SESSION_ID=root-old acquire --owner=OLD
+  age_stale "$VF_DRIVER_LOCK"
+  run "$s" "VF_SESSION_ID=a,b" OPENCODE_SESSION_ID=child-1 VF_SESSIONS_DIR="$IDX" takeover --owner=NEW
+  assert "O13.4 — takeover sous VF_SESSION_ID hostile : no-session-id" "$OUT" '"reason": "no-session-id"'
+  reset_lock
+  run "$s" VF_SESSION_ID=root-ok_1-x OPENCODE_SESSION_ID=child-1 VF_SESSIONS_DIR="$IDX" acquire --owner=M
+  assert "O13.5 — VF_SESSION_ID valide : accepte" "$OUT" '"session_ids": ["root-ok_1-x"]'; }
+
+case_O14() { local s="$1"; reset_lock
+  run "$s" VF_RUNTIME=opencode "VF_SESSION_ID=a,b" acquire --owner=M
+  assert "O14.1 — VF_RUNTIME=opencode + id hostile : no-session-id" "$OUT" '"reason": "no-session-id"'
+  reset_lock
+  run "$s" VF_RUNTIME=opencode VF_SESSION_ID=root-a acquire --owner=M
+  assert "O14.2 — VF_RUNTIME=opencode + id valide : accepte" "$OUT" '"session_ids": ["root-a"]'; }
+
+case_O15() { local s="$1"; reset_lock
+  run "$s" VF_RUNTIME=opencode CLAUDE_CODE_SESSION_ID=cc-x acquire --owner=M
+  assert "O15.1 — VF_RUNTIME=opencode sans id : no-session-id" "$OUT" '"reason": "no-session-id"'
+  assert_not "O15.2 — jamais de repli sur CLAUDE_CODE_SESSION_ID" "$OUT" 'cc-x'
+  reset_lock
+  run "$s" VF_RUNTIME=claude CLAUDE_CODE_SESSION_ID=cc-x acquire --owner=M
+  assert "O15.3 — VF_RUNTIME autre que opencode : comme avant" "$OUT" '"session_ids": ["cc-x"]'; }
+
+case_O16() { local s="$1"; reset_lock
+  run "$s" "VF_SESSION_ID=a,b c" acquire --owner=M
+  assert_exit "O16.1 — sous Claude Code, VF_SESSION_ID hostile : acquis comme avant (exit 0)" "$RC" 0
+  assert "O16.2 — assaini par tr -dc comme avant" "$OUT" '"session_ids": ["abc"]'; }
+
 # ---------------------------------------------------------------------------------------------
 # Mutants : copie du script, remplacement exact (une occurrence), cas rejoue en sous-shell.
 # ---------------------------------------------------------------------------------------------
@@ -215,7 +258,7 @@ open(p, "w", encoding="utf-8").write(t.replace(a, b))
 }
 
 # Sanity : la suite juge bien le vrai script.
-for c in 1 2 3 4 5 6 7 8 9 10 11 12; do
+for c in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do
   echo "=== O$c ==="
   "case_O$c" "$SCRIPT"
 done
@@ -232,8 +275,10 @@ mutant "M-DL-3 (validation du nom retiree)" case_O8 \
   '    case "$_vf_n" in *[!A-Za-z0-9_-]*) return 3 ;; esac' \
   '    :'
 mutant "M-DL-4 (ordre (2) avant (1))" case_O12 \
-  '  if [ -n "${VF_SESSION_ID:-}" ]; then printf '"'"'%s'"'"' "$VF_SESSION_ID"; return 0; fi' \
-  '  if [ -n "${VF_SESSION_ID:-}" ] && [ -z "${OPENCODE_SESSION_ID:-}" ]; then printf '"'"'%s'"'"' "$VF_SESSION_ID"; return 0; fi'
+  '  if [ -n "${VF_SESSION_ID:-}" ]; then
+    if [ "$_vf_oc" = 1 ]' \
+  '  if [ -n "${VF_SESSION_ID:-}" ] && [ -z "${OPENCODE_SESSION_ID:-}" ]; then
+    if [ "$_vf_oc" = 1 ]'
 mutant "M-DL-5 (refus de takeover neutralise)" case_O4 \
   '    [ "$SESSION_ID_UNRESOLVED" = 1 ] && vf_dl_refuse no-session-id "$VF_DL_NOSID_HINT"
     # ANCIEN VERROU (P57-D-26, meme regle' \
@@ -242,17 +287,27 @@ mutant "M-DL-6 (validation du contenu retiree)" case_O9 \
   '    case "$_vf_r" in ""|*[!A-Za-z0-9_-]*) return 3 ;; esac' \
   '    :'
 
+mutant "M-DL-7 (validation de VF_SESSION_ID retiree)" case_O13 \
+  '    if [ "$_vf_oc" = 1 ]; then case "$VF_SESSION_ID" in *[!A-Za-z0-9_-]*) return 3 ;; esac; fi' \
+  '    :'
+mutant "M-DL-8 (VF_RUNTIME=opencode sans id : repli sur Claude)" case_O15 \
+  '  if [ "$_vf_oc" = 1 ]; then return 3; fi' \
+  '  :'
+mutant "M-DL-9 (VF_RUNTIME ne declenche plus le contexte OpenCode)" case_O14 \
+  '  if [ -n "${OPENCODE_SESSION_ID:-}" ] || [ "${VF_RUNTIME:-}" = "opencode" ]; then _vf_oc=1; fi' \
+  '  if [ -n "${OPENCODE_SESSION_ID:-}" ]; then _vf_oc=1; fi'
+
 echo ""
 echo "=================================="
-echo "  Résultats : $PASS PASS / $FAIL FAIL (mutants tués : $MUT_KILLED/6)"
+echo "  Résultats : $PASS PASS / $FAIL FAIL (mutants tués : $MUT_KILLED/9)"
 echo "=================================="
-# Garde anti-vert-a-vide : zero assertion ou moins de 6 mutants tues n'est jamais un succes.
+# Garde anti-vert-a-vide : zero assertion ou moins de 9 mutants tues n'est jamais un succes.
 if [ "$((PASS+FAIL))" -eq 0 ]; then
   echo "  ❌ ÉCHEC ANTI-VERT-À-VIDE — zéro assertion exécutée, résultat non fiable"
   exit 1
 fi
-if [ "$FAIL" -eq 0 ] && [ "$MUT_KILLED" -ne 6 ]; then
-  echo "  ❌ ÉCHEC — $MUT_KILLED mutants tués sur 6 attendus"
+if [ "$FAIL" -eq 0 ] && [ "$MUT_KILLED" -ne 9 ]; then
+  echo "  ❌ ÉCHEC — $MUT_KILLED mutants tués sur 9 attendus"
   exit 1
 fi
 [ "$FAIL" -eq 0 ] && exit 0 || exit 1
