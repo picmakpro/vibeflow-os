@@ -60,13 +60,14 @@ test('generate deux fois : arbres identiques (chemins, octets, mode)', () => {
 
 const list = (prefix) => [...BUILD.files.keys()].filter((p) => p.startsWith(prefix));
 
-test('comptes : 9 agents, 17 skills, 13 commandes, 4 rôles', () => {
+test('comptes : 9 agents, 17 skills, 16 commandes dont 3 natives, 4 rôles', () => {
   assert.deepEqual(
     list('agents/').map((p) => p.slice(7, -3)).sort(),
     ['skill-creator', 'vf-auditer', 'vf-coder', 'vf-crafter', 'vf-design-judge', 'vf-reviewer', 'vibeflow', 'vibeflow-conductor', 'vibeflow-validator'],
   );
   assert.equal(new Set(list('skills/').map((p) => p.split('/')[1])).size, 17);
-  assert.equal(list('commands/').length, 13);
+  assert.equal(list('commands/').length, 16);
+  for (const n of ['vf-init', 'vf-models', 'vf-model-probe']) assert.ok(BUILD.files.has(`commands/${n}.md`), n);
   assert.deepEqual(list('references/opencode-roles/').map((p) => p.split('/').pop()).sort(), ['design-head.md', 'design-manager.md', 'dev-manager.md', 'head.md']);
   for (const c of Object.keys(perimeter.composed)) assert.ok(!BUILD.files.has(`agents/${c}.md`), c);
 });

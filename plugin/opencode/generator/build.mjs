@@ -16,6 +16,7 @@ import { planSkills, convertSkill } from './lib/skills.mjs';
 import { convertCommands } from './lib/commands.mjs';
 import { collectReferences, collectScripts } from './lib/assets.mjs';
 import { buildManifest, serializeManifest } from './lib/manifest.mjs';
+import { readNative, collectNative } from './lib/native.mjs';
 
 const T = 'generator/templates/';
 
@@ -117,6 +118,13 @@ export function buildDist({ pluginRoot, moduleRoot }) {
   for (const [dist, d] of cmds.digests) digests.set(dist, d);
   for (const r of cmds.registry) fromMap.set(r.target, r.source ? `plugin/${r.source}` : 'synthesized');
 
+  // commandes natives (92-07, P92-D-08) : copiées octet pour octet, comptées et vérifiées comme tout texte généré
+  const natives = collectNative(readNative(moduleRoot), new Set(files.keys()));
+  for (const [dist, f] of natives) {
+    put(files, dist, f);
+    fromMap.set(dist, `plugin/opencode/native/${dist}`);
+  }
+
   // références et scripts
   const refs = collectReferences(snapshot, perimeter, common);
   for (const [dist, f] of refs) {
@@ -160,6 +168,7 @@ export function buildDist({ pluginRoot, moduleRoot }) {
     agents: [...files.keys()].filter((p) => p.startsWith('agents/')).length,
     skills: skillsPlan.length,
     commands: cmds.files.size,
+    natives: natives.size,
     references: [...files.keys()].filter((p) => p.startsWith('references/')).length,
     scripts: scripts.size,
     fichiers: files.size,
