@@ -185,7 +185,8 @@
       "scope": [
         "plugin/opencode"
       ],
-      "status": "blocked"
+      "status": "done",
+      "note": "lancé en parallèle de rerevue-90 (juge en lecture seule sur diff figé) — décision manager"
     },
     {
       "id": "revue-91",
@@ -195,7 +196,7 @@
         "exec-91"
       ],
       "scope": [],
-      "status": "blocked"
+      "status": "ready"
     },
     {
       "id": "audit-91",
@@ -205,7 +206,7 @@
         "exec-91"
       ],
       "scope": [],
-      "status": "blocked"
+      "status": "ready"
     },
     {
       "id": "exec-92",
@@ -292,7 +293,7 @@
       "scope": [
         "plugin/opencode"
       ],
-      "status": "ready"
+      "status": "done"
     },
     {
       "id": "rerevue-90",
@@ -302,7 +303,29 @@
         "fix-90"
       ],
       "scope": [],
-      "status": "blocked"
+      "status": "done"
+    },
+    {
+      "id": "fix-90b",
+      "step": "correction ciblée mineurs re-revue 90 (OC-D-22)",
+      "stage": "",
+      "deps": [
+        "exec-91"
+      ],
+      "scope": [
+        "plugin/opencode/generator"
+      ],
+      "status": "ready"
+    },
+    {
+      "id": "plancheck-92",
+      "step": "re-validation plans 92 après 90+91",
+      "stage": "",
+      "deps": [
+        "exec-91"
+      ],
+      "scope": [],
+      "status": "ready"
     }
   ],
   "ws": "opencode"

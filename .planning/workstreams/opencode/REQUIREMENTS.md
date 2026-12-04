@@ -60,40 +60,40 @@ par défaut, et aucune clé ne passe par le dépôt.
 
 ### Plugin V2 — pont de hooks et session racine (Phase 91)
 
-- [ ] **OCED-11**: Un plugin V2 (`setup()`, API `@opencode/plugin`) livré dans `plugin/opencode/` enregistre au
+- [x] **OCED-11**: Un plugin V2 (`setup()`, API `@opencode/plugin`) livré dans `plugin/opencode/` enregistre au
   chargement les agents, skills et commandes générés, par les transforms de la V2 ou par lecture des fichiers du
   module. Il ne modifie pas le relais gsd-core, qui reste seul en charge des hooks gsd. Avec un faux `ctx`, un test
   vérifie que tout ce qui a été généré est enregistré, et rien d'autre (OC-D-03, OC-D-05).
-- [ ] **OCED-12**: Le plugin refuse explicitement OpenCode V1 et toute version inférieure à 2.4. Il n'exporte
+- [x] **OCED-12**: Le plugin refuse explicitement OpenCode V1 et toute version inférieure à 2.4. Il n'exporte
   pas de point d'entrée V1, et sous une version trop ancienne il ne s'enregistre pas et émet un message qui
   nomme la version trouvée et la commande de migration. Ces deux cas sont prouvés avec un faux `ctx`
   (OC-D-01).
-- [ ] **OCED-13**: `tool.hook("execute.before")` pilote les 5 gardes PreToolUse de l'édition Claude :
+- [x] **OCED-13**: `tool.hook("execute.before")` pilote les 5 gardes PreToolUse de l'édition Claude :
   `guard-driver-lock.sh`, `guard-agent-write.sh`, `guard-file-size.sh`, `guard-read-registres.sh` et
   `guard-bash-registres.sh`. Il leur passe un payload de forme Claude (`tool_name`, `tool_input`, `session_id` =
   session racine, `agent_type`). Un `permissionDecision: deny` ou un `exit 2` devient un `throw` qui porte le
   message de la garde. Il y a un test par garde, dans le sens refusé comme dans le sens autorisé (OC-D-05).
-- [ ] **OCED-14**: Le pont refuse par défaut. Un délai dépassé, un interpréteur absent, un script absent, une
+- [x] **OCED-14**: Le pont refuse par défaut. Un délai dépassé, un interpréteur absent, un script absent, une
   sortie illisible ou une erreur interne du pont donnent chacun un `throw` avec un message de réparation, jamais
   une autorisation. Il y a un test et une mutation rouge par cas (OC-D-05).
-- [ ] **OCED-15**: Le plugin publie un index de sessions (`VF_SESSIONS_DIR`, correspondance session → **session racine**
+- [x] **OCED-15**: Le plugin publie un index de sessions (`VF_SESSIONS_DIR`, correspondance session → **session racine**
   obtenue en remontant `parentID`) et pose `VF_OPENCODE_ROOT`, `VF_PLUGIN_ROOT`, `VF_RUNTIME=opencode` dans les shells.
   `driver-lock.sh` résout la racine dans l'ordre `VF_SESSION_ID`, puis `OPENCODE_SESSION_ID` via l'index, puis
   `CLAUDE_CODE_SESSION_ID` ; la garde reçoit la racine par le payload. Une session enfant de la même racine est
   reconnue comme le même driver, une autre racine est refusée, un id introuvable est refusé. Les suites Claude
   existantes restent inchangées et vertes (OC-D-05, OC-D-16 ; amendé après plan-91, P91-D-06).
-- [ ] **OCED-16**: `session.hook("context")` lance un exécuteur agrégé qui joue en CLI les hooks SessionStart
+- [x] **OCED-16**: `session.hook("context")` lance un exécuteur agrégé qui joue en CLI les hooks SessionStart
   advisory du périmètre. Leur sortie est mise en cache et injectée une fois par session. Un hook en échec ou qui
   dépasse son délai est signalé dans le contexte sans bloquer la session. Un test vérifie l'injection, le cache et
   le signalement (OC-D-05).
-- [ ] **OCED-17**: Le hook `context` injecte les 200 premières lignes de `.claude/agent-memory/<id>/MEMORY.md`
+- [x] **OCED-17**: Le hook `context` injecte les 200 premières lignes de `.claude/agent-memory/<id>/MEMORY.md`
   selon l'agent de la requête. Au-delà, la perte est déclarée (D-37-2) et signalée dans le contexte injecté. Le
   chemin reste celui que lit `check-method-budget.sh`, dont la suite reste verte (OC-D-12).
-- [ ] **OCED-18**: La fin de tour passe par `experimental.idle` : les gardes de fin (`guard-fin-de-geste.sh`,
+- [x] **OCED-18**: La fin de tour passe par `experimental.idle` : les gardes de fin (`guard-fin-de-geste.sh`,
   `guard-planning-updated.sh`) y sont jouées ; sur une violation, une seule relance par message synthétique dans la
   même exécution (mesuré), compteur par session, jamais de seconde relance. La dégradation (pas de blocage de fin de
   tour) est déclarée dans le message et dans le README du module (OC-D-05 ; amendé après plan-91).
-- [ ] **OCED-19**: Les suites `node --test` du plugin tournent avec un faux `ctx`, sans OpenCode installé, et
+- [x] **OCED-19**: Les suites `node --test` du plugin tournent avec un faux `ctx`, sans OpenCode installé, et
   couvrent chaque hook, chaque chemin de refus, la remontée à la session racine et la relance bornée. Elles
   tournent en CI Linux, et chaque garde est prouvée par une mutation rouge (OC-D-05).
 
@@ -192,15 +192,15 @@ par défaut, et aucune clé ne passe par le dépôt.
 | OCED-08 | Phase 90 | OC-D-03 | Complete |
 | OCED-09 | Phase 90 | OC-D-06 | Complete |
 | OCED-10 | Phase 90 | OC-D-03, OC-D-06 | Complete |
-| OCED-11 | Phase 91 | OC-D-03, OC-D-05 | Pending |
-| OCED-12 | Phase 91 | OC-D-01 | Pending |
-| OCED-13 | Phase 91 | OC-D-05 | Pending |
-| OCED-14 | Phase 91 | OC-D-05 | Pending |
-| OCED-15 | Phase 91 | OC-D-05 | Pending |
-| OCED-16 | Phase 91 | OC-D-05 | Pending |
-| OCED-17 | Phase 91 | OC-D-12 | Pending |
-| OCED-18 | Phase 91 | OC-D-05 | Pending |
-| OCED-19 | Phase 91 | OC-D-05 | Pending |
+| OCED-11 | Phase 91 | OC-D-03, OC-D-05 | Complete |
+| OCED-12 | Phase 91 | OC-D-01 | Complete |
+| OCED-13 | Phase 91 | OC-D-05 | Complete |
+| OCED-14 | Phase 91 | OC-D-05 | Complete |
+| OCED-15 | Phase 91 | OC-D-05 | Complete |
+| OCED-16 | Phase 91 | OC-D-05 | Complete |
+| OCED-17 | Phase 91 | OC-D-12 | Complete |
+| OCED-18 | Phase 91 | OC-D-05 | Complete |
+| OCED-19 | Phase 91 | OC-D-05 | Complete |
 | OCED-20 | Phase 92 | OC-D-02 | Pending |
 | OCED-21 | Phase 92 | OC-D-02, OC-D-01 | Pending |
 | OCED-22 | Phase 92 | OC-D-02, OC-D-04 | Pending |
