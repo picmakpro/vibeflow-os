@@ -118,7 +118,7 @@ par défaut, et aucune clé ne passe par le dépôt.
   exclu (`venice-uncensored-1-2`, `llama-3.3-70b`, `abliteration-abliterated-model-large-v2`) ni retiré n'apparaît
   (OC-D-07).
 - [x] **OCED-24**: `/vf-models <venice|openrouter|direct>` écrit le profil dans l'`opencode.json(c)` choisi (global
-  ou projet). Il ne touche que les clés `agents.<id>.model` et `small_model`, et un diff avant/après le prouve, y
+  ou projet). Il ne touche que les clés `agents.<id>.model` d'agents connus et `agents.title.model` (forme V2 du `small_model`, P92-D-10bis) — `providers.*` seulement sur l'option explicite `--with-providers`, `experimental.subagent_depth` par la sous-commande `depth` —, et un diff avant/après le prouve, y
   compris sur un `.jsonc` commenté. Le changement du modèle d'un rôle se fait en une ligne, documentée. La commande
   est idempotente et n'écrit jamais de clé API (OC-D-08).
 - [x] **OCED-25**: Un gate anti-clé refuse tout motif de clé API dans `plugin/opencode/` et dans toute
