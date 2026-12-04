@@ -1,5 +1,39 @@
 {
   "doc": "Topologie aplatie (P90-D-03, OC-D-04, OC-D-15). `steps` sont des REGLAGES de depart (borne de boucle faute d'arret de tache), a etalonner en Phase 93, pas des faits. `allow` = cibles `subagent` conservees apres elagage des aretes vers un agent qui dispatche lui-meme ; `externals` = agents gsd-* et general (feuilles posees par gsd-core ou integrees).",
+  "cycleChain": {
+    "doc": "Chaine de cycle (OC-D-25 a, F1) : sous OpenCode l'allowlist de dispatch est APPLIQUEE (pas sous Claude Code). L'agent `agent` execute les skills `skills` ; il doit pouvoir dispatcher tout agent gsd-* que ces skills lancent (releve gsd-core 1.24.0). Profondeur <= 2 : ces agents sont des feuilles. `excluded` = agents lances par ces skills mais volontairement non autorises.",
+    "agent": "vf-coder",
+    "skills": [
+      "gsd-plan-phase",
+      "gsd-execute-phase",
+      "gsd-quick",
+      "gsd-quick-batch",
+      "gsd-discuss-phase",
+      "gsd-code-review",
+      "gsd-debug"
+    ],
+    "agents": [
+      "gsd-advisor-researcher",
+      "gsd-code-fixer",
+      "gsd-code-reviewer",
+      "gsd-codebase-mapper",
+      "gsd-debugger",
+      "gsd-executor",
+      "gsd-integration-checker",
+      "gsd-nyquist-auditor",
+      "gsd-pattern-mapper",
+      "gsd-phase-researcher",
+      "gsd-plan-checker",
+      "gsd-planner",
+      "gsd-ui-auditor",
+      "gsd-ui-checker",
+      "gsd-ui-researcher",
+      "gsd-verifier"
+    ],
+    "excluded": {
+      "gsd-debug-session-manager": "dispatche lui-meme gsd-debugger : le placer sous vf-coder ferait une profondeur 3 ; /gsd-debug passe par gsd-debugger direct"
+    }
+  },
   "agents": {
     "vibeflow": {
       "mode": "primary",
@@ -59,6 +93,7 @@
       "steps": 200,
       "allow": [
         "general",
+        "gsd-advisor-researcher",
         "gsd-ai-researcher",
         "gsd-assumptions-analyzer",
         "gsd-code-fixer",
@@ -67,12 +102,14 @@
         "gsd-debugger",
         "gsd-domain-researcher",
         "gsd-eval-planner",
+        "gsd-executor",
         "gsd-framework-selector",
         "gsd-integration-checker",
         "gsd-nyquist-auditor",
         "gsd-pattern-mapper",
         "gsd-phase-researcher",
         "gsd-plan-checker",
+        "gsd-planner",
         "gsd-ui-auditor",
         "gsd-ui-checker",
         "gsd-ui-researcher",
@@ -123,12 +160,14 @@
     "gsd-doc-writer",
     "gsd-domain-researcher",
     "gsd-eval-planner",
+    "gsd-executor",
     "gsd-framework-selector",
     "gsd-integration-checker",
     "gsd-nyquist-auditor",
     "gsd-pattern-mapper",
     "gsd-phase-researcher",
     "gsd-plan-checker",
+    "gsd-planner",
     "gsd-roadmapper",
     "gsd-security-auditor",
     "gsd-ui-auditor",

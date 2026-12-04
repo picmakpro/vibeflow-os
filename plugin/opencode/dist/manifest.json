@@ -298,7 +298,7 @@
     },
     {
       "path": "agents/vf-coder.md",
-      "sha256": "ee7f71aa387e09d615c1f2e2434d19b969825cc46affde10c7429ba83de61273",
+      "sha256": "cfd7f8f7fa2968cb70e9b70a63d0db35526adb9ed1391b719d91167cf45e1919",
       "mode": "644",
       "from": "plugin/dev-orchestrator/agents/vf-coder.md"
     },

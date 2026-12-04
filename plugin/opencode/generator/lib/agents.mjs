@@ -53,7 +53,15 @@ export function computeAllow(id, sourceTargets, topology, perimeter) {
     }
     return { t, keep: false, reason: 'hors-perimetre' };
   };
-  const source = sourceTargets === null ? entry.allow.slice() : sourceTargets;
+  let source = sourceTargets === null ? entry.allow.slice() : sourceTargets;
+  // F1 (OC-D-25 a) : la chaîne de cycle déclarée s'ajoute à l'allowlist source de l'agent qui exécute les skills.
+  const chain = topology.cycleChain;
+  if (chain && chain.agent === id) {
+    for (const t of chain.agents) {
+      if (!externals.has(t)) throw new Error(`agents: cycleChain.agents contient ${t}, absent de topology.externals`);
+    }
+    source = [...source, ...chain.agents];
+  }
   const kept = [];
   const pruned = [];
   for (const raw of source) {

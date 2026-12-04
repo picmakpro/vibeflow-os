@@ -1,0 +1,9 @@
+{
+  "doc": "Agents gsd-* lancés par les workflows des skills de la chaîne de cycle (gsd-plan-phase, gsd-execute-phase, gsd-quick, gsd-quick-batch, gsd-discuss-phase, gsd-code-review, gsd-debug) — relevé de gsd-core 1.24.0 (OC-D-25 a, F1), recoupé avec ~/.claude/gsd-core/agents.",
+  "agents": [
+    "gsd-advisor-researcher", "gsd-code-fixer", "gsd-code-reviewer", "gsd-codebase-mapper", "gsd-debug-session-manager",
+    "gsd-debugger", "gsd-executor", "gsd-integration-checker", "gsd-nyquist-auditor", "gsd-pattern-mapper",
+    "gsd-phase-researcher", "gsd-plan-checker", "gsd-planner", "gsd-ui-auditor", "gsd-ui-checker",
+    "gsd-ui-researcher", "gsd-verifier"
+  ]
+}

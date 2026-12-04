@@ -35,6 +35,9 @@ permissions:
     resource: "general"
     effect: allow
   - action: subagent
+    resource: "gsd-advisor-researcher"
+    effect: allow
+  - action: subagent
     resource: "gsd-ai-researcher"
     effect: allow
   - action: subagent
@@ -59,6 +62,9 @@ permissions:
     resource: "gsd-eval-planner"
     effect: allow
   - action: subagent
+    resource: "gsd-executor"
+    effect: allow
+  - action: subagent
     resource: "gsd-framework-selector"
     effect: allow
   - action: subagent
@@ -75,6 +81,9 @@ permissions:
     effect: allow
   - action: subagent
     resource: "gsd-plan-checker"
+    effect: allow
+  - action: subagent
+    resource: "gsd-planner"
     effect: allow
   - action: subagent
     resource: "gsd-ui-auditor"
