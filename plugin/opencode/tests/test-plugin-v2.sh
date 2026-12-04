@@ -9,8 +9,11 @@
 # Délai par test (OC-D-24 g) : `--test-timeout` n'est jamais nul (défaut node = illimité : un test qui pend bloquait la CI et
 # laissait des orphelins) ; VF_TEST_TIMEOUT_MS le règle (défaut 900000).
 #
+# Mutation (OC-D-24 g) : les suites `mut-*.test.mjs` (campagnes de mutation, lourdes) sont EXCLUES par défaut, en CI comme en
+# rejeu local ; `VF_MUTATION=1` les inclut. Une campagne se lance donc par un geste explicite, jamais par la découverte des suites.
+#
 # Environnement : VF_PLUGIN_TESTS_DIR (dossier des suites, défaut <ce dossier>/plugin), VF_NODE (binaire, défaut node),
-# VF_TEST_TIMEOUT_MS (délai par test, entier > 0).
+# VF_TEST_TIMEOUT_MS (délai par test, entier > 0), VF_MUTATION (1 : inclure les suites mut-*).
 set -uo pipefail
 
 # NODE_TEST_CONTEXT, hérité d'un lanceur de tests, met `node --test` en mode « enfant » : il rend 0 et n'écrit rien sur
@@ -28,7 +31,9 @@ fi
 
 set --
 for f in "$DIR"/*.test.mjs; do
-  [ -f "$f" ] && set -- "$@" "$f"
+  [ -f "$f" ] || continue
+  case "$(basename "$f")" in mut-*) [ "${VF_MUTATION:-}" = "1" ] || continue ;; esac
+  set -- "$@" "$f"
 done
 if [ "$#" -eq 0 ]; then
   echo "test-plugin-v2: aucune suite *.test.mjs dans $DIR — vert à vide refusé" >&2

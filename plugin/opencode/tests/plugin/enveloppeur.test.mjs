@@ -59,3 +59,16 @@ test("NODE_TEST_CONTEXT posé : l'enveloppeur le retire lui-même, l'échec rest
   assert.notEqual(r.code, 0);
   assert.match(r.out, /# fail 1/);
 });
+
+test("suites mut-* : exclues par défaut (CI et rejeu local), incluses par VF_MUTATION=1", () => {
+  const files = { "a.test.mjs": PASS, "mut-x.test.mjs": FAIL };
+  const d = run(files);
+  assert.equal(d.code, 0, d.out);
+  assert.match(d.out, /Résultats : 1 tests, 1 pass, 0 fail/);
+  const on = run(files, { env: { VF_MUTATION: "1" } });
+  assert.notEqual(on.code, 0);
+  assert.match(on.out, /# fail 1|2 tests/);
+  const seul = run({ "mut-x.test.mjs": PASS });
+  assert.notEqual(seul.code, 0, "rien que des mut-* : vert à vide refusé par défaut");
+  assert.match(seul.out, /vert à vide/);
+});
