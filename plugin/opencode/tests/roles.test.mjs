@@ -54,6 +54,7 @@ test('S1 : le gate de forme refuse un dispatch vers le primaire ou un rôle comp
       exceptions: cfg.exceptions,
       snapshot,
       endContract: cfg.templates.endContract,
+      endContractBase: cfg.templates.endContractBase,
     }).filter((r) => r.code === 'dispatch-role');
   assert.deepEqual(run(new Map(DIST)), []);
   for (const cible of ['vibeflow', 'vibeflow-head', 'vf-dev-manager', 'vibeflow-design', 'vf-design-manager']) {

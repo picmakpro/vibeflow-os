@@ -31,6 +31,7 @@ export function loadConfig(moduleRoot) {
     templates: {
       primary: readText(join(moduleRoot, `${T}vibeflow.md`)),
       endContract: readText(join(moduleRoot, `${T}end-contract.md`)),
+      endContractBase: readText(join(moduleRoot, `${T}end-contract-base.md`)),
       notice: readText(join(moduleRoot, `${T}notice.md`)),
       noticeEngine: readText(join(moduleRoot, `${T}notice-engine.md`)),
     },
@@ -69,7 +70,7 @@ export function buildDist({ pluginRoot, moduleRoot }) {
       perimeter,
       rewriter,
       noticeTriggers: rules.noticeTriggers,
-      templates: { notice: templates.notice, endContract: templates.endContract },
+      templates: { notice: templates.notice, endContract: templates.endContract, endContractBase: templates.endContractBase },
       exceptionLines: exceptionLinesByPath[dist] || [],
     });
     agentResults.set(g.id, r);

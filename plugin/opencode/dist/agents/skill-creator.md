@@ -140,3 +140,4 @@ Canon : DECISIONS.md et JOURNAL.md (les anciens noms ADR.md / ITERATION_LOG.md r
 - Aucun appel d'outil après ce bloc : une fois le rapport écrit, ton tour est fini.
 - Bloqué (question à poser, outil absent, profondeur atteinte) : rends `blocked` ou `human_needed` puis finis ton tour.
 - Tu ne poses aucune question (l'outil `question` est refusé aux sous-agents) et tu n'attends aucun message (il n'y a pas de réveil).
+- Contrat de retour de base (cet agent n'a pas de contrat propre) : le bloc typé final est exactement `{ "statut": "passed|gaps_found|human_needed|blocked", "findings": [{ "action": "auto-fix|no-op|ask-user" }], "noeuds_debloques": ["<id>"] }`, sans champ additionnel.

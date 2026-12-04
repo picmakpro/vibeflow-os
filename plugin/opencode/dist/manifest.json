@@ -286,7 +286,7 @@
   "files": [
     {
       "path": "agents/skill-creator.md",
-      "sha256": "c73cba474f615e217b4fba64840f1a67be6e90e70e5253374e33485305ee2128",
+      "sha256": "386f8877505ddfb04505b2b29f86bab5ee3faa181383d2b0741dbdb0ee8e2718",
       "mode": "644",
       "from": "plugin/skill-creator/AGENT.md"
     },
@@ -298,7 +298,7 @@
     },
     {
       "path": "agents/vf-coder.md",
-      "sha256": "ce96851d6b9e3758668706dd0bb868ef4c7f49ea6ecdbe5f77f0e8aad10d1641",
+      "sha256": "ee7f71aa387e09d615c1f2e2434d19b969825cc46affde10c7429ba83de61273",
       "mode": "644",
       "from": "plugin/dev-orchestrator/agents/vf-coder.md"
     },
@@ -322,13 +322,13 @@
     },
     {
       "path": "agents/vibeflow-conductor.md",
-      "sha256": "778df20a74574a14beecbd86fbbf08c48b00ece5dcbfe46dfd63cab84ec82f39",
+      "sha256": "d52dbe931f2dfda8b691e27c4f0afd4db09dc767f98d851e41bd08ef605985b1",
       "mode": "644",
       "from": "plugin/conductor/AGENT.md"
     },
     {
       "path": "agents/vibeflow-validator.md",
-      "sha256": "6cea18872768e70a3cbce7e4dca3a03b8e6c763173c615021e63490a9725d55d",
+      "sha256": "c815f62421dd9f125fa03b589ef1eccf4576864c82aa1f3eba00a31b0472b132",
       "mode": "644",
       "from": "plugin/validator/AGENT.md"
     },
@@ -424,7 +424,7 @@
     },
     {
       "path": "references/conductor-references/conductor-pipeline.md",
-      "sha256": "3dea103b8d253db008ae74bf6d302e05a5265b5738f332e2236791c9c98b7eaf",
+      "sha256": "e231403127c0d1e6b0f89696eec4699982f80436209dbe212838499dfcf5c4fa",
       "mode": "644",
       "from": "plugin/conductor/references/conductor-pipeline.md"
     },
@@ -442,7 +442,7 @@
     },
     {
       "path": "references/conductor-references/team-kernel.md",
-      "sha256": "2c16ce175d823b46cc1e5c3cda895069488105ae9d0c4ab73f5fdd41e0f88033",
+      "sha256": "badf34e6fee2837c1c75964fe91efa1b1dc3c121f31c2841e4d6f9d148e43eca",
       "mode": "644",
       "from": "plugin/conductor/references/team-kernel.md"
     },
@@ -460,7 +460,7 @@
     },
     {
       "path": "references/design-orchestrator-references/DESIGN-WORKFLOW.md",
-      "sha256": "85c06589cb78626b875e592c77cbdae6986c1d7c165ff35d3c280e3cecb9bee0",
+      "sha256": "8b79faec58e073750eae582cf03df61685f04bdf2875c92ce383374e5f08a5b1",
       "mode": "644",
       "from": "plugin/design-orchestrator/references/DESIGN-WORKFLOW.md"
     },
@@ -508,49 +508,49 @@
     },
     {
       "path": "references/dev-orchestrator-references/docs-flow.md",
-      "sha256": "dba8a64e51af0c768228f4dafb62e820691b97d00749b71f4ae74ab5e87b8d52",
+      "sha256": "a995086ca413a4ba308299ddf29884a4fc6fdff0ce442d60bdda9028bb8a7304",
       "mode": "644",
       "from": "plugin/dev-orchestrator/references/docs-flow.md"
     },
     {
       "path": "references/dev-orchestrator-references/head-governance.md",
-      "sha256": "1c38e561b047b2ac4ff4770cdbac0a3c4423f93e196d817d61b8f18a58ddbb0a",
+      "sha256": "a60bf56c4de02b8a4f4a6acb2dbbb7d5a112e24abe477f349f2cbda0ffa307b1",
       "mode": "644",
       "from": "plugin/dev-orchestrator/references/head-governance.md"
     },
     {
       "path": "references/dev-orchestrator-references/ingestion-flow.md",
-      "sha256": "92e722c374a81f368760c0132a62812eafca350d317f189b329e7a123aa9a2c4",
+      "sha256": "2e8364092f712477b30856ce6a60fe3340c4aabcd4b66d214da51241959ffa66",
       "mode": "644",
       "from": "plugin/dev-orchestrator/references/ingestion-flow.md"
     },
     {
       "path": "references/dev-orchestrator-references/intent-routing.md",
-      "sha256": "4c12021ad0d2c80f2f8fe0dfcb154d5ea28fc9b89ce9b7af9f05da33664bd3ce",
+      "sha256": "b96424ff62124c2c9edec451a9fd96b2cbcaf8cdafb9e2f347877a0d5995d9ca",
       "mode": "644",
       "from": "plugin/dev-orchestrator/references/intent-routing.md"
     },
     {
       "path": "references/dev-orchestrator-references/mission-contracts.md",
-      "sha256": "50bf5d49a210b2e9a15e9735a7eee6df9f0666a16d9f4ca1a16715f362868877",
+      "sha256": "91dda2deb16a94f76f8f23c3fad7961d104b0bca650e86db9c90e51de0e59f07",
       "mode": "644",
       "from": "plugin/dev-orchestrator/references/mission-contracts.md"
     },
     {
       "path": "references/dev-orchestrator-references/mission-cross-team.md",
-      "sha256": "dafa1e8e36d0370ede783e74d3b024748b3b3e27552ab090e84acc17faae46a0",
+      "sha256": "e93fad96a8312db624812b4964370647a3c3a4ddb99cc75c1cffa224e5d76c15",
       "mode": "644",
       "from": "plugin/dev-orchestrator/references/mission-cross-team.md"
     },
     {
       "path": "references/dev-orchestrator-references/mission-flow.md",
-      "sha256": "7ac735bd340dbb50d180dc4c88d159d422d04b83402afc0a1383430c0226b840",
+      "sha256": "820b2b5a75c04c33abba01288ba705999d9d2ed20ffa826ec60552e83cf04c48",
       "mode": "644",
       "from": "plugin/dev-orchestrator/references/mission-flow.md"
     },
     {
       "path": "references/dev-orchestrator-references/product-routing.md",
-      "sha256": "768d2c10347c5dde36ff02196ac0b9b97baa34c07c777362cac7d984136163c1",
+      "sha256": "435f05174c7cd632ecc6e7bd017e7a385a9a366720dc0407a88f3205563071de",
       "mode": "644",
       "from": "plugin/dev-orchestrator/references/product-routing.md"
     },
@@ -568,13 +568,13 @@
     },
     {
       "path": "references/opencode-roles/design-manager.md",
-      "sha256": "23bdccb3642d7dabbcc12bc189ed81b130ade206b632038f99e173e3003e9758",
+      "sha256": "3ecc7431b5a60a538cee1ece9e1dd8a52e2f19f2801df8bd032239024362fcff",
       "mode": "644",
       "from": "plugin/design-orchestrator/agents/vf-design-manager.md"
     },
     {
       "path": "references/opencode-roles/dev-manager.md",
-      "sha256": "cac8976551ca464534b7dff5f8ce7b8f50b8a190a07660d0d5e16867f0357dfe",
+      "sha256": "9af0ade33bf19fcd888165f372d973b6f10854ccc7d56a23e8bfebcec97ad86e",
       "mode": "644",
       "from": "plugin/dev-orchestrator/agents/vf-dev-manager.md"
     },
@@ -1162,7 +1162,7 @@
     },
     {
       "path": "skills/consolidator/SKILL.md",
-      "sha256": "cf34dc59c3f4565fea4f78575210678d01478610ab3c6fd41380fe183975274b",
+      "sha256": "9ce58b564fe9881c4dc0533337ab5ca57b77de26dd8ca429e0b160c69298c2d4",
       "mode": "644",
       "from": "plugin/consolidator/SKILL.md"
     },
@@ -1408,7 +1408,7 @@
     },
     {
       "path": "skills/vf-auto/SKILL.md",
-      "sha256": "067581e55b256496621eb0008b4ab6e84a740e2931e714b7428112f82daa0437",
+      "sha256": "c90a24a7ae9db2eb437be04fcb09d218f98a7a2b8d7bd91b140f4ed0a0922162",
       "mode": "644",
       "from": "plugin/dev-orchestrator/skills/vf-auto/SKILL.md"
     },
@@ -1420,25 +1420,25 @@
     },
     {
       "path": "skills/vf-design/SKILL.md",
-      "sha256": "d1588f975c36c17cbad0e033ad184974fe51290b666236ece0619e33043fdcb3",
+      "sha256": "e69f1f5214b4d9c3200240e7b205977adbd35b246286dbf5e93afac95be4cb13",
       "mode": "644",
       "from": "plugin/design-orchestrator/skills/vf-design/SKILL.md"
     },
     {
       "path": "skills/vf-dev/SKILL.md",
-      "sha256": "f60434de02b571bff404922eb06e5fc6f1ca5893c9af4bc32483cb5139e7c45c",
+      "sha256": "a69ee465d0e0707568119944aae6d1d2ec8116a9bd55653e902a8a11a42c34a9",
       "mode": "644",
       "from": "plugin/dev-orchestrator/skills/vf-dev/SKILL.md"
     },
     {
       "path": "skills/vf-new-lab/SKILL.md",
-      "sha256": "660ab476c6d3cecffab138a755c6c9853fa8eb3be60050107f63a467308b8ce1",
+      "sha256": "c7e7da47be24e5af73e13f1e5047c522a6454f9beb74c30da8e16cb89a2d5800",
       "mode": "644",
       "from": "plugin/conductor/skills/vf-new-lab/SKILL.md"
     },
     {
       "path": "skills/vf-new-lab/references/agent-command-incarnation.md",
-      "sha256": "948dfa0dd5f8f0730d660e9ce451bc19054ab7aabbecb8fbd793f1184d23ffab",
+      "sha256": "b2147ad53b4356a5160b1a918529f7489d1bb2ed4cd8ecb554ca435cb8459c3b",
       "mode": "644",
       "from": "plugin/conductor/skills/vf-new-lab/references/agent-command-incarnation.md"
     },
@@ -1684,7 +1684,7 @@
     },
     {
       "path": "skills/vf-update/SKILL.md",
-      "sha256": "9177d69812676e75c291c95afdfd5ba7e15c11e43ba7806378b2eb22280f44b0",
+      "sha256": "2b31dff00635a80d870c6f8dc20f66d6b722e1f0971547f57e3c4b9a0fceede5",
       "mode": "644",
       "from": "plugin/conductor/skills/vf-update/SKILL.md"
     },

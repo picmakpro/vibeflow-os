@@ -3,7 +3,7 @@
 # Pour chaque code de refus : copie de dist/, défaut injecté (aide mutate-dist.mjs), gate --dist <copie> → rc 1 et ligne
 # `REFUS <code> <chemin>` ; l'original reste vert. Codes : task, model, primaire (deux, aucun), primaire-lignes,
 # agent-lignes, steps, permission-effet (trois mutants), dispatch-role, chemin-actif, chemin-donnee, hidden, contrat-fin, profondeur, skill-lignes, residu, exception-perimee, source-sans-cible,
-# cle-api (cinq fournisseurs). Mutant MUT-W : garde « node absent » qui rend 0. bash 3.2 ; jamais diff ni grep du PATH.
+# cle-api (cinq fournisseurs), chemin-donnee (famille non bornée), citation-fichier, cascade-ordre, dispatch-task, sonde-claude (deux mutants), notation-role (fix-90b). Mutant MUT-W : garde « node absent » qui rend 0. bash 3.2 ; jamais diff ni grep du PATH.
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 MOD="$(cd "$HERE/.." && pwd)"
@@ -54,6 +54,19 @@ cas contrat-fin contrat-fin agents/vf-reviewer.md
 cas profondeur profondeur agents/vf-crafter.md
 cas skill-lignes skill-lignes skills/vf-dev/SKILL.md
 cas residu residu commands/vf-audit.md
+# mutants bornés (fix-90b) : le défaut injecté ne produit QUE son refus (une seule ligne REFUS), jamais un autre en passant
+cas1() {
+  cas "$1" "$2" "$3"
+  n="$(printf '%s\n' "$OUT" | awk 'index($0, "REFUS ") == 1 {c++} END{print c+0}')"
+  if [ "$n" -eq 1 ]; then ok "mutant $1 borné : une seule ligne REFUS"; else ko "mutant $1 non borné : $n lignes REFUS [$OUT]"; fi
+}
+cas1 chemin-donnee-famille chemin-donnee skills/consolidator/references/archivage.md
+cas1 citation-fichier citation-fichier references/conductor-references/team-kernel.md
+cas1 cascade-ordre cascade-ordre references/conductor-references/team-kernel.md
+cas1 dispatch-task dispatch-task references/conductor-references/team-kernel.md
+cas1 sonde-toolsearch sonde-claude agents/vf-coder.md
+cas1 sonde-agent-figure sonde-claude agents/vf-coder.md
+cas1 notation-role notation-role references/conductor-references/team-kernel.md
 cas exception-perimee exception-perimee commands/vf-audit.md exc
 cas source-sans-cible source-sans-cible plugin/dev-orchestrator/agents/vf-coder.md
 for prov in openrouter deepseek moonshot zhipu venice; do

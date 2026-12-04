@@ -35,7 +35,7 @@ test('tranche : agents/vf-reviewer.md égale la conversion directe', () => {
     perimeter,
     rewriter,
     noticeTriggers: loaded.noticeTriggers,
-    templates: { notice: templates.notice, endContract: templates.endContract },
+    templates: { notice: templates.notice, endContract: templates.endContract, endContractBase: templates.endContractBase },
   }).text;
   assert.equal(BUILD.files.get('agents/vf-reviewer.md').bytes.toString('utf8'), direct);
 });

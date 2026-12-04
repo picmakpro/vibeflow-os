@@ -10,8 +10,8 @@ Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : 
 
 > Source unique des contrats qui relient la conversation principale et les managers d'équipe
 > (`vibeflow/dev-manager`, `vibeflow/design-manager`) au mode autonome (`vf-auto`). Consommée par :
-> `AGENT.md` (router), `skills/vf-auto/SKILL.md`, `agents/vibeflow/dev-manager.md`,
-> `design-orchestrator/agents/vibeflow/design-manager.md`. **DRY : ne dupliquer ces contrats nulle
+> `references/opencode-roles/head.md` (router), `skills/vf-auto/SKILL.md`, `references/opencode-roles/dev-manager.md`,
+> `references/opencode-roles/design-manager.md`. **DRY : ne dupliquer ces contrats nulle
 > part — y renvoyer.** Spec d'origine : docs/superpowers/specs/2026-07-09-dev-manager-team-design.md
 > (DM1-DM6) ; champs et digest croisés dev ↔ design : Phase 15 (`15-CONTEXT.md` D-01..D-11).
 
@@ -113,7 +113,7 @@ chemin du PLAN de l'étape : c'est l'entrée de l'axe Spec (§Étage revue, « D
 `Conventions cibles` / `Verdicts amont utiles` s'adapte à la direction du mandat :
 - mandat dev → `vf-crafter`/`vf-design-judge` (étage design en mission dev) : `Conventions
   cibles` embarque la DA en 3-5 lignes (tokens clés, personnalité — même format que le digest
-  design existant, cf. `vibeflow/design-manager.md` §Orchestration par écran), en plus du CLAUDE.md.
+  design existant, cf. `references/opencode-roles/design-manager.md` §Orchestration par écran), en plus du CLAUDE.md.
 - mandat design → `vf-coder`/`vf-reviewer` (étage implémentation en mission design) :
   `Conventions cibles` embarque les conventions code cibles (CLAUDE.md du projet, conventions de
   commit, périmètre de fichiers du nœud) ET pointe la spec du crafter (chemin sur disque) comme
@@ -335,12 +335,12 @@ l'appel** : `vf-coder` a lancé `gsd-executor` et `gsd-planner`, absents de sa l
 lancé avec `isolation: "worktree"` démarre. Limite **observée, non documentée par Anthropic** :
 elle peut changer avec une version de Claude Code — une nouvelle sonde la re-mesure.
 
-**Incidents fondateurs.** Phase 40.1 : head dispatché en `Task` (1) → `vibeflow/dev-manager` (2) →
+**Incidents fondateurs.** Phase 40.1 : head dispatché en `subagent` (1) → `vibeflow/dev-manager` (2) →
 `vf-coder` (3), sans outil de lancement. 2026-09-17 : un `vf-coder` à la profondeur 1 n'a pas tenté
 `gsd-quick --validate`, croyant à tort que son allowlist l'en empêchait.
 
 **B1 — place du head** (arbitrage Samuel, question session principale, 2026-09-17) : le head
-est incarné dans la session principale (via `/vf-dev`), jamais dispatché comme sous-agent (`Task`).
+est incarné dans la session principale (via `/vf-dev`), jamais dispatché comme sous-agent (`subagent`).
 Profondeurs visées : manager 1, `vf-coder` 2, briques GSD 3.
 
 **B2 — `vf-coder` sans l'outil `subagent`** (arbitrage Samuel, question session principale,
@@ -363,7 +363,7 @@ verbatim (même règle que les champs frères : jamais résumé, jamais reformul
 produit, puisque rien n'a été codé.
 
 **La conduite du dispatcheur.** Relancer le mandat au bon niveau — jamais le coder à la place, jamais
-le redispatcher au même niveau, qui reproduirait la même profondeur. Côté manager : `vibeflow/dev-manager.md`
+le redispatcher au même niveau, qui reproduirait la même profondeur. Côté manager : `references/opencode-roles/dev-manager.md`
 §Contrôle de flux (remonter le mandat intact). Côté head : relance depuis la session principale (B1).
 
 ## Étage revue — deux objets disjoints (ADR-060 / ADR-061)
@@ -542,7 +542,7 @@ des workflows amont, absente du bash d'un agent (issue #47). Forme **dérivée**
 quelle, de `gsd-core/workflows/_runtime-launcher.snippet.sh` (gsd-core 1.9.0 ; divergences en D5).
 Cascade, premier existant parmi : (1) `$GSD_TOOLS` (variable non vide ET fichier régulier existant) ; (2)
 `./.claude/gsd-core/bin/gsd-tools.cjs` (scope projet) ; (3)
-`${OPENCODE_CONFIG_DIR:-$HOME/.config/opencode}/gsd-core/bin/gsd-tools.cjs` (scope user) ; (4) `command -v
+`${CLAUDE_CONFIG_DIR:-$HOME/.claude}/gsd-core/bin/gsd-tools.cjs` (scope user) ; (4) `command -v
 gsd-tools` en dernier. Les arguments sont transmis tels quels (`--ws <nom>` compris). Sortie : le
 code de l'outil s'il a tourné ; **64 = défaut d'outillage** (aucun candidat, ou `node` absent), avec
 sur stderr les candidats essayés et `npx -y "@opengsd/gsd-core@^1" --claude --local|--global`.
@@ -551,7 +551,7 @@ sur stderr les candidats essayés et `npx -y "@opengsd/gsd-core@^1" --claude --l
 le script rend 64, fallback documenté — compter les cases non cochées du périmètre dans
 `.planning/ROADMAP.md` : `grep -c '^- \[ \]'` ou équivalent ; jamais de blocage silencieux sur
 l'outil manquant. (Le reset des flags d'enchaînement du manager, lui, ne se replie pas : un 64 y est
-un `human_needed`, `vibeflow/dev-manager.md` point 5.)
+un `human_needed`, `references/opencode-roles/dev-manager.md` point 5.)
 
 **Test du succès sur le JSON, jamais sur `$?` (D2)** : `gsd-tools` sort exit 0 même en erreur
 métier. Le fallback grep ci-dessus se déclenche donc aussi si la sortie JSON de `"$S"/gsd-run.sh roadmap

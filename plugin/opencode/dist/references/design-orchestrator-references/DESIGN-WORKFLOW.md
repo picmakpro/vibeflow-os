@@ -13,7 +13,7 @@ Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : 
 >
 > **Généricité** : ce workflow produit des **specs + tokens**, pas du code framework-locké. Il
 > vaut pour web (React/Next/Vue/Svelte/vanilla), mobile (SwiftUI/React Native/Flutter) et desktop.
-> Détecter la stack **avant** d'agir et adapter l'incarnation (cf. table de généricité de `AGENT.md`).
+> Détecter la stack **avant** d'agir et adapter l'incarnation (cf. table de généricité de `references/opencode-roles/design-head.md`).
 
 ---
 

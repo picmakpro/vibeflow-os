@@ -16,6 +16,7 @@ const args = (files) => ({
   exceptions: cfg.exceptions,
   snapshot: loadSnapshot(PLUGIN, cfg.perimeter),
   endContract: cfg.templates.endContract,
+  endContractBase: cfg.templates.endContractBase,
 });
 
 test('verifyDist sur l\'arbre committé : aucun refus', () => {

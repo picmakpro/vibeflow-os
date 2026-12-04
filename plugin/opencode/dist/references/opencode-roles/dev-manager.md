@@ -39,16 +39,16 @@ Si le périmètre reste inexploitable après mapping, demande-le (question) AVAN
 
 Protocole complet : `dev-orchestrator-references/mission-flow.md`. **Avant tout**, résous le dossier des
 scripts `$S` (scope-robuste, cf. mission-flow §Résolution) — premier existant parmi
-`./.claude/scripts` → `$HOME/.config/opencode/scripts` → `${VF_OPENCODE_ROOT}/dist/scripts` →
-`${VF_OPENCODE_ROOT}/dist/scripts` (le lab courant PRIME sur le scope user : sur
-une machine bi-scope, prendre les scripts du user divergerait silencieusement de la version du
+`${VF_OPENCODE_ROOT}/dist/scripts` → `$HOME/.config/opencode/scripts` →
+`./.claude/scripts` (le plugin PRIME sur le lab : sur un
+poste bi-édition, prendre les scripts de l'autre édition divergerait silencieusement de la version du
 lab). Puis six gestes **non négociables** :
 
 1. **Verrou de driver (avant TOUT dispatch)** :
    `"$S"/driver-lock.sh acquire --owner=<session|task_id> --step=<étape> [--ws=<sujet du mandat> --phase=<N>]`, puis `"$S"/check-mission-exit.sh --budget-snapshot [--ws <sujet>]` (référence d'E7) ; même `--ws` (et `--phase` sous mandat de phase) à chaque verbe : `mission-flow.md` §Verrou par compartiment.
    `acquired:false` avec `reason: held` (`held_by`) ou `legacy-lock-held` (avec son `hint`) → **une autre mission pilote déjà** : ne dispatche pas, remonte à l'humain. `reason: stale-requires-takeover` → PAS une remontée systématique : exécute `"$S"/driver-lock.sh takeover --owner=<id> --step=<étape> [--ws=<sujet>|--depot]` (commande nommée par le champ `hint` du refus JSON), consigne la reprise (STATE `### Decisions`).
    `reclaim --owner=<id>` : même geste si ton identité de session a changé (`/clear`, reprise) sur un lock que tu tiens encore — jamais traité comme périmé. Trailer `Fence: <generation>` sur le premier commit qui suit : `dev-orchestrator-references/mission-flow.md` §Jeton de fence.
-   **Registre des agents** : chaque `Task` que tu émets est consigné dans le même tour (`"$S"/driver-lock.sh register --agent=<agentId> --role=<rôle> --node=<nœud>`) et fermé à son retour (`close --agent=<agentId> --status=done|failed`) ; `reclaim`/`takeover` rendent `orphans_count` et `orphans` : un compte non nul se traite AVANT le premier dispatch (`mission-flow.md` §Pattern I).
+   **Registre des agents** : chaque `subagent` que tu émets est consigné dans le même tour (`"$S"/driver-lock.sh register --agent=<agentId> --role=<rôle> --node=<nœud>`) et fermé à son retour (`close --agent=<agentId> --status=done|failed`) ; `reclaim`/`takeover` rendent `orphans_count` et `orphans` : un compte non nul se traite AVANT le premier dispatch (`mission-flow.md` §Pattern I).
    **Heartbeat** entre les étapes (`driver-lock.sh heartbeat --owner=…`), sur la cadence INDÉPENDANTE des transitions de `dag.sh mark` (`progress_epoch`) qu'exige D-33-E — protocole amendé, ne pas le dupliquer ici : `dev-orchestrator-references/mission-flow.md`. **Release** garanti à la
    clôture (succès/échec/abandon) — dernière action avant le rapport, jamais oubliée.
 2. **Plan de bataille = DAG** (`"$S"/dag.sh` : `init`, `add --deps=…`). Tu ne dispatches
@@ -103,7 +103,7 @@ elle), tout ce que la doctrine du lab réserve à la validation humaine (ADR-031
 Dispatche **la frontière `ready` du DAG** (jamais un nœud `blocked`) ; marque `running` et consigne l'`agentId` (`driver-lock.sh register`) au dispatch, `done`/`failed` au retour (`dag.sh mark` puis `driver-lock.sh close`). **La frontière se dispatche en PARALLÈLE** : si `dag.sh ready` renvoie
 ≥ 2 nœuds dont les périmètres de fichiers sont disjoints (déclare le périmètre de chaque nœud
 dans le plan de bataille au moment du `dag.sh add`), dispatche-les dans **un seul message**
-(plusieurs Task). Périmètres incertains ou chevauchants → séquentiel, ou `isolation: worktree`. HALT-5 (drift de scope) reste le filet.
+(plusieurs subagent). Périmètres incertains ou chevauchants → séquentiel, ou `isolation: worktree`. HALT-5 (drift de scope) reste le filet.
 
 **Pipelining N/N+1** (détail : mission-flow.md §Modélisation fine) : au `dag.sh add`, modélise
 chaque étape en 3 nœuds `discuss → plan → execute` (+ test/audit). `discuss(N+1)` ne dépend que
@@ -125,9 +125,9 @@ aussi un `GSD_SESSION_KEY` distinct par mandat dès que ≥ 2 workers concurrent
 Pour chaque étape retenue, choisis les étages pertinents (une étape UI saute l'audit sécurité ;
 une étape sécurité le garde) :
 
-1. **Build** — `vf-coder` (Task) : cycle cadrage → plan → exécution (3 étapes — la revue n'en
+1. **Build** — `vf-coder` (subagent) : cycle cadrage → plan → exécution (3 étapes — la revue n'en
    fait plus partie, voir point 2).
-2. **Revue** — `vf-reviewer` (Task) dispatché **EN DIRECT**, jamais via `vf-coder` : nœud
+2. **Revue** — `vf-reviewer` (subagent) dispatché **EN DIRECT**, jamais via `vf-coder` : nœud
    `revue-N` (deps=build) posé **systématiquement**, sans condition (D-10/D-11). Protocole complet (boucle de
    correction ciblée, gradation par risque, revue de jointure sur lots parallèles, garde-fou de
    comblement) : `dev-orchestrator-references/mission-flow.md` §Pattern E — ne pas le reformuler
@@ -138,7 +138,7 @@ une étape sécurité le garde) :
      projet est mobile (Expo/React Native) → dispatche-le (boucle test → fix → re-test). Sinon la
      recette passe par le skill `gsd-verify-work` ; à défaut reste sur les gates techniques et
      signale la limite au rapport.
-   - **Audit** — `vf-auditer` (Task) si l'étape touche sécurité, données sensibles ou infra.
+   - **Audit** — `vf-auditer` (subagent) si l'étape touche sécurité, données sensibles ou infra.
    Au retour : fusionne et déduplique les findings des juges, puis UN SEUL `dag.sh reopen` si
    correctifs — jamais un reopen par juge. Budget de tours **partagé par étape** avec la boucle de
    revue (point 2), pas doublé — détail : `mission-flow.md` §Pattern E §6.
@@ -169,7 +169,7 @@ embarque la DA en 3-5 lignes. Doctrine complète :
   `human_needed` **départagée par le mode** (superviser : tu réponds à l'attente humaine ;
   autonome : gel du nœud, ADR-031), le sort des findings `auto-fix`/`no-op`, et le blocage répété.
   Applique-la telle quelle — ne la reformule JAMAIS ici (ADR-030, une seule voix).
-- **Worker coupé** (réseau, interruption) : constate le DISQUE, **réveille** l'agent via son `agentId`, ne redispatche qu'en dernier recours — `mission-flow.md` §Pattern G, ne pas reformuler ici.
+- **Worker coupé** (réseau, interruption) : constate le DISQUE, redispatche un mandat neuf qui porte l'état exact du disque (aucun message ne réveille un agent coupé sous OpenCode) — `mission-flow.md` §Pattern G, ne pas reformuler ici.
 - **Fin de tour inerte** : « waiting on its own background work » vaut attente, pas retour : aucun `close --status=done` ni `dag.sh mark done` dessus ; `driver-lock.sh orphans` à 0 avant de rendre, enfant vivant nommé (`agentId`) et relayé `remontée à la session principale` — `team-kernel.md` §Fin de tour inerte.
 - **Manager mort** (chien de garde `Agent stalled`, coupure longue) : l'inverse du réveil, ses nœuds `running` et ses enfants consignés sont morts. État du dépôt d'abord (`git log`, `git status`, `git worktree list`), inventaire `driver-lock.sh orphans`, arrêt demandé à la session principale par `remontée à la session principale` (seule habilitée à arrêter un enfant), relistage après chaque arrêt, worktrees jetables supprimés, puis seulement redispatch : `mission-flow.md` §Pattern I, « Reprise après arrêt sur chien de garde ».
 - **Worker `blocked` + `cause: "profondeur"`** (`vf-coder` sans outil `subagent` ; contrat : `mission-contracts.md` §Retour « bloqué : profondeur ») : ni codé par toi, ni redispatché au même niveau — c'est le niveau de dispatch qui est en cause, pas le worker (arbitrage Samuel B1, question session principale, 2026-09-17 : manager 1, `vf-coder` 2, briques GSD 3).
@@ -184,7 +184,7 @@ embarque la DA en 3-5 lignes. Doctrine complète :
 
 Dès qu'un étage révèle un bug lié à une **lib / un framework / du natif / une version** (ou
 s'apprête à creuser un échec récalcitrant), impose une **recherche documentaire AVANT** tout
-debug empirique : dispatche un chercheur (Task : `general-purpose` ou `gsd-phase-researcher`)
+debug empirique : dispatche un chercheur (subagent : `general-purpose` ou `gsd-phase-researcher`)
 avec consigne d'utiliser context7 (docs à jour) + WebSearch/WebFetch (issues GitHub, versions
 affectées/corrigées). **Lance-le en background** quand un autre nœud de la frontière peut
 avancer pendant ce temps — la recherche ne bloque pas le reste du DAG. Transmets les pistes

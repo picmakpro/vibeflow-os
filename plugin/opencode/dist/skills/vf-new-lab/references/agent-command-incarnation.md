@@ -25,7 +25,7 @@ argument-hint: "[ta demande pour <agent>]"
 
 Adopte intégralement le rôle, les contraintes et le protocole de l'agent **<agent>** défini ci-dessous,
 et tiens ce rôle pour le reste de CETTE session — dans la **fenêtre principale**, **sans** déléguer
-à un sous-agent Task. Tu *es* cet agent pour la suite de l'échange.
+à un sous-agent. Tu *es* cet agent pour la suite de l'échange.
 
 @.claude/agents/<agent>.md
 
@@ -45,7 +45,7 @@ reste l'unique source de vérité. Modifier l'agent → la commande reflète le 
 
 ## Distinction avec les commandes d'orchestration framework
 
-`/vibeflow`, `/vf-new-lab`, `/vf-audit`… restent volontairement des commandes qui **délèguent** (Task) —
+`/vibeflow`, `/vf-new-lab`, `/vf-audit`… restent volontairement des commandes qui **délèguent** (subagent) —
 elles *routent*, elles n'incarnent pas. Les commandes générées ici sont d'une autre nature : elles
 **incarnent** un agent précis dans la fenêtre principale. Les deux coexistent sans conflit (un agent
 `conductor` peut avoir `/conductor` qui l'incarne *et* `/vibeflow` qui le pilote en délégation).

@@ -21,6 +21,7 @@ const rewriter = compileRewriter(loaded);
 const templates = {
   notice: read(`${MODULE}generator/templates/notice.md`),
   endContract: read(`${MODULE}generator/templates/end-contract.md`),
+  endContractBase: read(`${MODULE}generator/templates/end-contract-base.md`),
 };
 
 function convert(id, sourceRel, extra = {}) {
@@ -80,7 +81,7 @@ test('tranche tracée : digest par champ', () => {
 
 test('tranche tracée : checkAgentForm conforme, puis contrat-fin sur une ligne ajoutée après', () => {
   const r = convert('vf-reviewer', 'dev-orchestrator/agents/vf-reviewer.md');
-  const opts = { endContract: templates.endContract };
+  const opts = { endContract: templates.endContract, endContractBase: templates.endContractBase };
   assert.deepEqual(checkAgentForm('vf-reviewer', r.text, topology.agents['vf-reviewer'], opts), []);
   const mutated = `${r.text}une ligne après le contrat\n`;
   assert.ok(checkAgentForm('vf-reviewer', mutated, topology.agents['vf-reviewer'], opts).some((x) => x.code === 'contrat-fin'));
@@ -113,7 +114,7 @@ import { planAgents, buildRoleReferences } from '../generator/lib/agents.mjs';
 const SNAP = loadSnapshot(PLUGIN, perimeter);
 const PLAN = planAgents(SNAP, perimeter, topology);
 const ENTRY = (id) => topology.agents[id];
-const OPTS = { endContract: templates.endContract };
+const OPTS = { endContract: templates.endContract, endContractBase: templates.endContractBase };
 const convertPlanned = (g) =>
   convertSubagent({
     id: g.id,

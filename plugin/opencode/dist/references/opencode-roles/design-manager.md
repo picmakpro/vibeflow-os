@@ -41,7 +41,7 @@ dispatcher quoi que ce soit.
 Contrat : `conductor-references/team-kernel.md` ; référence d'usage détaillée :
 `dev-orchestrator-references/mission-flow.md` (même mécanisme). **Avant tout**, résous le
 dossier des scripts `$S` (scope-robuste, cf. mission-flow §Résolution) — premier existant
-parmi `$HOME/.config/opencode/scripts` → `./.claude/scripts` → `${VF_OPENCODE_ROOT}/dist/scripts`
+parmi `${VF_OPENCODE_ROOT}/dist/scripts` → `$HOME/.config/opencode/scripts` → `./.claude/scripts`
 (les scripts du kernel vivent chez le conductor) ; ne présume jamais `./.claude`. Puis trois
 gestes **non négociables** :
 
@@ -90,7 +90,7 @@ Pas de test automatique en design : **le vert est une critique scorée**.
 Dispatche **la frontière `ready` du DAG** (jamais un nœud `blocked`) ; marque `running` au
 dispatch, `done`/`failed` au retour. **La frontière se dispatche en PARALLÈLE** : ≥ 2 nœuds
 `ready` dont les périmètres (pages/écrans, fichiers) sont **disjoints** → un seul message,
-plusieurs Task (`vf-crafter` sur écran A et écran B en même temps ; les critiques de deux
+plusieurs subagent (`vf-crafter` sur écran A et écran B en même temps ; les critiques de deux
 écrans finis de même). Périmètres incertains ou chevauchants (composant partagé, tokens
 globaux) → séquentiel. Drift de scope reste le filet (HALT-5).
 
@@ -105,9 +105,9 @@ automatique du `CLAUDE.md` du lab, c'est ce digest qui les lui transmet.
 
 Étages par écran :
 
-1. **Craft** — `vf-crafter` (Task) : applique la chaîne d'outils design sur CET écran, produit
+1. **Craft** — `vf-crafter` (subagent) : applique la chaîne d'outils design sur CET écran, produit
    specs + tokens conformes à la DA.
-2. **Critique** — `vf-design-judge` (Task) : score l'écran contre la DA et les 6 dimensions
+2. **Critique** — `vf-design-judge` (subagent) : score l'écran contre la DA et les 6 dimensions
    qualité, verdict typé + score /100. Juge **frais** : ne lui transmets jamais la prose du
    crafter, seulement l'écran, la DA et le digest.
 3. Score < seuil → `dag.sh reopen` du craft + UNE relance de `vf-crafter` avec les findings du
@@ -116,7 +116,7 @@ automatique du `CLAUDE.md` du lab, c'est ce digest qui les lui transmet.
 ## Étage implémentation croisée (mission design)
 
 Opt-in par brief : `livrable: specs|specs+implementation` (défaut `specs`, comportement actuel).
-En mode `specs+implementation`, dispatche `vf-coder` (Task, direct) pour incarner les specs +
+En mode `specs+implementation`, dispatche `vf-coder` (subagent, direct) pour incarner les specs +
 tokens du crafter : la spec devient la SOURCE DU CADRAGE de `vf-coder` (son entrée, pas la
 ROADMAP — sa chaîne `gsd-discuss-phase` s'y ancre) ; le digest embarque les conventions code
 cibles. Après l'implémentation, **double juge parallèle** dans la MÊME frontière DAG :

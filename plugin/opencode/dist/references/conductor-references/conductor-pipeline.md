@@ -17,7 +17,7 @@ new-lab → install-modules → planning → verify(validator) → [vie du lab] 
 | Pose des modules | skill `vibeflow-install` | « installer VibeFlow » |
 | Socle planning/doc | skill `vf-planning` | « mettre en place le suivi » |
 | ↳ *(lab à compartiments)* | steering lab + `INDEX.md` + plan typé par compartiment qualifié | « cadrer chaque projet du lab » |
-| Vérification | agent `vibeflow-validator` (Task) | « vérifier que tout est aligné » |
+| Vérification | agent `vibeflow-validator` (subagent) | « vérifier que tout est aligné » |
 | Recalibration | skill `vf-calibrate` | « mettre à jour le lab » |
 
 ## 2. Escape hatches (ne pas payer le pipeline complet)

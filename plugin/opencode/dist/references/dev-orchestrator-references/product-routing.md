@@ -8,7 +8,7 @@ Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : 
 
 # Product-routing — le head lit le poste et oriente vers /vf-product
 
-> Chargée **à la demande** par `vibeflow/head`, depuis le garde-fou premier usage de `AGENT.md`, au
+> Chargée **à la demande** par `vibeflow/head`, depuis le garde-fou premier usage de `references/opencode-roles/head.md`, au
 > poste `product` ou devant une intention produit (brief, PRD, exigences, critères d'acceptation).
 > **Un poste est une vue, pas un droit** (ADR-077) : rien ici n'est un contrôle d'accès, le head
 > oriente et dit pourquoi, l'humain qui le redemande est servi.

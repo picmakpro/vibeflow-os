@@ -90,6 +90,7 @@ function runGate(files) {
     exceptions: cfg.exceptions,
     snapshot: loadSnapshot(PLUGIN, cfg.perimeter),
     endContract: cfg.templates.endContract,
+    endContractBase: cfg.templates.endContractBase,
   });
 }
 const appended = (p, extra) => {

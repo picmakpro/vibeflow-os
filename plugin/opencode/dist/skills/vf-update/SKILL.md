@@ -20,7 +20,7 @@ confirmation (ADR-031).
 ## Résolution des scripts (conductor)
 
 **0e étape (TGT-04, cible custom `--target`)** : avant de tester les trois positions littérales
-ci-dessous, vérifie si `./.claude/scripts/.vibeflow-target` **ou** `$HOME/.config/opencode/scripts/.vibeflow-target`
+ci-dessous, vérifie si `./.claude/scripts/.vibeflow-target` **ou** `$HOME/.claude/scripts/.vibeflow-target`
 existe. Si l'un des deux existe ET que son contenu (un chemin absolu, une seule ligne) **diffère**
 de la position candidate elle-même (`./.claude` ou `$HOME/.claude`), c'est que ce lab a été posé
 sous `--target` : lis ce contenu et utilise-le comme `<S>`/`<S-moteur>` réel (`<contenu>/scripts/`)
@@ -29,16 +29,16 @@ position candidate (cas normal, sans `--target`), continue directement à la cas
 aucune déviation.
 
 Les scripts vivent dans le dossier `scripts/` de conductor. Localise-les dans cet ordre (prends le
-premier existant) : `$HOME/.config/opencode/scripts/` → `./.claude/scripts/` → `${VF_OPENCODE_ROOT}/dist/scripts/`.
+premier existant) : `${VF_OPENCODE_ROOT}/dist/scripts/` → `$HOME/.config/opencode/scripts/` → `./.claude/scripts/`.
 Note ce dossier `<S>` pour les étapes suivantes.
 
 **Sonde moteur GSD (best-effort, `<S-moteur>`)** : `check-gsd-engine.sh` et `ensure-deps.sh` sont
 des scripts de **dev-orchestrator**, pas de conductor (D-00 : conductor est mandatory, dev-
 orchestrator ne l'est pas — un lab non-dev installe le premier sans le second). Ils se cherchent
-dans la même cascade que `<S>`, sauf en 3e position — plugin non installé — où le chemin est
+dans la même cascade que `<S>`, sauf en 1re position — le plugin — où le chemin est
 `${VF_OPENCODE_ROOT}/dist/scripts/`, **jamais** `conductor/scripts/` : les deux
-premières positions matérialisent tous les scripts à plat dans un même `${VF_OPENCODE_ROOT}/dist/scripts/` d'un lab
-installé, mais la 3e position doit pointer vers le module qui porte réellement ces fichiers avant
+dernières positions matérialisent tous les scripts à plat dans un même dossier de scripts d'un lab
+installé, mais la 1re position doit pointer vers le module qui porte réellement ces fichiers avant
 toute install. Note ce dossier `<S-moteur>`. **Absent aux trois positions → silence total** (voir
 étape 1) : la sonde ne doit jamais dégrader le reste du diagnostic.
 
@@ -140,7 +140,7 @@ c. **Couche moteur** (seulement si la ligne moteur de l'étape 3 a été accept�
    toujours strictement inférieur au dernier `^1` publié. S'exécute **même si** la
    couche plugin (4a) a échoué — les confirmations sont indépendantes. Le skill n'invoque **jamais**
    l'installeur amont directement : il route vers `ensure-deps.sh`, point de vérité unique du scope
-   et du plafond de version (Iron Law 2, `plugin/conductor/AGENT.md:114`).
+   et du plafond de version (Iron Law 2, `agents/vibeflow-conductor.md`).
 
 d. **Modules nouveaux** (hors `--check`) : le résumé de 4b liste les modules du catalogue posé absents du
    registre et jamais proposés : `NOUVEAU_MODULE scope=<s> <module>=<version> deps=<a,b|->` (`deps=?` :

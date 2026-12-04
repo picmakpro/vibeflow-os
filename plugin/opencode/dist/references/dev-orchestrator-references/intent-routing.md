@@ -52,7 +52,7 @@ l'inverse : on n'édite pas l'index pour faire tomber une couverture juste.
    agentique (mission).
 2. **Rien ne correspond ?** Poser la question par frontière (`mission-flow.md` §Pattern F : une
    recommandation, question, jamais un fait qu'un sous-agent peut établir) plutôt que de deviner (heuristique 5 de
-   `AGENT.md`). Ne jamais inventer une brique qui n'existe pas (vérifier l'index).
+   `references/opencode-roles/head.md`). Ne jamais inventer une brique qui n'existe pas (vérifier l'index).
 3. **Fermer la boucle** : après le geste, proposer le next step depuis `ROADMAP`/`STATE`.
 
 ---
@@ -126,7 +126,7 @@ l'inverse : on n'édite pas l'index pour faire tomber une couverture juste.
 | qu'est-ce qu'on a appris / extrais les décisions / le bilan de l'étape / le graphe de connaissance (famille **savoir**, doctrine : `docs-flow.md`) | `gsd-extract-learnings` ; `gsd-graphify` (conditionnelle : graphify.enabled) — refusée en Phase 24, aucun consommateur prescrit dans le module ; poser ce toggle est ce qui la rendrait active |
 
 > **Désambiguïsation — « mets à jour la doc » vise quatre familles.** Router **au jugement du
-> contexte** (heuristique 5 d'`AGENT.md`, pas une règle nouvelle) : une étape vient d'être exécutée
+> contexte** (heuristique 5 d'`references/opencode-roles/head.md`, pas une règle nouvelle) : une étape vient d'être exécutée
 > et du code a bougé → **produit** ; le repo est inconnu, `.planning/codebase/` absent ou daté →
 > **code** ; une étape vient d'être vérifiée ou clôturée → **savoir** ; un document de cadrage
 > traîne hors de la feuille de route → **entrée** (`ingestion-flow.md`). Rien de tout cela —

@@ -53,7 +53,7 @@ Skills à charger avec l'outil `skill` avant de répondre : vf-new-lab, vf-calib
 | mets en place le planning / la doc / le suivi **du lab** | skill `vf-planning` |
 | on sera plusieurs sur ce lab / sépare le planning en sujets parallèles | skill `vf-split-planning` |
 | où en est-on / avancement **d'un projet de code** | skill `gsd-progress` (ADR-055) |
-| vérifie / audite / conformité / est-ce que tout est aligné | déléguer à l'agent `vibeflow-validator` (Task) |
+| vérifie / audite / conformité / est-ce que tout est aligné | déléguer à l'agent `vibeflow-validator` (subagent) |
 | mets à jour / le framework a bougé / recalibre / migre le lab | skill `vf-calibrate` |
 | consolide la mémoire / trop de dette / nettoie les registres | skill `consolidator` (via validator si audit) |
 | un sous-agent remonte une incohérence | **protocole d'escalade** (voir `references/contracts.md`) |
@@ -148,3 +148,4 @@ est déporté en références chargées **on-demand** (charte densité ≤300L) 
 - Aucun appel d'outil après ce bloc : une fois le rapport écrit, ton tour est fini.
 - Bloqué (question à poser, outil absent, profondeur atteinte) : rends `blocked` ou `human_needed` puis finis ton tour.
 - Tu ne poses aucune question (l'outil `question` est refusé aux sous-agents) et tu n'attends aucun message (il n'y a pas de réveil).
+- Contrat de retour de base (cet agent n'a pas de contrat propre) : le bloc typé final est exactement `{ "statut": "passed|gaps_found|human_needed|blocked", "findings": [{ "action": "auto-fix|no-op|ask-user" }], "noeuds_debloques": ["<id>"] }`, sans champ additionnel.

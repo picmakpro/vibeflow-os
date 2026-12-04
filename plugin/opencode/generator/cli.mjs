@@ -131,6 +131,7 @@ function cmdVerify(argv) {
       exceptions,
       snapshot: loadSnapshot(pluginRoot, cfg.perimeter),
       endContract: cfg.templates.endContract,
+      endContractBase: cfg.templates.endContractBase,
     });
     for (const r of refus) console.log(`REFUS ${r.code} ${r.path} — ${r.detail}`);
     return refus.length > 0 ? 1 : 0;

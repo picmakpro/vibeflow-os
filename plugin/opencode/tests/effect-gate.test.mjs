@@ -23,6 +23,7 @@ function run(files) {
     exceptions: cfg.exceptions,
     snapshot,
     endContract: cfg.templates.endContract,
+    endContractBase: cfg.templates.endContractBase,
   });
 }
 const effets = (files) => run(files).filter((r) => r.code === 'permission-effet');
@@ -114,6 +115,7 @@ test('mutation de l\'oracle lui-même : un juge sans disallowedTools source ne p
     exceptions: cfg.exceptions,
     snapshot: snap,
     endContract: cfg.templates.endContract,
+    endContractBase: cfg.templates.endContractBase,
   }).filter((r) => r.code === 'permission-effet');
   assert.ok(out.some((r) => r.path === 'agents/vf-reviewer.md'), JSON.stringify(out));
 });

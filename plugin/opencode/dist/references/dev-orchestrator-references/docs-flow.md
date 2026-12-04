@@ -96,7 +96,7 @@ constatable, pas une convention qu'on aurait décrétée ici.
 **`.planning/codebase/`** — sept documents **markdown narratifs** portant du jugement humain daté :
 dette technique, limites de montée en charge, fonctionnalités critiques manquantes
 (`CONCERNS.md`), contraintes d'architecture (`ARCHITECTURE.md`). Ses lecteurs sont **prescrits
-nommément**, pas opportunistes : `vibeflow/dev-manager.md:32`, `vf-auditer.md:3,23`,
+nommément**, pas opportunistes : `references/opencode-roles/dev-manager.md:32`, `vf-auditer.md:3,23`,
 `check-dev-bootstrap.sh:27`, `gsd-planner.md:635-653`. Produit par `gsd-map-codebase`.
 
 **`.planning/intel/`** — cinq **JSON machine** (`stack`, `file-roles`, `api-map`,

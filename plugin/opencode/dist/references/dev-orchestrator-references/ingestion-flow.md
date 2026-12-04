@@ -84,7 +84,7 @@ Quatre garde-fous, écrits noir sur blanc, aucun n'est optionnel :
   résultat avant qu'il ait tourné.
 - **ADR-031 / confirmation humaine** : la confirmation humaine explicite précède **tout** appel à
   `gsd-ingest-docs` ou `gsd-import` — portée par le mécanisme « proposer l'ingestion comme next
-  step » de `AGENT.md` : l'agent annonce l'intention (nombre de documents, grains concernés,
+  step » de `references/opencode-roles/head.md` : l'agent annonce l'intention (nombre de documents, grains concernés,
   moteur ciblé) et attend confirmation avant de déléguer. Jamais de réponse pré-remplie à
   l'`question` interne du moteur.
 - **`--mode merge`** : par défaut sur un projet existant, toujours explicite dans l'appel (repris

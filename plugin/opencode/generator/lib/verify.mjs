@@ -1,13 +1,15 @@
 // verify.mjs — gate de forme de dist/ (P90-D-13) : composition des contrôleurs des bibliothèques en refus nommés
 // `{ code, path, detail }`. Pure : reçoit l'arbre généré (Map), le manifeste et la configuration.
 // Codes : task model mode primaire primaire-lignes agent-lignes steps hidden contrat-fin profondeur skill-lignes
-// skill-nom permission-effet dispatch-role chemin-actif chemin-donnee residu exception-perimee source-sans-cible cle-api.
+// skill-nom permission-effet dispatch-role chemin-actif chemin-donnee residu exception-perimee source-sans-cible cle-api
+// citation-fichier cascade-ordre dispatch-task sonde-claude notation-role.
 
 import { splitFrontmatter, fieldValue } from './frontmatter.mjs';
 import { checkAgentForm, planAgents } from './agents.mjs';
 import { buildDispatchGraph, checkDispatchDepth } from './dispatch-graph.mjs';
 import { checkSkillForm } from './skills.mjs';
-import { checkExceptions } from './rewrite.mjs';
+import { checkExceptions, lineHasUnboundedFamily } from './rewrite.mjs';
+import { checkCitations, checkCascadeOrder, checkDispatchTask, checkClaudeProbes } from './text-gates.mjs';
 import { checkPermissionEffect } from './permission-effect.mjs';
 
 function cmp(a, b) {
@@ -28,7 +30,7 @@ export const KEY_PATTERNS = Object.freeze({
 
 const text = (f) => Buffer.from(f.bytes).toString('utf8');
 
-export function verifyDist({ distFiles, manifest, topology, perimeter, rules, exceptions, snapshot, endContract }) {
+export function verifyDist({ distFiles, manifest, topology, perimeter, rules, exceptions, snapshot, endContract, endContractBase }) {
   const out = [];
   const add = (code, path, detail) => out.push({ code, path, detail });
   const agentTexts = new Map();
@@ -47,7 +49,7 @@ export function verifyDist({ distFiles, manifest, topology, perimeter, rules, ex
         add('source-sans-cible', p, `agent ${id} absent de topology.json`);
         continue;
       }
-      for (const r of checkAgentForm(id, t, entry, { endContract })) {
+      for (const r of checkAgentForm(id, t, entry, { endContract, endContractBase })) {
         const code = r.code === 'lignes' ? (id === perimeter.primary ? 'primaire-lignes' : 'agent-lignes') : r.code;
         add(code, p, r.detail);
       }
@@ -85,8 +87,15 @@ export function verifyDist({ distFiles, manifest, topology, perimeter, rules, ex
   const rewritten = new Map();
   for (const [p, f] of distFiles) if (!p.startsWith('scripts/') && p.endsWith('.md')) rewritten.set(p, text(f));
   const { uncovered, stale } = checkExceptions(rewritten, exceptions, rules.residualTokens, rules.labData);
-  for (const u of uncovered) add('residu', u.path, `ligne ${u.line} : ${u.tokens.join(', ')}`);
+  for (const u of uncovered) {
+    const line = rewritten.get(u.path).split('\n')[u.line - 1];
+    const loose = u.tokens.includes('.claude/') && lineHasUnboundedFamily(line, rules.labData);
+    if (loose) add('chemin-donnee', u.path, `ligne ${u.line} : chemin .claude/ qui ressemble à une famille de données du lab sans la borne (/ ou fin de mot) — OC-D-22 a`);
+    if (!loose || u.tokens.some((x) => x !== '.claude/')) add('residu', u.path, `ligne ${u.line} : ${u.tokens.join(', ')}`);
+  }
   for (const s of stale) add('exception-perimee', s.path, `ligne ${s.line} : ${s.raison}`);
+  const ids = [...Object.keys(topology.agents), ...Object.keys(perimeter.composed), ...Object.values(perimeter.composed)];
+  for (const r of [...checkCitations(rewritten, distFiles, ids), ...checkCascadeOrder(rewritten), ...checkDispatchTask(rewritten), ...checkClaudeProbes(rewritten)]) add(r.code, r.path, r.detail);
   // S1 : le primaire et ses rôles composés ne se dispatchent jamais — un `subagent(vibeflow…)` est un dispatch vers soi
   const roleNames = [perimeter.primary, ...Object.keys(perimeter.composed)].sort((a, b) => b.length - a.length);
   const dispatchRole = new RegExp(`subagent\\((?:${roleNames.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![A-Za-z0-9_-])`);

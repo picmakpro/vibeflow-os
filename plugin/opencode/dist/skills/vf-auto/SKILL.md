@@ -15,7 +15,7 @@ Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : 
 # vf-auto — Mode autonome
 
 **D3** : invoqué EN DIRECT par l'utilisateur, ce skill garde son moteur direct (`gsd-autonomous`,
-mission courte). Dispatché PAR `vibeflow/head` — **incarné en session principale, jamais en Task**
+mission courte). Dispatché PAR `vibeflow/head` — **incarné en session principale, jamais en subagent**
 (B1, `head-governance.md` préambule) — (mission « fais tout / en autonomie »), le head route
 toujours vers l'équipe (`bascule de rôle vers vibeflow/dev-manager`, ou `bascule de rôle vers vibeflow/design-manager` sur le pilote unique
 design ci-dessous) : le manager ainsi dispatché est à la **profondeur 1**. Le head ne déroule

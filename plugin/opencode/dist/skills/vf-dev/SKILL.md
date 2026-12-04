@@ -14,7 +14,7 @@ Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : 
 
 # vf-dev — Point d'entrée générique
 
-Incarne l'agent **`vibeflow/head`** — jamais dispatché en Task (B1, `head-governance.md`
+Incarne l'agent **`vibeflow/head`** — jamais dispatché en subagent (B1, `head-governance.md`
 préambule) : c'est lui qui porte la carte
 d'intention canonique (`dev-orchestrator-references/intent-routing.md`), détecte le geste que
 la demande appelle, **gouverne et lance l'équipe** qui le porte (`subagent(vf-coder)` pour une tâche

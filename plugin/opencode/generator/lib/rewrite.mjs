@@ -23,6 +23,33 @@ const BACKREF_RE = /(?:^|[^\\])(?:\\\\)*\\[1-9]/;
 // chemin) est une donnée lue par les scripts copiés, pas un résidu. Défaut historique : la mémoire d'agent.
 export const DEFAULT_LAB_DATA = Object.freeze(['agent-memory/']);
 
+// Une famille de donnée du lab est BORNÉE (OC-D-22 a) : suivie de `/`, de la fin de la ligne ou d'un caractère qui n'appartient
+// pas à un nom (`.claude/memory-old`, `.claude/memoryX`, `.claude/memory.bak` ne sont PAS la famille `memory`). Exceptions :
+// une famille qui se termine par `/` (déjà bornée) et la dernière, qui consomme elle-même le caractère suivant.
+const NAME_BOUND = '(?![A-Za-z0-9_-]|\\.[A-Za-z0-9_-])';
+export function familyRegExp(p, bounded = true) {
+  const open = !bounded || p.endsWith('/') || p.startsWith('(?:$');
+  return new RegExp(open ? `^(?:${p})` : `^(?:${p})${NAME_BOUND}`);
+}
+
+// Vrai si le reste d'un chemin (après `.claude/`) commence par une famille déclarée MAIS sans la borne : le chemin ressemble à
+// une donnée du lab sans en être une (`.claude/memory-old`).
+export function isUnboundedFamily(rest, labData) {
+  const loose = labData.some((p) => familyRegExp(p, false).test(rest));
+  return loose && !labData.some((p) => familyRegExp(p).test(rest));
+}
+
+// Vrai si la ligne cite au moins un `.claude/<chemin>` de ce type.
+export function lineHasUnboundedFamily(line, labData) {
+  let from = 0;
+  for (;;) {
+    const idx = line.indexOf('.claude/', from);
+    if (idx === -1) return false;
+    if (isUnboundedFamily(line.slice(idx + 8), labData)) return true;
+    from = idx + 8;
+  }
+}
+
 // Valide le schéma (objet ou chaîne JSON) et rend { rules, noticeTriggers, residualTokens, labData }.
 export function loadRules(json) {
   const data = typeof json === 'string' ? JSON.parse(json) : json;
@@ -57,7 +84,7 @@ export function loadRules(json) {
   const labData = data.labData === undefined ? DEFAULT_LAB_DATA.slice() : strs('labData');
   for (const p of labData) {
     try {
-      new RegExp(`^(?:${p})`);
+      familyRegExp(p);
     } catch (e) {
       throw new Error(`rewrite: labData "${p}" non compilable (${e.message})`);
     }
@@ -157,7 +184,7 @@ function noticeLineSet(lines) {
 export function findResiduals(text, tokens, labData = DEFAULT_LAB_DATA) {
   const lines = text.split('\n');
   const skip = noticeLineSet(lines);
-  const data = labData.map((p) => new RegExp(`^(?:${p})`));
+  const data = labData.map((p) => familyRegExp(p));
   const out = [];
   for (let i = 0; i < lines.length; i += 1) {
     if (skip.has(i)) continue;

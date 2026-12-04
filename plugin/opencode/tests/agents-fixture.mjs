@@ -16,6 +16,7 @@ export const rewriter = compileRewriter(loaded);
 export const templates = {
   notice: read(`${MODULE}generator/templates/notice.md`),
   endContract: read(`${MODULE}generator/templates/end-contract.md`),
+  endContractBase: read(`${MODULE}generator/templates/end-contract-base.md`),
   primary: read(`${MODULE}generator/templates/vibeflow.md`),
 };
 export const snapshot = loadSnapshot(PLUGIN, perimeter);

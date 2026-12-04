@@ -22,14 +22,14 @@ Les scripts vivent donc là où le module a été posé — **jamais présumer `
 mission, résous le dossier une fois et note-le `$S` (premier existant) :
 
 ```bash
-S="$( for d in "./.claude/scripts" "$HOME/.config/opencode/scripts" "${VF_OPENCODE_ROOT}/dist/scripts" "${VF_OPENCODE_ROOT}/dist/scripts"; do
+S="$( for d in "${VF_OPENCODE_ROOT}/dist/scripts" "$HOME/.config/opencode/scripts" "./.claude/scripts"; do
         [ -f "$d/dag.sh" ] && { printf '%s' "$d"; break; }; done )"
 ```
 
-> **Le lab courant PRIME** : `./.claude/scripts` d'abord — sur une machine bi-scope
-> (user + projet), préférer le scope user ferait tourner la mission avec des scripts d'une
-> autre version que celle du lab, silencieusement. Un lab en scope user n'a pas de
-> `./.claude/scripts` : la cascade retombe naturellement sur `$HOME`.
+> **Le plugin PRIME** : `${VF_OPENCODE_ROOT}/dist/scripts` d'abord — sur un poste qui porte aussi
+> l'édition Claude, préférer `./.claude/scripts` ferait tourner la mission avec des scripts d'une
+> autre édition, silencieusement. Le lab ne porte pas de scripts propres sous OpenCode :
+> la cascade ne retombe sur `./.claude/scripts` qu'en dernier.
 
 > Depuis la v2.34.0, `dag.sh` et `driver-lock.sh` vivent dans le **team-kernel** hébergé par le
 > conductor (`conductor-references/team-kernel.md`) — transverse à tous les métiers. Le fallback
@@ -551,11 +551,11 @@ d'échec ne mentionnait pas.
    interruption d'outil ne prouve pas qu'un worker n'a rien écrit — c'est le premier réflexe, et il a
    payé quatre fois dans la seule Phase 24 (travail commité non rapporté, travail écrit non commité).
    Du travail non commité se **récupère et se commite**, il ne se refait pas.
-2. **Réveiller l'agent coupé** — `fin-de-tour` vers son `agentId`, avec un résumé de ce que le disque
-   montre et la consigne de reprendre où il en était. Son contexte vit encore ; c'est la voie la moins
-   chère et la plus fidèle.
-3. **Redispatcher un mandat neuf seulement si le réveil échoue** ou si `fin-de-tour` n'est pas fourni au
-   manager. Dans ce cas, **le mandat neuf porte l'état exact du disque** (« voici ce qui est déjà
+2. **Pas de réveil sous OpenCode** — aucun message n'atteint un agent coupé (la reprise par `sessionID` n'est pas mesurée,
+   R5 de la Phase 93) : son contexte est perdu, le disque dit seul où il en était ; la voie du point 3 est la
+   seule.
+3. **Redispatcher un mandat neuf** — seule voie sous OpenCode, où aucun message ne réveille un agent :
+   **le mandat neuf porte l'état exact du disque** (« voici ce qui est déjà
    commité, voici ce qui reste ») et l'instruction de **commiter au fil de l'eau** plutôt qu'en fin de
    course — c'est ce qui limite la perte à la coupure suivante.
 
@@ -587,7 +587,7 @@ step : <étape>."`). L'outil **ne lève jamais d'erreur** : il rend toujours un 
 session principale qui relaie ne doivent **jamais** attendre de confirmation de livraison.
 
 **Les deux jalons, portés par la doctrine du manager, jamais par un hook amont.** Fin de **phase** :
-au moment où le manager marque une étape finie (§Contrôle de flux, `vibeflow/dev-manager.md`). Fin de
+au moment où le manager marque une étape finie (§Contrôle de flux, `references/opencode-roles/dev-manager.md`). Fin de
 **milestone** : au moment où la séquence de clôture — audit, `gsd-complete-milestone`, nettoyage —
 est complète (même bullet). Les deux jalons déclenchent le même relais, sans dupliquer ici la
 discipline de marquage déjà écrite ailleurs.
@@ -654,7 +654,7 @@ moment du dispatch, `dispatched_at`, `status` (`running`, puis `done`, `failed` 
 
 ### 2. Consigner à chaque dispatch, fermer à chaque retour (manager ET worker)
 
-Aucun hook ne le fait : c'est une étape obligatoire de l'agent, dans le même tour que le `Task`.
+Aucun hook ne le fait : c'est une étape obligatoire de l'agent, dans le même tour que le `subagent`.
 Le résultat de l'outil `subagent` porte l'identifiant de l'agent lancé (`agentId`) ; c'est cette
 valeur, telle quelle, qui est consignée.
 
@@ -705,7 +705,7 @@ orphelins à arrêter, pas à réveiller. Ordre imposé, dans cet ordre exact :
 3. **Faire arrêter les orphelins, de la feuille vers la racine, avant tout nouveau dispatch.** Un
    manager NE PEUT PAS arrêter un agent enfant : `arrêt-de-tâche (sans objet sous OpenCode)` rend « owned by <enfant> ». L'arrêt passe
    par la session principale (`remontée à la session principale` avec les `agentId`, dans l'ordre rendu) ou par
-   l'agent propriétaire réveillé par `fin-de-tour` pour qu'il arrête sa propre tâche. Constat de l'arrêt
+   l'agent propriétaire lui-même, qui arrête sa propre tâche à son retour (aucun réveil par message sous OpenCode). Constat de l'arrêt
    réel (§4) : la liste « Running background agents » d'un `arrêt-de-tâche (sans objet sous OpenCode)` sur identifiant inconnu. Puis :
    ```bash
    "$S"/driver-lock.sh close --agent="<agentId>" --status=stopped
@@ -722,7 +722,7 @@ orphelins à arrêter, pas à réveiller. Ordre imposé, dans cet ordre exact :
    montre ; seule la frontière `ready` recalculée se redispatche, chaque dispatch consigné (§2),
    avec le jeton de la génération neuve sur le premier commit (§Jeton de fence).
 
-Tant que `orphans` rend un compte non nul, aucun `Task` neuf : deux chaînes écriraient dans le
+Tant que `orphans` rend un compte non nul, aucun `subagent` neuf : deux chaînes écriraient dans le
 même dépôt, c'est le scénario mesuré de l'issue.
 
 ### 4. Deux comportements de Claude Code à connaître, que le plugin ne peut que contourner
@@ -823,5 +823,5 @@ et ne bloquent jamais (ADR-076).
 
 ## Lignes rouges (rappel ADR-053)
 
-Pas de bus UDS / channels / `dm` temps réel (modèle `Task` = dispatch-and-join). Pas de RAII machine : le
+Pas de bus UDS / channels / `dm` temps réel (modèle `subagent` = dispatch-and-join). Pas de RAII machine : le
 release dépend du prompt → la **récupération de claim périmé est obligatoire**, pas optionnelle.

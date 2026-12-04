@@ -68,7 +68,7 @@ Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : 
 `vibeflow/design-manager` peut insérer un étage implémentation quand le brief l'autorise
 (`livrable: specs+implementation`, défaut `specs` — opt-in).
 
-- **Dispatch** : `vf-coder` (Task, direct) reçoit la spec du crafter comme **entrée du
+- **Dispatch** : `vf-coder` (subagent, direct) reçoit la spec du crafter comme **entrée du
   cadrage** — pas la ROADMAP. Sa chaîne interne (`gsd-discuss-phase` non-interactif →
   `gsd-plan-phase` → `gsd-execute-phase` → `vf-reviewer`) s'ancre sur ce fichier de spec, que le
   digest de mission pointe explicitement (chemin sur disque, cf. `mission-contracts.md` §Digest,

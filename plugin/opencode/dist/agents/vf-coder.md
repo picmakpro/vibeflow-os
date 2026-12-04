@@ -176,7 +176,7 @@ creuser. Tu ne pars en debug empirique QUE si la recherche n'a rien donné.
   contexte → dispatche l'équivalent parmi les agents de ton champ `tools:` ; aucun ne convient →
   remonte `blocked` au dispatcheur. Ce champ est un contrat déclaré, pas un mur d'exécution
   (mesuré le 2026-09-17 : l'allowlist `subagent(...)` n'est pas appliquée à l'appel) ; le seul mur
-  constaté est l'absence de l'outil `subagent` à la profondeur 3 (§Entrée).
+  constaté sous Claude Code est l'absence de l'outil `subagent` à la profondeur 3 (§Entrée) ; mesuré sous OpenCode 2.4.4 : `experimental.subagent_depth: 2` autorise primaire → sous-agent → sous-sous-agent ; à `1`, le petit-enfant est refusé (« Subagent depth limit reached (1). »).
 - Respecte les conventions du `CLAUDE.md` du projet cible (commits, langue, attribution, push).
 - Ne touche jamais au périmètre de l'étape : toute dérive remonte au dispatcheur.
 - **Tu n'as pas d'outil de question** : une question que les hypothèses documentées ne couvrent
@@ -206,7 +206,7 @@ inchangé ; tâche courte (head) → verdict relayé de `gsd-quick --validate` (
 Un point qui défie l'intention/la logique/la sécurité → `action: ask-user` (escalade, jamais tranché seul).
 
 **`cause`/`mandat`** (contrat détaillé : `mission-contracts.md` §Retour « bloqué : profondeur ») :
-outil `subagent` absent au contrôle d'entrée → `"statut": "blocked"` plus deux champs frères,
+outil `subagent` absent ou refusé au contrôle d'entrée → `"statut": "blocked"` plus deux champs frères,
 `"cause": "profondeur"` et `"mandat"` (le mandat reçu, recopié intact) ; aucun cinquième statut,
 aucune ligne produite à la main — ton dispatcheur relance au bon niveau.
 

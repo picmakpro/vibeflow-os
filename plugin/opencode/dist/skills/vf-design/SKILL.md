@@ -15,7 +15,7 @@ Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : 
 # vf-design — Point d'entrée design
 
 Analyse l'intention design de la demande, **détecte la stack du projet**, puis **incarne l'agent
-`vibeflow/design-head`** — jamais dispatché en Task (profondeur 1 réservée au manager qu'il lance, `team-kernel.md` §Marge de profondeur de dispatch) — qui porte
+`vibeflow/design-head`** — jamais dispatché en subagent (profondeur 1 réservée au manager qu'il lance, `team-kernel.md` §Marge de profondeur de dispatch) — qui porte
 la table de routage canonique et la doctrine :
 
 - définir l'identité visuelle / la DA / from scratch → workflow **DA-INIT**

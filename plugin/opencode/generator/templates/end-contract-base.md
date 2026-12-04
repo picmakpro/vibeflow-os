@@ -1,0 +1,1 @@
+- Contrat de retour de base (cet agent n'a pas de contrat propre) : le bloc typé final est exactement `{ "statut": "passed|gaps_found|human_needed|blocked", "findings": [{ "action": "auto-fix|no-op|ask-user" }], "noeuds_debloques": ["<id>"] }`, sans champ additionnel.

@@ -36,19 +36,22 @@
         "general",
         "skill-creator",
         "vibeflow-validator"
-      ]
+      ],
+      "contratBase": true
     },
     "vibeflow-validator": {
       "mode": "subagent",
       "hidden": false,
       "steps": 120,
-      "allow": []
+      "allow": [],
+      "contratBase": true
     },
     "skill-creator": {
       "mode": "subagent",
       "hidden": false,
       "steps": 150,
-      "allow": []
+      "allow": [],
+      "contratBase": true
     },
     "vf-coder": {
       "mode": "subagent",

@@ -306,7 +306,7 @@ Pour qu'un lab puisse utiliser ce skill :
 2. `${VF_OPENCODE_ROOT}/dist/scripts/{reindex,archive,detect-duplicates,detect-promotions,guard-read-registres,guard-bash-registres,post-edit-reindex,check-registres}.sh` executables (poses par l'install)
 3. Hooks de gouvernance dans `.claude/settings.json` — POSES AUTOMATIQUEMENT par l'install
    du module (hooks/hooks.json + merge-hooks.sh, ADR-043) ; verifier : `grep guard-read-registres .claude/settings.json`
-4. Trigger `/consolidator` cree dans `.claude/commands/` (optionnel mais recommande)
+4. Trigger `/consolidator` cree comme commande OpenCode du lab (optionnel mais recommande)
 5. CLAUDE.md du projet mentionne l'Iron Law `Lecture index uniquement par defaut`
    (desormais machine-enforced par le guard PreToolUse — la prose seule ne suffisait pas)
 

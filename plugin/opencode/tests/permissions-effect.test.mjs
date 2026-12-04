@@ -20,6 +20,7 @@ const rewriter = compileRewriter(loaded);
 const templates = {
   notice: read(`${MODULE}generator/templates/notice.md`),
   endContract: read(`${MODULE}generator/templates/end-contract.md`),
+  endContractBase: read(`${MODULE}generator/templates/end-contract-base.md`),
 };
 
 // --- ORACLE : table et évaluateur propres au test -------------------------------------------------

@@ -2,6 +2,19 @@
 
 ## [v1.0.0] — non publiée (Phase 90)
 
+### Correction ciblée fix-90b (re-revue de la Phase 90, OC-D-22)
+
+- Texte généré : la négation sur le dispatch du head ne cite plus la bascule de rôle ; les fichiers de rôle cités se résolvent
+  vers `references/opencode-roles/<rôle>.md` (plus de `AGENT.md` ni de `vibeflow/<rôle>.md`) ; cascade `$S` : `${VF_OPENCODE_ROOT}/dist/scripts`
+  d'abord ; candidat 3 de `gsd-run` et marqueur `.vibeflow-target` alignés sur ce que lisent les scripts ; plus de réveil par message
+  ni de `Task` comme outil de dispatch ; constat de profondeur attribué à Claude Code et mesure OpenCode citée.
+- Gate de forme : familles `labData` bornées (`chemin-donnee`), `commands` retirée (aucun lecteur), nouveaux refus `citation-fichier`,
+  `cascade-ordre`, `dispatch-task`, `sonde-claude`, `notation-role` (23 refus nommés) ; mutants dans `test-opencode-dist.sh`,
+  bornés (chacun ne produit que son refus). Le rôle `dev-manager` ne réveille plus un worker coupé (aligné sur le Pattern G) ;
+  plus de `subagent(...)`/`subagent` ni de « sous-agent subagent » ; cascade de vf-update recousue.
+- Agents sans contrat propre (`skill-creator`, `vibeflow-conductor`, `vibeflow-validator`) : schéma de base explicite
+  (`end-contract-base.md`, drapeau `contratBase`). Limite OC-D-22 (c) déclarée au README.
+
 ### Correction ciblée fix-91 (revue et audit sécurité de la Phase 91, OC-D-24)
 
 - Liste blanche d'outils, normalisation, `patch` éclaté par fichier, `automation_create` d'action `shell`/`code`, `execute`,

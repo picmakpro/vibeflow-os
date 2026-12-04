@@ -97,6 +97,13 @@ function bodyProtected(exceptionLines, headerLines, bodyLines, distPath, descrip
   return prot;
 }
 
+// Contrat de fin d'un agent : le gabarit commun, plus (agent sans contrat de retour propre : `contratBase`) le schéma de base.
+export function fullContract(entry, endContract, endContractBase) {
+  if (!entry.contratBase) return endContract;
+  if (typeof endContractBase !== 'string') throw new Error('agents: un agent contratBase exige le gabarit end-contract-base');
+  return `${endContract.trim()}\n${endContractBase.trim()}\n`;
+}
+
 const nonEmptyLines = (s) => s.split('\n').filter((l) => l.trim() !== '');
 
 // Convertit un sous-agent source (agents/*.md ou AGENT.md) en agent OpenCode V2.
@@ -139,7 +146,7 @@ export function convertSubagent({
   const text = assembleDocument({
     frontmatter: fm.join('\n'),
     blocks,
-    body: `${body}\n\n${templates.endContract.trim()}\n`,
+    body: `${body}\n\n${fullContract(entry, templates.endContract, templates.endContractBase).trim()}\n`,
   });
 
   const has = (k) => p.fields[k] !== undefined;
@@ -207,7 +214,7 @@ export function checkAgentForm(id, text, entry, opts = {}) {
   if (lineCount > 300) out.push({ code: 'lignes', detail: `${id} : ${lineCount} lignes > 300` });
   if (entry.mode === 'subagent') {
     if (typeof opts.endContract !== 'string') throw new Error('agents: checkAgentForm exige opts.endContract pour un sous-agent');
-    const want = nonEmptyLines(opts.endContract);
+    const want = nonEmptyLines(fullContract(entry, opts.endContract, opts.endContractBase));
     const got = nonEmptyLines(text).slice(-want.length);
     const same = got.length === want.length && got.every((l, i) => l === want[i]);
     if (!same) out.push({ code: 'contrat-fin', detail: `${id} : contrat de fin absent ou non final` });

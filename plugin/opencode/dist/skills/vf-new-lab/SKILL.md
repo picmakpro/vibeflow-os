@@ -121,7 +121,7 @@ Détail + schéma d'entrée + proportionnalité : `references/capability-manifes
 
 Pour chaque capacité **P0** validée : lancer une invocation **`skill-creator`** comme **sous-agent**
 (outil `subagent`, `subagent_type: skill-creator`), **une par capacité**, **en parallèle** (plusieurs
-tool-uses dans un seul message ; par vagues de 5-6 si gros manifeste). **Si `Task` ou le sous-agent
+tool-uses dans un seul message ; par vagues de 5-6 si gros manifeste). **Si `subagent` ou le sous-agent
 skill-creator est indisponible → fallback séquentiel** (invoquer skill-creator l'un après l'autre).
 Le prompt d'invocation **doit injecter** : (a) destination forcée `.claude/skills/<nom>/` (nature META,
 ignorer la distinction LIVRABLE du template) ; (b) « escalade ton attribution en retournant la liste
@@ -237,7 +237,7 @@ Dériver puis poser (déléguer, ne pas réinventer) :
      métier), `[METIER]`, `[SPÉCIALISTES]` (les agents posés au point 5) et `[GATES MÉTIER]` (section
      « Gates métier & EVALS » du brief). Frontmatter canonique ADR-044, `skills: [metier-orchestration]`
      préchargé (+ un éventuel skill de savoir métier ≤200L).
-   - **Câblage** : les agents spécialistes deviennent ses **délégués** (mandat écrit via `Task`) ;
+   - **Câblage** : les agents spécialistes deviennent ses **délégués** (mandat écrit via `subagent`) ;
      l'orchestrateur devient le **point d'entrée** des missions métier. Sa Phase 0 lit le `.planning/`
      (index-first) et sa Phase 7 le met à jour → cohérent avec les hooks planning-core (Patch C).
    > **Seuil** : **< 2 agents métier** (lab mono-agent) → pas d'orchestrateur (surcoût inutile, l'unique
@@ -378,7 +378,7 @@ Le récap liste **honnêtement** :
 - **Jamais d'auditeur sans verdict bloquant** sur une procédure générative.
 - **Jamais inliner la doc dans le `CLAUDE.md`** : externaliser sous `docs/` et y **pointer** (`@docs/...`) ;
   doc contextuelle `docs/<projet>/` réservée aux **compartiments qualifiés** (ADR-042).
-- **Toujours générer une commande d'incarnation `/agent` par agent posé** (fenêtre principale, pas Task) ;
+- **Toujours générer une commande d'incarnation `/agent` par agent posé** (fenêtre principale, pas subagent) ;
   ne jamais écraser une commande existante (ADR-042).
 - **Toujours câbler les auditeurs** du lab + **stamper la version**.
 - **Toujours offrir la sortie `x`** et afficher la dette en sortant ; adapter la densité au profil.

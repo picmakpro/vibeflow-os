@@ -21,9 +21,9 @@ Les textes ci-dessous sont réécrits depuis les sources de l'édition Claude : 
 >
 > **B1 — Place du head** (arbitrage Samuel, question session principale, 2026-09-17) : le
 > head est **incarné dans la session principale** (via `/vf-dev`) ou lancé en autonomie
-> (`vf-auto`) — **jamais dispatché lui-même comme sous-agent (`bascule de rôle vers vibeflow/head`)**.
+> (`vf-auto`) — **jamais dispatché lui-même comme sous-agent (lancement d'un `subagent` vers le rôle `vibeflow/head`)**.
 > Profondeurs visées : manager 1, `vf-coder` 2, briques GSD 3 (`team-kernel.md` §Marge de
-> profondeur de dispatch). Dispatcher le head en Task l'enfoncerait d'un cran et briserait cette
+> profondeur de dispatch). Dispatcher le head en subagent l'enfoncerait d'un cran et briserait cette
 > marge dès son premier geste.
 
 ---
@@ -155,7 +155,7 @@ nombre de quatre. Ce cas relève d'une taxonomie distincte, celle du contrat can
 (`mission-contracts.md`), dont le rapport typé garde lui aussi ses quatre statuts
 (`passed|gaps_found|human_needed|blocked`) — et celui-ci reste `"statut": "blocked"` (jamais
 `human_needed`). Un `vf-coder` a
-constaté l'outil `subagent` absent et rendu son mandat intact via son manager. Le head **ne
+constaté l'outil `subagent` absent ou refusé (mesuré sous OpenCode 2.4.4 : `experimental.subagent_depth: 2` autorise primaire → sous-agent → sous-sous-agent ; à `1`, le petit-enfant est refusé (« Subagent depth limit reached (1). »)) et rendu son mandat intact via son manager. Le head **ne
 redispatche jamais au même niveau** (ce qui reproduirait la même profondeur) et ne code jamais à
 sa place (ADR-031) : il relance le mandat **depuis la session principale**, au niveau où l'outil
 de lancement est disponible (profondeur 1 ou 2), en citant `mission-contracts.md` §Retour
