@@ -111,7 +111,7 @@ fi
       if (bound(s, i)) {
         after = substr(s, i + length(SKP)); n = run(after, "[0-9A-Za-z]")
         if (n >= 40) return "moonshot"
-        if (n == 32 && run(after, "[0-9a-f]") == 32) return "deepseek"
+        if (n == 32 && (run(after, "[0-9a-f]") == 32 || run(after, "[0-9A-F]") == 32)) return "deepseek"
       }
       pos = i + 1
     }
@@ -130,7 +130,7 @@ fi
   function generic(s,   lc, rest, off, a, vpos, c, q, r2, e, val, res, p, pre) {
     lc = tolower(s); res = ""
     rest = lc; off = 0
-    while (match(rest, "api_?key[\"\047]?[ \t]*[:=][ \t]*")) {
+    while (match(rest, "api[_-]?key[\"\047]?[ \t]*[:=][ \t]*")) {
       a = off + RSTART; vpos = a + RLENGTH; off = a; rest = substr(lc, off + 1)
       c = substr(s, vpos, 1)
       if (c == "\"" || c == "\047") {

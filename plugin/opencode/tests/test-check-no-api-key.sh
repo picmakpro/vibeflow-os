@@ -38,6 +38,8 @@ clean() { mk "$2"; runq bash "$GATE" --dir "$T/d"; if [ "$RC" = 0 ]; then ok "$1
 # fournisseurs
 red "P-OPENROUTER" "token ${SK}or-v1-$H64 fin" openrouter "${H64:0:24}"
 red "P-DEEPSEEK" "token ${SK}$H32 fin" deepseek "${H32:0:24}"
+H32U="$(printf '%s' "$H32" | tr 'a-f' 'A-F')"
+red "P-DEEPSEEK-MAJ" "token ${SK}$H32U fin" deepseek "${H32U:0:24}"
 red "P-MOONSHOT" "token ${SK}$AN40 fin" moonshot "${AN40:0:24}"
 red "P-ZHIPU" "token $H32.$AN16 fin" zhipu "${H32:0:24}"
 red "P-VENICE-INFERENCE" "export X=VENICE_INFERENCE_KEY_$L20" venice "$L20"
@@ -49,6 +51,10 @@ if has_text "$OUT" ":deepseek" || has_text "$OUT" ":moonshot"; then ko "P-OPENRO
 AK="api""Key"; AU="api""_key"
 red "G-APIKEY" "{\"$AK\": \"$L20\"}" generique "$L20"
 red "G-API_KEY" "$AU = $L20" generique "$L20"
+red "G-API-KEY-TRAIT" "api""-key: $L20" generique "$L20"
+red "G-X-API-KEY" "curl -H 'x""-api""-key: $L20'" generique "$L20"
+red "G-API-KEY-JSON" "{\"api""-key\": \"$L20\"}" generique "$L20"
+clean "COURT api-key" "api""-key: court"
 red "G-BEARER" "Authorization: Bear""er $L20" generique "$L20"
 red "G-ENVVAR" "FOO_API""_KEY=$L20" generique "$L20"
 
