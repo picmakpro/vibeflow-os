@@ -5,6 +5,8 @@
 > format natif OpenCode V2, **générés et committés** sous `dist/`. Il s'installe par `opencode plugin add`,
 > jamais par l'installeur Claude (`"proposable": false`).
 
+Installation : docs/INSTALL.fr.md (français) · docs/INSTALL.md (English)
+
 **Version** : v1.0.0
 **Type** : générateur + artefacts OpenCode générés
 
