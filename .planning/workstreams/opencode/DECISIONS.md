@@ -184,6 +184,16 @@ TQ = tel quel · RÉ = réimplémenté · IMP = impossible (parade = repli dégr
   l'édition OpenCode : ces skills portent la bannière « moteur » (P90), la création d'agents/skills de lab sous
   `.opencode/` est une limite déclarée au README, mesurée en Phase 93 (R26).
 
+- **OC-D-23 — Re-validation des plans 92 (manager)** : (a) 92-07 est **autorisé** à mettre à jour le compte exact de
+  commandes de `plugin/opencode/tests/build.test.mjs` (13 → nombre réel après l'étape `native`, intégrée dans
+  `buildDist` pour que l'arbre écrit reste égal à `BUILD.files`) ; c'est une mise à jour de valeur attendue,
+  pas un affaiblissement : l'assertion reste exacte, `build.test.mjs` entre dans `files_modified` ; (b) 92-01 : sous
+  Claude Code (`VF_RUNTIME` absent ou `claude`), `gsd-run.sh` garde exactement les candidats, codes de sortie et
+  stderr de la base ; les candidats OpenCode n'existent que sous `VF_RUNTIME=opencode` (test « seul `./.opencode`
+  présent → 64 sous le défaut ») ; (c) les commandes natives citent `$VF_OPENCODE_ROOT` (OC-D-21) ; (d) la liste des
+  limites d'INSTALL dérive des décisions en vigueur (OC-D-20, OC-D-22 c, P91-D-14 compris), pas d'un nombre fixé ;
+  (e) le job CI porte un `timeout-minutes` et sa durée est mesurée en local.
+
 ## 5. Profils de modèles (relevé du 2026-12-03, ids vérifiés sur l'API Venice, OpenRouter et models.dev)
 
 | Rôle | `venice` (défaut) | `openrouter` | `direct` |
