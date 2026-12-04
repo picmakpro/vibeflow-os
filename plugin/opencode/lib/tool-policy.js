@@ -78,13 +78,23 @@ function need(input, tool, ...keys) {
   for (const k of keys) if (!str(input[k])) throw new TypeError(`entrée de l'outil « ${tool} » : champ requis « ${k} » absent`);
 }
 
-// Chemin d'un outil de fichier : `path`, sinon `filePath` (les deux sont lus par OpenCode). Relatif -> dossier de la session.
-function filePathOf(input, tool, base) {
+// Chemins d'un outil de fichier : `path` ET `filePath` (OpenCode peut lire l'un ou l'autre). TOUTES les clés présentes sont
+// jugées : un chemin résolu par clé distincte, un appel de garde par chemin distinct. Relatif -> dossier de la session.
+const PATH_KEYS = ["path", "filePath"];
+function filePathsOf(input, tool, base) {
   if (!isObj(input)) throw new TypeError(`entrée de l'outil « ${tool} » inexploitable (objet attendu)`);
-  const p = str(input.path) ? input.path : input.filePath;
-  if (!str(p) || p === "") throw new TypeError(`entrée de l'outil « ${tool} » : champ requis « path » absent`);
-  if (p.includes("\0")) throw new TypeError(`entrée de l'outil « ${tool} » : chemin invalide (octet NUL)`);
-  return path.resolve(base, p);
+  const out = [];
+  for (const k of PATH_KEYS) {
+    const p = input[k];
+    if (p === undefined) continue;
+    if (!str(p)) throw new TypeError(`entrée de l'outil « ${tool} » : champ « ${k} » illisible (chaîne attendue)`);
+    if (p === "") throw new TypeError(`entrée de l'outil « ${tool} » : champ « ${k} » vide`);
+    if (p.includes("\0")) throw new TypeError(`entrée de l'outil « ${tool} » : chemin invalide (octet NUL)`);
+    const r = path.resolve(base, p);
+    if (!out.includes(r)) out.push(r);
+  }
+  if (out.length === 0) throw new TypeError(`entrée de l'outil « ${tool} » : champ requis « path » absent`);
+  return out;
 }
 
 // ---- patch ------------------------------------------------------------------------------------------------------------
@@ -162,9 +172,17 @@ export function planCall({ tool, input, projectDir, sessionDir, allow = new Set(
   switch (t) {
     case "shell": {
       need(input, t, "command");
-      const wd = input.workdir ?? input.cwd;
-      if (wd !== undefined && !str(wd)) throw new ToolRefusal("`workdir` du shell illisible (chaîne attendue), geste refusé.", "passer un dossier de travail sous le projet.");
-      const cwd = wd === undefined || wd === "" ? base : path.resolve(base, wd);
+      const dirs = [];
+      for (const k of ["workdir", "cwd"]) {
+        const v = input[k];
+        if (v === undefined) continue;
+        if (!str(v)) throw new ToolRefusal(`\`${k}\` du shell illisible (chaîne attendue), geste refusé.`, "passer un dossier de travail sous le projet.");
+        const r = v === "" ? base : path.resolve(base, v);
+        if (!dirs.includes(r)) dirs.push(r);
+      }
+      // `workdir` et `cwd` distincts : OpenCode peut lire l'un ou l'autre, la garde n'en jugerait qu'un -> refus.
+      if (dirs.length > 1) throw new ToolRefusal(`\`workdir\` et \`cwd\` du shell diffèrent (${dirs.join(" / ")}), geste refusé.`, "ne passer qu'un seul dossier de travail, ou les deux identiques.");
+      const cwd = dirs.length === 0 ? base : dirs[0];
       if (!insideProject(projectDir, cwd)) {
         throw new ToolRefusal(`dossier de travail du shell hors du projet (${cwd}), geste refusé.`, "lancer la commande depuis un dossier du projet.");
       }
@@ -179,19 +197,25 @@ export function planCall({ tool, input, projectDir, sessionDir, allow = new Set(
     }
     case "write": {
       need(input, t, "content");
-      return { kind: "guard", cwd: base, calls: [{ toolName: "Write", toolInput: { file_path: filePathOf(input, t, base), content: input.content } }] };
+      return { kind: "guard", cwd: base, calls: filePathsOf(input, t, base).map((file_path) => ({ toolName: "Write", toolInput: { file_path, content: input.content } })) };
     }
     case "edit": {
       need(input, t, "oldString", "newString");
-      const ti = { file_path: filePathOf(input, t, base), old_string: input.oldString, new_string: input.newString };
-      if (input.replaceAll !== undefined) ti.replace_all = input.replaceAll;
-      return { kind: "guard", cwd: base, calls: [{ toolName: "Edit", toolInput: ti }] };
+      const calls = filePathsOf(input, t, base).map((file_path) => {
+        const ti = { file_path, old_string: input.oldString, new_string: input.newString };
+        if (input.replaceAll !== undefined) ti.replace_all = input.replaceAll;
+        return { toolName: "Edit", toolInput: ti };
+      });
+      return { kind: "guard", cwd: base, calls };
     }
     case "read": {
-      const ti = { file_path: filePathOf(input, t, base) };
-      if (input.offset !== undefined) ti.offset = input.offset;
-      if (input.limit !== undefined) ti.limit = input.limit;
-      return { kind: "guard", cwd: base, calls: [{ toolName: "Read", toolInput: ti }] };
+      const calls = filePathsOf(input, t, base).map((file_path) => {
+        const ti = { file_path };
+        if (input.offset !== undefined) ti.offset = input.offset;
+        if (input.limit !== undefined) ti.limit = input.limit;
+        return { toolName: "Read", toolInput: ti };
+      });
+      return { kind: "guard", cwd: base, calls };
     }
     case "patch": {
       if (!isObj(input)) throw new TypeError("entrée de l'outil « patch » inexploitable (objet attendu)");

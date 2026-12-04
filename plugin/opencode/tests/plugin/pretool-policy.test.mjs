@@ -88,3 +88,10 @@ test("un outil inconnu est refusé par le crochet ; casse et alias ne contournen
   await s.call("glob", { pattern: "**" });
   assert.equal(s.spawns(), before);
 });
+
+test("F1 : write avec `path` ET `filePath` — la garde voit les deux chemins (le second ne passe plus inaperçu)", async () => {
+  const { s, log } = rig();
+  await s.call("write", { path: "src/ok.js", filePath: ".planning/STATE.md", content: "x" });
+  const ps = payloads(log).map((p) => path.basename(p.tool_input.file_path));
+  assert.deepEqual(ps, ["ok.js", "STATE.md"]);
+});

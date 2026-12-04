@@ -185,3 +185,17 @@ test("plafond de caractères ET de lignes : les deux pertes sont déclarées", (
   assert.match(t, /lignes non injectées — limite de 200 lignes/);
   assert.match(t, /caractères non injectés — limite de 20000 caractères par fichier/);
 });
+
+// F3 (re-vérification 91) : un lien dur passe lstat/realpath (fichier régulier au bon chemin) mais peut désigner un secret ailleurs.
+import { linkSync } from "node:fs";
+test("MEMORY.md avec nlink > 1 (lien dur vers un secret) : jamais lu ; sans lien dur, lu", () => {
+  const d = lab();
+  mkdirSync(memDir(d, "vf-coder"), { recursive: true });
+  const secret = path.join(lab(), "secret.txt");
+  writeFileSync(secret, "SECRET-HORS-ARBORESCENCE\n");
+  linkSync(secret, path.join(memDir(d, "vf-coder"), "MEMORY.md"));
+  assert.equal(readAgentMemory(d, "vf-coder"), null);
+  const ok = lab();
+  put(ok, "vf-coder", "ligne\n");
+  assert.ok(readAgentMemory(ok, "vf-coder").includes("ligne"));
+});

@@ -20,12 +20,13 @@ function readConfined(projectDir, id, maxChars) {
   const file = path.join(projectDir, ".claude", "agent-memory", id, "MEMORY.md");
   const st = lstatSync(file);
   if (!st.isFile()) return null; // lien symbolique, dossier, tube, périphérique : jamais lu
+  if (st.nlink > 1) return null; // lien dur : le même inode peut être un secret hors de l'arborescence (perte déclarée)
   const expected = path.join(realpathSync(projectDir), ".claude", "agent-memory", id, "MEMORY.md");
   if (realpathSync(file) !== expected) return null; // un dossier du chemin est un lien qui sort de l'arborescence
   const fd = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
   try {
     const fst = fstatSync(fd);
-    if (!fst.isFile() || fst.ino !== st.ino || fst.dev !== st.dev) return null; // remplacé entre le lstat et l'ouverture
+    if (!fst.isFile() || fst.nlink > 1 || fst.ino !== st.ino || fst.dev !== st.dev) return null; // remplacé entre le lstat et l'ouverture
     const cap = maxChars * 4 + 4;
     const buf = Buffer.alloc(Math.min(fst.size, cap));
     let n = 0;

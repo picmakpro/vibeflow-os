@@ -74,7 +74,7 @@ test("shell : le cwd effectif (workdir, sinon cwd, sinon dossier de la session) 
   assert.equal(plan("shell", { command: "ls" }).cwd, P);
   assert.equal(plan("shell", { command: "ls", workdir: "sub/d" }).cwd, "/p/lab/sub/d");
   assert.equal(plan("shell", { command: "ls", cwd: "x" }).cwd, "/p/lab/x");
-  assert.equal(plan("shell", { command: "ls", workdir: "/p/lab/abs", cwd: "ignoré" }).cwd, "/p/lab/abs");
+  assert.equal(plan("shell", { command: "ls", workdir: "/p/lab/abs", cwd: "/p/lab/abs" }).cwd, "/p/lab/abs");
   assert.equal(planCall({ tool: "shell", input: { command: "ls", workdir: "w" }, projectDir: P, sessionDir: "/p/lab/s" }).cwd, "/p/lab/s/w");
 });
 
@@ -166,4 +166,32 @@ test("patch illisible : refusé (texte absent, balises absentes, marqueur inconn
   assert.throws(() => plan("patch", undefined), TypeError);
   assert.throws(() => parsePatch(PATCH.replace("*** End Patch", "")), ToolRefusal);
   assert.equal(patchToCalls("*** Begin Patch\r\n*** Add File: a\r\n+x\r\n*** End Patch\r\n", P).length, 1);
+});
+
+// F1 (re-vérification 91) : `path` ET `filePath` (ou `workdir` ET `cwd`) présents — OpenCode peut lire l'autre clé que celle jugée.
+test("F1 : toutes les clés de chemin présentes sont jugées, un appel de garde par chemin distinct", () => {
+  const w = plan("write", { path: "src/ok.js", filePath: ".planning/STATE.md", content: "x" });
+  assert.deepEqual(w.calls.map((c) => c.toolInput.file_path), ["/p/lab/src/ok.js", "/p/lab/.planning/STATE.md"]);
+  const e = plan("edit", { path: "a.js", filePath: "b.js", oldString: "o", newString: "n", replaceAll: true });
+  assert.deepEqual(e.calls.map((c) => [c.toolName, c.toolInput.file_path, c.toolInput.replace_all]), [["Edit", "/p/lab/a.js", true], ["Edit", "/p/lab/b.js", true]]);
+  const r = plan("read", { path: "a", filePath: "/etc/secret", limit: 3 });
+  assert.deepEqual(r.calls.map((c) => c.toolInput.file_path), ["/p/lab/a", "/etc/secret"]);
+  assert.ok(r.calls.every((c) => c.toolInput.limit === 3));
+});
+
+test("F1 : deux clés qui résolvent au même chemin = un seul appel ; une clé illisible ou vide est refusée", () => {
+  assert.equal(plan("write", { path: "a.js", filePath: "/p/lab/a.js", content: "x" }).calls.length, 1);
+  assert.throws(() => plan("write", { path: "a.js", filePath: 5, content: "x" }), TypeError);
+  assert.throws(() => plan("write", { path: 5, filePath: "b.js", content: "x" }), TypeError);
+  assert.throws(() => plan("write", { path: "a.js", filePath: "", content: "x" }), TypeError);
+  assert.throws(() => plan("read", { path: "a.js", filePath: "b\0" }), TypeError);
+});
+
+test("F1 : `workdir` et `cwd` qui diffèrent -> refus ; identiques -> passe ; un `cwd` hors projet reste refusé seul", () => {
+  refused("shell", { command: "ls", workdir: "src", cwd: "/etc" });
+  refused("shell", { command: "ls", workdir: "src", cwd: "other" });
+  refused("shell", { command: "ls", workdir: "src", cwd: 5 });
+  assert.equal(plan("shell", { command: "ls", workdir: "src", cwd: "src" }).cwd, "/p/lab/src");
+  assert.equal(plan("shell", { command: "ls", workdir: "src", cwd: "/p/lab/src" }).cwd, "/p/lab/src");
+  refused("shell", { command: "ls", cwd: "/etc" });
 });

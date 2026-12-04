@@ -83,6 +83,12 @@ remplace l'identifiant de session Claude dans les textes ; `experimental.subagen
   avant comparaison au glob n'est pas mesurée — à mesurer en Phase 93.
 - Les index `gsd-skills-index.md` et `gsd-capabilities-index.md` ne sont pas générés (OC-D-20).
 
+- **Skills de création ou de reconfiguration de lab hors périmètre v1** (OC-D-22 (c)) : `vf-new-lab`, `vf-calibrate`,
+  `vibeflow-install`, `vf-update` et `skill-creator` gardent leurs chemins `.claude/{agents,skills,commands}` (déclarés comme
+  exceptions) ; créer des agents ou des skills de lab sous `.opencode/` n'est pas couvert en v1. Mesure en Phase 93 (R26).
+- Agents sans contrat de retour propre (`skill-creator`, `vibeflow-conductor`, `vibeflow-validator`) : leur pied de contrat écrit le
+  schéma de base `{statut, findings[{action}], noeuds_debloques}`.
+
 ## Régénération obligatoire
 
 Toute modification d'une source du périmètre impose `npm --prefix plugin/opencode run generate` dans la même PR : le
@@ -93,8 +99,8 @@ gate de dérive rougit sinon.
 - `bash plugin/opencode/scripts/check-opencode-drift.sh` (`npm --prefix plugin/opencode run check:drift`) : la sortie du
   générateur égale `dist/`, octet et mode ; codes 0 vert, 1 dérive (`DERIVE <chemin>`), 2 usage, 3 indéterminé.
 - `bash plugin/opencode/scripts/check-opencode-dist.sh` (`npm --prefix plugin/opencode run check:dist`) : forme de `dist/` ;
-  18 refus nommés (`task`, `model`, `primaire`, `primaire-lignes`, `agent-lignes`, `steps`, `hidden`, `contrat-fin`,
-  `profondeur`, `skill-lignes`, `permission-effet`, `dispatch-role`, `chemin-actif`, `chemin-donnee`, `residu`, `exception-perimee`, `source-sans-cible`, `cle-api`),
+  23 refus nommés (`task`, `model`, `primaire`, `primaire-lignes`, `agent-lignes`, `steps`, `hidden`, `contrat-fin`,
+  `profondeur`, `skill-lignes`, `permission-effet`, `dispatch-role`, `chemin-actif`, `chemin-donnee`, `residu`, `exception-perimee`, `source-sans-cible`, `cle-api`, `citation-fichier`, `cascade-ordre`, `dispatch-task`, `sonde-claude`, `notation-role`),
   lignes `REFUS <code> <chemin> — <détail>` ; mêmes codes de sortie. `permission-effet` relit les permissions écrites
   dans `dist/agents/*.md`, évalue leur **effet final** (dernière règle gagnante) sur un univers d'actions et de
   ressources et le compare à l'effet attendu depuis la source : un juge (`disallowedTools: Write, Edit`) refuse
@@ -104,7 +110,14 @@ gate de dérive rougit sinon.
   primaire, jamais un agent à lancer. `chemin-actif` refuse `.opencode/scripts`, `.opencode/references` et
   `.opencode/memory` dans les textes ; `chemin-donnee` exige que tout chemin cité pour `archive.allowlist` soit celui que
   lit `dist/scripts/archive.sh` (et refuse si ce chemin par défaut est illisible : jamais un vert par une vérification
-  plus faible).
+  plus faible), et refuse tout `.claude/<chemin>` qui ressemble à une famille `labData` sans la borne `/` ou fin de mot
+  (`.claude/memory-old`, `.claude/memoryX`) ; une donnée citée hors famille déclarée est un `residu` (OC-D-22 a).
+  `citation-fichier` refuse la citation d'un fichier `.md` d'agent ou de rôle (`vibeflow/dev-manager.md`, `AGENT.md`…) qui ne
+  désigne aucun fichier de `dist/` (les rôles se lisent sous `references/opencode-roles/`). `cascade-ordre` refuse une
+  cascade de scripts `$S` dont le premier candidat n'est pas `${VF_OPENCODE_ROOT}/dist/scripts` (OC-D-22 b).
+  `dispatch-task` refuse `Task` cité comme outil de dispatch (l'outil s'appelle `subagent`). `sonde-claude` refuse les restes de
+  la sonde de profondeur de Claude Code (`ToolSearch`, `select:Agent,Task`, « outil `Agent` figure ») et `notation-role`
+  la notation doublée « `vibeflow` ou `vibeflow` ».
 - `bash plugin/conductor/scripts/check-artifact-fidelity.sh --target opencode <artefact.md>` : verdict par champ sur la
   conversion réelle ; exit 1 `description DIVERGENTE` si la description source diffère de son homologue de `dist/`, exit 3
   si l'artefact est hors périmètre ou composé.
@@ -135,7 +148,7 @@ comportement avec un faux `ctx`, pas sur OpenCode réel.
   l'enregistrement (U3, mesuré sur 2.4.4 seulement), une note le déclare et les gardes de fin ne sont pas jouées.
 - **Mémoire d'agent** (OC-D-24 c) : seul un fichier **régulier** réellement sous `<projet>/.claude/agent-memory/<id>/MEMORY.md` est
   lu — aucun lien symbolique suivi (le fichier, ni un dossier du chemin : `lstat`, `realpath` comparé au chemin attendu, ouverture
-  sans suivre de lien), un tube ou un dossier est ignoré sans bloquer. Les 200 premières lignes **et** au plus 20000 caractères par
+  sans suivre de lien), un tube ou un dossier est ignoré sans bloquer ; un fichier à **plusieurs liens durs** (`nlink > 1`) n'est pas lu (perte déclarée : un lien dur est un fichier régulier au bon chemin qui peut être un secret hors de l'arborescence). Les 200 premières lignes **et** au plus 20000 caractères par
   fichier sont injectés ; au-delà, une ligne déclare la perte (D-37-2 pour les lignes, « caractères non injectés » pour le plafond). L'agent primaire `vibeflow` lit les quatre rôles qu'il compose (`vibeflow-head`, `vf-dev-manager`,
   `vibeflow-design`, `vf-design-manager`, table `DEFAULT_ALIASES`), surchargeable par l'option `memoryAliases`.
 - **Hooks non pontés** : PostToolUse `post-edit-reindex.sh`, UserPromptSubmit `planning-task-context.sh` et SessionEnd
@@ -195,6 +208,13 @@ comportement avec un faux `ctx`, pas sur OpenCode réel.
   texte brut sur exit 0 produit une note de « sortie illisible », pas une relance.
 - **Gardes copiées octet pour octet** (P90-D-09) : elles visent les chemins de l'édition Claude (`guard-agent-write` surveille
   `.claude/agents/`, les registres sont sous `.claude/memory/`) ; leur paramétrage par runtime n'est pas fait en Phase 91.
+- **Clés de chemin multiples** (re-vérification 91) : un appel `write`/`edit`/`read` qui porte `path` **et** `filePath` voit chaque
+  chemin distinct jugé par les gardes (un appel de garde par chemin) ; un appel de shell qui porte `workdir` **et** `cwd` différents est
+  refusé (OpenCode peut lire l'autre clé que celle jugée).
+- **Limites de confiance du pont** : le verrou `driver-lock.sh` (M1) protège des **accidents**, pas d'un modèle qui retirerait
+  `VF_RUNTIME` ou `OPENCODE_SESSION_ID` de son propre environnement ; le `program`/`shell` d'un appel est jugé sur son **nom de base**
+  (`/tmp/x/bash` passe comme `bash`) ; `webfetch` et `websearch` n'ont **aucune garde** : l'URL est un canal d'exfiltration possible ;
+  les outils **MCP sont refusés par défaut** (context7 et tout autre serveur MCP exigent `VF_ALLOW_TOOLS`, sans garde ensuite).
 - **Champs d'outil non mesurés** : `offset`/`limit` de `read` et `replaceAll` d'`edit` sont transmis s'ils existent (M9 n'a vu que
   `path`) ; `codemode: true` n'exempte aucun garde.
 - **Inconnues, aucune n'est verte** (mesures de la Phase 93) : U1 ordre config JSON ↔ transform sur `permissions` (R23) ; U2
