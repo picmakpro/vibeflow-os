@@ -3,7 +3,7 @@ phase: 92-installation-providers-et-profils-de-mod-les
 plan: 08
 status: passed
 requirements: [OCED-27, OCED-20]
-commits: [601ca384, 6c696361, cde87a74]
+commits: [601ca384, 6c696361, cde87a74, 95d6dcae]
 ---
 
 # 92-08 — documentation d'installation FR et EN, parité, CHANGELOG (P92-D-15, P92-D-17)
@@ -15,7 +15,7 @@ commits: [601ca384, 6c696361, cde87a74]
 - Clés de limites retenues (17 = longueur de la liste unique de la suite) : base P92-D-15 (9 : profondeur-2, fin-de-tour-non-bloquante, memoire-200-lignes, sans-statusline, sans-taskstop, question-interdite-workers, v1-refusee, cohabitation-claude, canal-branche-mobile) ; OC-D-20 index-gsd-non-construit ; OC-D-22 c skills-creation-lab-hors-perimetre (inclut `infrastructure-audit` et les champs perdus `effort`, `omitClaudeMd`, `model`, relevés au README) ; OC-D-24 a outils-liste-blanche ; P91-D-14 hooks-non-pontes ; README du module shell-contourne-edit-deny, chemins-non-normalises, id-session-enfant, gardes-chemins-claude.
 
 ## Livré
-- `plugin/opencode/docs/INSTALL.fr.md` et `INSTALL.md` : dix sections, 22 blocs de code identiques, 17 marqueurs de limites, V2 avant tout `plugin add`, `curl` de l'amorce dans un fichier puis lecture puis `--dry-run`.
+- `plugin/opencode/docs/INSTALL.fr.md` et `INSTALL.md` : dix sections, 24 blocs de code identiques, 17 marqueurs de limites, V2 avant tout `plugin add`, `curl` de l'amorce dans un fichier puis lecture puis `--dry-run`.
 - `plugin/opencode/README.md` : une ligne de renvoi (ligne `**Version**` intacte).
 - `plugin/opencode/tests/test-install-docs.sh` : 61 assertions (PARITE, LIMITES, STRUCTURE, DECISIONS, PRESENCE, ORDRE, CLES, MACHINE, LIENS, 7 mutants dont le retrait de chacune des 17 clés et le sens inverse).
 - `plugin/opencode/CHANGELOG.md` : sous-section « Phase 92 » sous v1.0.0 ; `VERSION` inchangé.
