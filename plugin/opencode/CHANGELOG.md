@@ -2,6 +2,24 @@
 
 ## [v1.0.0] — non publiée (Phase 90)
 
+### Phase 92 — installation, fournisseurs et profils de modèles (non publiée)
+
+- `install.sh` : amorce facultative (détection d'OpenCode, V2 ≥ 2.4 installée sous confirmation, `plugin add` idempotent,
+  `--dry-run`, `--yes`, `--ref`, `--uninstall`, codes 0, 1, 3, 64) et sa suite.
+- Profils `profiles/{venice,openrouter,direct}.json`, règles testées et `tools/check-profile-ids.sh` (hors CI).
+- `tools/vf-config.mjs` (`models`, `depth`, `show`) et `tools/lib/jsonc.mjs` : écriture préservante et réversible de
+  `agents.<id>.model` et de `experimental.subagent_depth: 2`.
+- Gate anti-clé `tools/check-no-api-key.sh` et sa suite.
+- Sonde `tools/vf-model-probe.mjs` : bac synthétique, recettes par rôle, six compteurs, verdicts ; un modèle sans clé est
+  « NON MESURÉ », jamais un vert.
+- Commandes natives `/vf-init`, `/vf-models`, `/vf-model-probe` (`native/commands/`) et étape `native` du générateur.
+- Documentation d'installation `docs/INSTALL.fr.md` et `docs/INSTALL.md`, renvoi dans le README, suite de parité
+  `tests/test-install-docs.sh` (blocs de code identiques, ensemble de limites égal à une liste unique, mutants du comparateur).
+- Job CI `opencode-edition` (92-09).
+- Hypothèses à mesurer en Phase 93 : P92-H-01 (variables posées par le plugin, close par constat), P92-H-02 (Venice coupe son
+  prompt système), P92-H-03 (`agents.<id>.model` s'applique aux agents du plugin), P92-H-04 (épinglage OpenRouter honoré).
+- Aucune release racine (OC-D-13).
+
 ### Correction ciblée fix-90b (re-revue de la Phase 90, OC-D-22)
 
 - Texte généré : la négation sur le dispatch du head ne cite plus la bascule de rôle ; les fichiers de rôle cités se résolvent
