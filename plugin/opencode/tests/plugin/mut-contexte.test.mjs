@@ -69,7 +69,7 @@ const IDT = "idle.test.mjs";
 killed("(l) enfants non filtrés", ID, IDT,
   "if (event.sessionID !== root) return;", "");
 killed("(m) background ignoré", ID, IDT,
-  "if (Array.isArray(event.background) && event.background.length > 0) return;", "");
+  "if (Array.isArray(event.background) && event.background.some((entry) => entry?.sessionID === root)) return;", "");
 killed("(n) contrôle du compteur retiré", ID, IDT,
   "if (launched.has(root)) return;", "");
 killed("(o) incrément déplacé après synthetic", ID, IDT,

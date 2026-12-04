@@ -56,6 +56,6 @@ killed("M9 la séquence continue après un refus", {
 });
 killed("M10 exemption codemode ajoutée", {
   file: "lib/pretool.js", testFile: "guards-verdict.test.mjs",
-  from: "const mapped = mapTool(event.tool, event.input, projectDir);",
-  to: "if (event.codemode) return;\n      const mapped = mapTool(event.tool, event.input, projectDir);",
+  from: "      let plan;\n",
+  to: "      if (event.codemode) return;\n      let plan;\n",
 });

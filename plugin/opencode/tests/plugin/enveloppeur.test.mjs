@@ -17,6 +17,7 @@ function run(files, { env = {}, noCI = true } = {}) {
   for (const [n, t] of Object.entries(files)) writeFileSync(path.join(d, n), t);
   const e = childTestEnv({ VF_PLUGIN_TESTS_DIR: d, ...env });
   if (noCI && !("CI" in env)) delete e.CI;
+  if (!("VF_MUTATION" in env)) delete e.VF_MUTATION; // une campagne (VF_MUTATION=1) ne change pas le cas « par défaut »
   const r = spawnSync("bash", [script], { env: e, encoding: "utf8", timeout: 60000 });
   return { code: r.status, out: `${r.stdout}${r.stderr}` };
 }
