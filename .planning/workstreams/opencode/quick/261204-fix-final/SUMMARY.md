@@ -22,5 +22,5 @@
   `execute.after` absent), F4 (4 `✗` E10, claude comme opencode), F5 (registre à la racine), F6 (9 `✗` RECETTE sur les docs d'avant).
 - Vert après : `test-opencode-node-suites` 30 fichiers rc 0 ; `test-opencode-drift` 14/14 ; `test-opencode-dist` 45/45 ;
   `CI=true test-plugin-v2.sh` 282/282 ; `test-install-docs` 69/69 ; `test-ensure-deps-runtime` 58/58 (avec REFERENCE).
-- Hors périmètre, signalé : `check-machine-paths.sh` rc 1 sur `93-RECETTE.md` lignes 38-39 (`/home/config`, texte cité) — fichier du
+- Hors périmètre, signalé : `check-machine-paths.sh` rc 1 sur `93-RECETTE.md` lignes 38-39 (chemin de config du bac isolé, texte cité) — fichier du
   compartiment tenu par le manager.
