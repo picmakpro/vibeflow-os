@@ -336,6 +336,33 @@ une tâche de **constat** (lecture + commande) et s'arrête (`blocked`, jamais d
   selection for the built-in `title` agent »). C'est la même fonction (modèle des titres) sous la clé de la ligne
   OpenCode visée ; à consigner au SUMMARY du plan 92-05 pour la vérification de phase.
 
+### Amendements issus de la re-validation `plancheck-92` (2026-12-04, OC-D-19 à OC-D-24)
+
+Ces amendements **remplacent** les énoncés plus anciens de ce fichier quand ils les contredisent (P92-D-06, P92-D-08,
+P92-H-01) ; les plans les citent.
+
+- **P92-D-18 (précise et remplace P92-D-06 et P92-D-08 sur trois points ; OC-D-23 a, b, c).** (1) `gsd-run.sh` : sous
+  `VF_RUNTIME` absent, vide, `claude`, `codex` ou `kimi-code`, le script garde **octet pour octet** les candidats,
+  l'ordre, les codes de sortie et le stderr de la base ; **aucun 5ᵉ candidat « après PATH »**. Les candidats OpenCode
+  n'existent que sous `VF_RUNTIME=opencode`, juste après `GSD_TOOLS`. Motif : le 5ᵉ candidat changeait un scénario
+  observable sous Claude Code (un lab qui ne porte que `./.opencode/gsd-core`), contre la garantie zéro régression Claude.
+  (2) L'étape `native` du générateur est **dans `buildDist`** (l'arbre écrit reste égal à `BUILD.files`) et
+  `tests/build.test.mjs` met à jour son compte exact de commandes à la valeur réelle (autorisé par OC-D-23 a, seule
+  modification d'un test des Phases 90 et 91). (3) Les commandes natives invoquent les outils par
+  `"${VF_OPENCODE_ROOT}/tools/…"` et les scripts par `"${VF_OPENCODE_ROOT}/dist/scripts/…"` (OC-D-21), jamais par
+  `VF_PLUGIN_ROOT`, alias du même dossier (OC-D-19).
+- **P92-D-19 (sonde et refus du plugin ; OC-D-24 a, b).** Sur un poste où le plugin VibeFlow est chargé, il garde aussi
+  le bac de la sonde. Un `tool_use` en erreur dont la sortie contient `VF-GARDE` n'est **jamais** attribué au modèle :
+  il n'incrémente aucun compteur, la passe est `NON CONCLUANT (refus du plugin : <outil>)` et compte pour le code 3.
+- **P92-H-01 (close par constat).** Le plugin 91 pose `VF_SESSIONS_DIR`, `VF_OPENCODE_ROOT`, `VF_PLUGIN_ROOT` et
+  `VF_RUNTIME=opencode` (`lib/shell-env.js`) : le plan 92-07 constate, ne repose rien, ne touche ni `lib/` ni `index.js`.
+- **P92-D-20 (limites d'INSTALL dérivées ; OC-D-23 d).** La liste des limites déclarées par la doc d'installation
+  dérive des décisions en vigueur (OC-D-20, OC-D-22 c, OC-D-24 a, P91-D-14, limites du README du module), pas d'un
+  nombre fixé : la liste attendue vit à un seul endroit de la suite de parité (92-08).
+- **P92-D-21 (CI ; OC-D-23 e, OC-D-24 g).** Le job `opencode-edition` porte un `timeout-minutes` dérivé d'une durée
+  mesurée dans un checkout git réel, joue `node --test` sous `--test-timeout` non nul, et **exclut** les campagnes de
+  mutation (`tests/plugin/mut-*`, `test-plugin-v2.sh`) tant que le harnais n'est pas corrigé et prouvé.
+
 ### Hypothèses retenues faute de mesure (à confirmer en Phase 93)
 
 - **P92-H-01** : le plugin 91 injecte `VF_PLUGIN_ROOT` et `VF_RUNTIME` (I-91-a) ; sinon le plan 92-06 le pose.
