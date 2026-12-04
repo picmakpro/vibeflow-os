@@ -99,44 +99,44 @@ par défaut, et aucune clé ne passe par le dépôt.
 
 ### Installation, providers et profils de modèles (Phase 92)
 
-- [ ] **OCED-20**: Le canal d'installation est une commande unique : `opencode plugin add
+- [x] **OCED-20**: Le canal d'installation est une commande unique : `opencode plugin add
   'github:picmakpro/vibeflow-os#feat/opencode-edition::path:plugin/opencode'`. La doc nomme la forme `semver:^2`
   à utiliser après le premier tag, ainsi que le retrait (`opencode plugin remove` plus `--uninstall` de
   gsd-core). Aucune publication npm (OC-D-02).
-- [ ] **OCED-21**: Un script d'amorce facultatif, `plugin/opencode/install.sh`, détecte OpenCode. S'il est absent
+- [x] **OCED-21**: Un script d'amorce facultatif, `plugin/opencode/install.sh`, détecte OpenCode. S'il est absent
   ou en V1, il installe la V2 (`curl -fsSL https://opencode.ai/v2/install | bash` ou `brew`) après confirmation,
   puis fait le `plugin add`. Le script est idempotent et a un mode `--dry-run` qui affiche les commandes sans les
   exécuter. Il est prouvé avec des bouchons en CI (OC-D-02, OC-D-01).
-- [ ] **OCED-22**: Sous OpenCode, `/vf-init` propose `npx -y @opengsd/gsd-core@^1 --opencode --global` et ne
+- [x] **OCED-22**: Sous OpenCode, `/vf-init` propose `npx -y @opengsd/gsd-core@^1 --opencode --global` et ne
   l'exécute qu'après confirmation. Il pose aussi `experimental.subagent_depth: 2` dans la configuration choisie.
   `ensure-deps.sh` et `gsd-run.sh` sont paramétrés par le runtime détecté : `opencode` donne `--opencode`, et
   Claude Code reste `--claude` par défaut, avec ses suites existantes vertes (OC-D-02, OC-D-04).
-- [ ] **OCED-23**: Trois profils de modèles, `venice` (défaut), `openrouter` et `direct`, sont livrés comme données
+- [x] **OCED-23**: Trois profils de modèles, `venice` (défaut), `openrouter` et `direct`, sont livrés comme données
   dans le module. Leur contenu est celui de la table `DECISIONS.md` §5, repli de chaque ligne compris. Un test
   vérifie que le défaut de l'orchestrateur est `venice/glm-5-3-flash-uncensored`, avec un repli en une ligne vers
   `venice/z-ai-glm-5-3`. Il vérifie aussi qu'aucun rôle de juge ne reçoit un id non censuré et qu'aucun modèle
   exclu (`venice-uncensored-1-2`, `llama-3.3-70b`, `abliteration-abliterated-model-large-v2`) ni retiré n'apparaît
   (OC-D-07).
-- [ ] **OCED-24**: `/vf-models <venice|openrouter|direct>` écrit le profil dans l'`opencode.json(c)` choisi (global
+- [x] **OCED-24**: `/vf-models <venice|openrouter|direct>` écrit le profil dans l'`opencode.json(c)` choisi (global
   ou projet). Il ne touche que les clés `agents.<id>.model` et `small_model`, et un diff avant/après le prouve, y
   compris sur un `.jsonc` commenté. Le changement du modèle d'un rôle se fait en une ligne, documentée. La commande
   est idempotente et n'écrit jamais de clé API (OC-D-08).
-- [ ] **OCED-25**: Un gate anti-clé refuse tout motif de clé API dans `plugin/opencode/` et dans toute
+- [x] **OCED-25**: Un gate anti-clé refuse tout motif de clé API dans `plugin/opencode/` et dans toute
   configuration générée par le module (Venice, OpenRouter, Zhipu, DeepSeek, Moonshot, motifs génériques).
   Seules sont admises les références `{env:VENICE_API_KEY}`, `{env:OPENROUTER_API_KEY}`, `{env:ZHIPU_API_KEY}`,
   `{env:DEEPSEEK_API_KEY}` et `{env:MOONSHOT_API_KEY}`, ou `/connect`. Il est prouvé par une mutation rouge
   pour chaque fournisseur (OC-D-09).
-- [ ] **OCED-26**: Une sonde `vf-model-probe` rejoue la recette R12 pour chaque modèle × rôle d'un profil : au
+- [x] **OCED-26**: Une sonde `vf-model-probe` rejoue la recette R12 pour chaque modèle × rôle d'un profil : au
   moins 20 boucles `read`/`edit`/`write`/`bash`/`subagent` sur au moins 2 tours. Elle compte les 5 compteurs de
   `MODELES-PAR-ROLE.md` §5.4 et rend « garder » ou « basculer sur le repli ». Sans clé, elle joue sur un modèle
   gratuit (OpenCode Zen ou local), nomme la clé manquante et ne rend aucun vert pour le modèle non mesuré
   (OC-D-10).
-- [ ] **OCED-27**: La doc d'installation existe en français et en anglais. Elle met OpenCode V2 en tête
+- [x] **OCED-27**: La doc d'installation existe en français et en anglais. Elle met OpenCode V2 en tête
   (`curl -fsSL https://opencode.ai/v2/install | bash` ou `brew install opencode`) et décrit le canal, l'amorce, le
   premier `/vf-init`, les profils et `/vf-models`, ainsi que les clés passées par `/connect` ou `{env:…}`. Elle
   déclare les limites de l'édition : profondeur 2, pas de blocage en fin de tour, mémoire d'agent bornée à 200
   lignes, pas de statusline, V1 refusée, cohabitation avec `.claude/` (OC-D-01, OC-D-02, OC-D-09).
-- [ ] **OCED-28**: Un job CI de l'édition joue sur Linux le gate de dérive, les suites `node --test` du
+- [x] **OCED-28**: Un job CI de l'édition joue sur Linux le gate de dérive, les suites `node --test` du
   convertisseur et du plugin, le gate anti-clé et les tests de profils. Il est vert sur la PR. Le commit qui
   touche `.github/workflows/ci.yml` porte un trailer `Gate-Touche:` (OC-D-03, OC-D-09).
 
@@ -201,15 +201,15 @@ par défaut, et aucune clé ne passe par le dépôt.
 | OCED-17 | Phase 91 | OC-D-12 | Complete |
 | OCED-18 | Phase 91 | OC-D-05 | Complete |
 | OCED-19 | Phase 91 | OC-D-05 | Complete |
-| OCED-20 | Phase 92 | OC-D-02 | Pending |
-| OCED-21 | Phase 92 | OC-D-02, OC-D-01 | Pending |
-| OCED-22 | Phase 92 | OC-D-02, OC-D-04 | Pending |
-| OCED-23 | Phase 92 | OC-D-07 | Pending |
-| OCED-24 | Phase 92 | OC-D-08 | Pending |
-| OCED-25 | Phase 92 | OC-D-09 | Pending |
-| OCED-26 | Phase 92 | OC-D-10 | Pending |
-| OCED-27 | Phase 92 | OC-D-01, OC-D-02, OC-D-09 | Pending |
-| OCED-28 | Phase 92 | OC-D-03, OC-D-09 | Pending |
+| OCED-20 | Phase 92 | OC-D-02 | Complete |
+| OCED-21 | Phase 92 | OC-D-02, OC-D-01 | Complete |
+| OCED-22 | Phase 92 | OC-D-02, OC-D-04 | Complete |
+| OCED-23 | Phase 92 | OC-D-07 | Complete |
+| OCED-24 | Phase 92 | OC-D-08 | Complete |
+| OCED-25 | Phase 92 | OC-D-09 | Complete |
+| OCED-26 | Phase 92 | OC-D-10 | Complete |
+| OCED-27 | Phase 92 | OC-D-01, OC-D-02, OC-D-09 | Complete |
+| OCED-28 | Phase 92 | OC-D-03, OC-D-09 | Complete |
 | OCED-29 | Phase 93 | OC-D-01 | Pending |
 | OCED-30 | Phase 93 | OC-D-02 | Pending |
 | OCED-31 | Phase 93 | OC-D-04, OC-D-05 | Pending |

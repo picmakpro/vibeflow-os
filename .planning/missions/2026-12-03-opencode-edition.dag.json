@@ -220,7 +220,7 @@
       "scope": [
         "plugin/opencode"
       ],
-      "status": "blocked"
+      "status": "done"
     },
     {
       "id": "revue-92",
@@ -230,7 +230,7 @@
         "exec-92"
       ],
       "scope": [],
-      "status": "blocked"
+      "status": "running"
     },
     {
       "id": "audit-92",
@@ -240,18 +240,18 @@
         "exec-92"
       ],
       "scope": [],
-      "status": "blocked"
+      "status": "running"
     },
     {
       "id": "exec-93",
       "step": "recette réelle Phase 93",
       "stage": "",
       "deps": [
-        "revue-92",
-        "audit-92"
+        "exec-92"
       ],
       "scope": [],
-      "status": "blocked"
+      "status": "running",
+      "note": "lancé en parallèle des juges 92 (écrit seulement le dossier de phase 93) — décision manager"
     },
     {
       "id": "docs",
@@ -315,7 +315,7 @@
       "scope": [
         "plugin/opencode/generator"
       ],
-      "status": "running",
+      "status": "done",
       "note": "worker silencieux ~100 min puis session coupée (quota) ; repris après fix-91"
     },
     {

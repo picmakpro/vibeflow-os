@@ -27,7 +27,7 @@ compartiment `gouvernance`). Une insertion urgente prend un numéro décimal (90
 
 - [x] **Phase 90: Générateur d'artefacts OpenCode** - module `plugin/opencode/`, conversion des agents, skills et commandes du périmètre `dev-audite`, agent primaire `vibeflow`, gate de dérive
 - [x] **Phase 91: Plugin V2 — pont de hooks et session racine** - gardes bloquantes par `execute.before` avec refus par défaut, id de session racine, contexte de démarrage et mémoire d'agent, gardes de fin à relance bornée
-- [ ] **Phase 92: Installation, providers et profils de modèles** - canal `opencode plugin add`, amorce `install.sh`, `/vf-init` OpenCode, profils `venice`/`openrouter`/`direct`, `/vf-models`, sonde `vf-model-probe`, gate anti-clé, doc FR et EN, job CI
+- [x] **Phase 92: Installation, providers et profils de modèles** - canal `opencode plugin add`, amorce `install.sh`, `/vf-init` OpenCode, profils `venice`/`openrouter`/`direct`, `/vf-models`, sonde `vf-model-probe`, gate anti-clé, doc FR et EN, job CI
 - [ ] **Phase 93: Recette réelle sur OpenCode** - OpenCode V2 sur le poste, VibeFlow installé par le canal choisi, mesures R1-R22, mission de bout en bout, rapport de recette, livraison en PR
 
 ## 🚧 Milestone opencode-v1.0 — « VibeFlow édition OpenCode : gouvernance souveraine, multi-fournisseurs » (Phases 90-93)
