@@ -1,0 +1,5 @@
+{
+  "agents": {
+    "vf-reviewer": { "temperature": 0.2 } // dernier membre, sans virgule, avec commentaire
+  }
+}
