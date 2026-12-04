@@ -1565,7 +1565,8 @@ MUTANTS = [
     ("V-BORNE-TAILLE-DEPLACEE", '-size +128 ', '-size +256 ', "v : borne de taille déplacée (128 kio : une config de 65 537 octets est lue)"),
     ("I-SANS-CYCLES-V1", "[ $? -eq 1 ]; }", ":; }", "i : sort trop tôt, sans vérifier cycles-v1 dans la config"),
     ("I-SANS-CWD-PAYLOAD", "(file_path|notebook_path|cwd)", "(file_path|notebook_path)", "i : sort trop tôt, sans regarder le cwd du payload"),
-    ("I-SANS-CWD-PROCESSUS", 'case $PWD in /*) vf_px "$PWD" || return 1 ;; esac; vf_pp . || return 1; vf_pw "$_pr"; }', "return 0; }", "i : sort trop tôt, sans regarder le cwd du processus"),
+    # 46.1-08 : la clause du projet de session s'intercale entre la vérification de `$PWD` et celle du cwd physique ; le mutant la garde (seul le cwd du processus n'est plus regardé)
+    ("I-SANS-CWD-PROCESSUS", 'case $PWD in /*) vf_px "$PWD" || return 1 ;; esac; ' + CLAUSE_PROJET + 'vf_pp . || return 1; vf_pw "$_pr"; }', CLAUSE_PROJET + "return 0; }", "i : sort trop tôt, sans regarder le cwd du processus"),
     ("I-SANS-ANCETRES", 'if [ "$_pd" = / ]; then _pa=$_pt; return 0; fi; _pd=${_pd%/*}; [ -n "$_pd" ] || _pd=/; done; }', "return 0; done; }", "i : sort trop tôt, sans remonter les ancêtres"),
     ("II-SANS-PHYSIQUE", '[ "$_ps" = 0 ] && return 0;', "return 0;", "ii : sans résolution physique (pwd -P) de la partie existante"),
     ("II-SANS-LIEN-PENDANT", '[ -d "$_pd" ] || return 1; fi;', ":; fi;", "ii : un lien pendant ou en boucle n'est pas un doute"),
