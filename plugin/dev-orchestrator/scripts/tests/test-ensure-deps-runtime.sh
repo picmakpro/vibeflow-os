@@ -28,7 +28,7 @@ BASH_BIN="$(command -v bash)"
 
 # Bouchons : npx/claude journalisent (argv, une ligne par appel) ; npm view → 1.19.0 ; node → 24.
 STUB="$TMP/stub"; mkdir -p "$STUB"
-printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "$STUB_NPX_LOG"\nexit "${FAKE_NPX_RC:-0}"\n' > "$STUB/npx"
+printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "$STUB_NPX_LOG"\n[ "${FAKE_NPX_RC:-0}" = 0 ] && [ -n "${FAKE_NPX_VERSION_DIR:-}" ] && { mkdir -p "$FAKE_NPX_VERSION_DIR" && echo 1.24.0 > "$FAKE_NPX_VERSION_DIR/VERSION"; }\nexit "${FAKE_NPX_RC:-0}"\n' > "$STUB/npx"
 printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "$STUB_CLAUDE_LOG"\nexit 0\n' > "$STUB/claude"
 printf '#!/bin/sh\ncase "$1" in view) echo "\\"1.19.0\\"";; *) exit 1;; esac\n' > "$STUB/npm"
 printf '#!/bin/sh\necho 24\n' > "$STUB/node"
@@ -157,6 +157,22 @@ run "$SCRIPT" VF_RUNTIME=bogus --
 eq "E8: VF_RUNTIME=bogus → rc 64" "64" "$RC"
 has "E8: le message nomme VF_RUNTIME" "VF_RUNTIME" "$OUT"
 eq "E8: bogus → aucun appel npx" "0" "$(wc -l < "$NPXLOG" | tr -d ' ')"
+
+# E10 : le résumé final reflète l'état APRÈS application (F4, OC-D-25 d) : le moteur posé par l'installeur dans le projet
+# (chemin absent au démarrage du script) ne se lit plus « manquant ». Même défaut, même correctif sous claude et opencode.
+for rt in opencode claude; do
+  new_lab "e10$rt"
+  run "$SCRIPT" VF_RUNTIME=$rt VF_SCOPE=project FAKE_NPX_VERSION_DIR="$LAB/.$rt/gsd-core" --
+  has "E10 $rt: install appliquée → « GSD installé via npx »" "GSD installé via npx." "$OUT"
+  has "E10 $rt: le résumé dit GSD=présent après l'application" "Résumé : GSD=présent" "$OUT"
+  hasnt "E10 $rt: jamais GSD=manquant juste après une install réussie" "GSD=manquant" "$OUT"
+  new_lab "e10f$rt"
+  run "$SCRIPT" VF_RUNTIME=$rt VF_SCOPE=project FAKE_NPX_RC=1 FAKE_NPX_VERSION_DIR="$LAB/.$rt/gsd-core" --
+  has "E10 $rt: install en échec → le résumé reste GSD=manquant" "Résumé : GSD=manquant" "$OUT"
+  new_lab "e10d$rt"
+  run "$SCRIPT" VF_RUNTIME=$rt VF_SCOPE=project VF_ENSURE_DRY_RUN=1 FAKE_NPX_VERSION_DIR="$LAB/.$rt/gsd-core" --
+  has "E10 $rt: dry-run (rien posé) → le résumé reste GSD=manquant" "Résumé : GSD=manquant" "$OUT"
+done
 
 # E9 : mutant (--opencode → --claude) tué par E1
 MUT="$TMP/mut/ensure-deps.sh"; mkdir -p "$TMP/mut"
