@@ -2430,3 +2430,112 @@ jobs:
           bash plugin/_internal/tests/test-windows-crlf.sh
           echo "== test-windows-guards.sh (simulation stub magasin d'applications — pas de poste Windows réel) =="
           bash plugin/consolidator/scripts/tests/test-windows-guards.sh
+
+  # ----------------------------------------------------------------------------------------------
+  # ÉDITION OPENCODE (Phase 92, P92-D-16, OCED-28) — additif, non requis par le ruleset : les jobs ci-dessus ne
+  # changent pas d'une ligne. Il joue sous Linux et Node 24 : la dérive du générateur (dist/ committé), les
+  # `*.test.mjs` du module par `node --test` BORNÉ (`--test-timeout`), le gate anti-clé sur le dépôt, puis les suites
+  # bash du module. Les campagnes de mutation (`tests/plugin/mut-*`, `helpers/mutate.mjs`, `test-plugin-v2.sh`) restent
+  # HORS CI (OC-D-24 g) tant que leur harnais n'est pas corrigé et prouvé ; `test-opencode-node-suites.sh` est exclu
+  # aussi (il relance en bloc, sans borne, les `*.test.mjs` déjà joués à l'étape node --test).
+  # `timeout-minutes` est DÉRIVÉ d'une mesure (OC-D-23 e) : durée du périmètre exact du job, rejoué en local dans un
+  # clone git du HEAD, multipliée par 3 puis bornée à 30 (voir 92-09-SUMMARY.md, « Durée du job » : 13,4 min mesurées sous
+  # charge machine 32, donc plafond atteint ; chaque suite bash sous `timeout 600`, la suite à mutants du gate de forme
+  # ayant demandé 327 s sous cette charge). Contrat de découverte non vide
+  # (en-tête) : une découverte vide, `# tests 0` ou un compte joué différent du compte découvert est un échec.
+  opencode-edition:
+    name: Édition OpenCode (dérive, node --test, anti-clé, suites du module)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Dépendances (bash, jq, node)
+        run: |
+          bash --version | head -1
+          jq --version
+          node --version
+
+      - name: Découverte non vide (*.test.mjs du module)
+        run: |
+          n=$(git ls-files 'plugin/opencode/*.test.mjs' | grep -c . || true)
+          echo "== $n fichier(s) *.test.mjs suivi(s) sous plugin/opencode =="
+          if [ "$n" -eq 0 ]; then
+            echo "::error::aucun *.test.mjs sous plugin/opencode — la CI refuse de rendre un verdict vide"
+            exit 1
+          fi
+
+      - name: node --test borné (sans les campagnes de mutation)
+        run: |
+          set -o pipefail
+          unset NODE_TEST_CONTEXT
+          files=()
+          while IFS= read -r f; do
+            [ -n "$f" ] && files+=("$f")
+          done < <(git ls-files 'plugin/opencode/*.test.mjs' | grep -v '/tests/plugin/mut-')
+          echo "== ${#files[@]} fichier(s) joué(s), mut-* exclus =="
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::liste vide après exclusion des mut-*"
+            exit 1
+          fi
+          tap="$RUNNER_TEMP/opencode-node-test.tap"
+          node --test --test-timeout=120000 --test-reporter=tap "${files[@]}" 2>&1 | tee "$tap"
+          rc=${PIPESTATUS[0]}
+          tests=$(awk '/^# tests /{print $3}' "$tap" | tail -n 1)
+          fails=$(awk '/^# fail /{print $3}' "$tap" | tail -n 1)
+          echo "== rapport TAP : tests=${tests:-?} fail=${fails:-?} rc=$rc =="
+          if [ -z "$tests" ] || [ "$tests" -eq 0 ]; then
+            echo "::error::0 test lu dans le rapport TAP — vert à vide refusé"
+            exit 1
+          fi
+          if [ -z "$fails" ] || [ "$fails" -ne 0 ]; then
+            echo "::error::$fails test(s) en échec"
+            exit 1
+          fi
+          [ "$rc" -eq 0 ]
+
+      - name: Gate de dérive (dist/ régénéré = dist/ committé)
+        run: npm --prefix plugin/opencode run --silent check:drift
+
+      - name: Gate anti-clé (dépôt)
+        run: bash plugin/opencode/tools/check-no-api-key.sh
+
+      - name: Suites bash du module (sans test-plugin-v2.sh ni test-opencode-node-suites.sh)
+        run: |
+          set -u
+          suites="$( { git ls-files 'plugin/opencode/tests/test-*.sh' | grep -v -e '/test-plugin-v2\.sh$' -e '/test-opencode-node-suites\.sh$'
+                       echo plugin/dev-orchestrator/scripts/tests/test-ensure-deps-runtime.sh
+                       echo plugin/dev-orchestrator/scripts/tests/test-gsd-run-opencode.sh; } | sort -u)"
+          count=$(printf '%s\n' "$suites" | grep -c . || true)
+          echo "== $count suite(s) du module =="
+          if [ "$count" -eq 0 ]; then
+            echo "::error::aucune suite bash du module — la CI refuse de rendre un verdict vide"
+            exit 1
+          fi
+          fail=0
+          ran=0
+          while IFS= read -r -u 3 t; do
+            [ -n "$t" ] || continue
+            ran=$((ran + 1))
+            echo "::group::$t"
+            if timeout 600 bash "$t" </dev/null; then
+              echo "PASS $t"
+            else
+              rc=$?
+              echo "::error::FAIL(rc=$rc) $t"
+              fail=$((fail + 1))
+            fi
+            echo "::endgroup::"
+          done 3<<EOS
+          $suites
+          EOS
+          echo "== bilan : $ran/$count suite(s) jouée(s), $fail échec(s) =="
+          if [ "$ran" -ne "$count" ]; then
+            echo "::error::$ran suite(s) jouée(s) sur $count attendue(s)"
+            exit 1
+          fi
+          [ "$fail" -eq 0 ]
