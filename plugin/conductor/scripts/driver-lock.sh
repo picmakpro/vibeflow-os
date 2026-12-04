@@ -39,6 +39,10 @@
 # Variables : VF_DRIVER_LOCK (defaut .planning/DRIVER.lock), VF_DRIVER_TTL (defaut 1800 s),
 #             VF_DRIVER_SESSION_MAX (defaut 8, plafond LRU de session_ids),
 #             VF_DRIVER_CHILDREN (defaut <lock>.children.jsonl, registre des agents dispatches).
+#             Identite de session (P91-D-05), lue UNE fois par vf_session_id, dans cet ordre : VF_SESSION_ID
+#             non vide ; sinon OPENCODE_SESSION_ID non vide -> racine lue dans $VF_SESSIONS_DIR/<id> (non
+#             resolue : acquire/takeover refusent no-session-id, jamais de repli sur la session Claude) ;
+#             sinon la variable de session Claude Code. Sans variable OpenCode ni VF_SESSION_ID : inchange.
 # Reference : ADR-053 + .planning/phases/VFDO-09-*/09-CADRAGE-swarm.md §2.
 #
 # LAB PARTITIONNE (Phase 57) — un verrou NOMME par cible, au lieu du verrou unique :
@@ -158,6 +162,39 @@ meta_get() { [ -f "$META" ] && grep "^$1=" "$META" 2>/dev/null | head -1 | cut -
 # hors classe (tr -dc), pas de substitution — une substitution (comme le "_" du mutex L200)
 # laisserait un caractere a la place, une virgule injectee resterait un separateur potentiel.
 sanitize_session_id() { printf '%s' "$1" | tr -dc 'A-Za-z0-9._-'; }
+
+# Identite de session du driver (P91-D-05, OCED-15) : UNE fonction, trois sources, dans cet ordre exact.
+# (1) VF_SESSION_ID non vide (identite deja racine ; sous OpenCode, valide par ^[A-Za-z0-9_-]+$ comme les autres ids, sinon non resolue). (2) OPENCODE_SESSION_ID non vide : la racine est
+# la premiere ligne du fichier $VF_SESSIONS_DIR/<id> (index publie par le plugin OpenCode) ; nom et
+# contenu valides par ^[A-Za-z0-9_-]+$ (pur bash, avant tout acces disque) ; sinon rend 3 (non resolue)
+# SANS jamais retomber sur la variable de session Claude Code, heritee quand OpenCode est lance depuis
+# Claude Code (R6) ; VF_RUNTIME=opencode sans aucun id valide est lui aussi non resolu. (3) la variable de session Claude Code,
+# eventuellement vide (hors contexte OpenCode). Rend 0 hors cas 3. Aucune ecriture.
+vf_session_id() {
+  local _vf_n _vf_r="" _vf_oc=0
+  # Contexte OpenCode (OC-D-24 d) : OPENCODE_SESSION_ID non vide OU VF_RUNTIME=opencode. Il durcit la lecture : une identite
+  # invalide ou absente est « non resolue » (3), jamais un repli. Hors de ce contexte (Claude Code), tout est inchange.
+  if [ -n "${OPENCODE_SESSION_ID:-}" ] || [ "${VF_RUNTIME:-}" = "opencode" ]; then _vf_oc=1; fi
+  if [ -n "${VF_SESSION_ID:-}" ]; then
+    if [ "$_vf_oc" = 1 ]; then case "$VF_SESSION_ID" in *[!A-Za-z0-9_-]*) return 3 ;; esac; fi
+    printf '%s' "$VF_SESSION_ID"; return 0
+  fi
+  if [ -n "${OPENCODE_SESSION_ID:-}" ]; then
+    _vf_n="$OPENCODE_SESSION_ID"
+    case "$_vf_n" in *[!A-Za-z0-9_-]*) return 3 ;; esac
+    [ -n "${VF_SESSIONS_DIR:-}" ] || return 3
+    [ -f "$VF_SESSIONS_DIR/$_vf_n" ] && [ -r "$VF_SESSIONS_DIR/$_vf_n" ] || return 3
+    IFS= read -r _vf_r < "$VF_SESSIONS_DIR/$_vf_n" || true
+    case "$_vf_r" in ""|*[!A-Za-z0-9_-]*) return 3 ;; esac
+    printf '%s' "$_vf_r"; return 0
+  fi
+  if [ "$_vf_oc" = 1 ]; then return 3; fi
+  printf '%s' "${CLAUDE_CODE_SESSION_ID:-}"
+}
+# Calculee une seule fois (arguments deja analyses) : valeur + etat « non resolue » (branche (2) sans racine).
+SESSION_ID_VALUE=""; SESSION_ID_UNRESOLVED=0
+SESSION_ID_VALUE="$(vf_session_id)" || { SESSION_ID_VALUE=""; SESSION_ID_UNRESOLVED=1; }
+VF_DL_NOSID_HINT="session OpenCode sans racine publiee dans VF_SESSIONS_DIR - relancer la session sous le plugin VibeFlow, ou poser VF_SESSION_ID=<racine>"
 
 # Assainit un champ LIBRE (owner/step, correction juge #3) destine a l'ecriture meta ET a chaque
 # printf JSON direct de ce script (acquire/takeover/reclaim/heartbeat emettent owner/step SANS
@@ -530,7 +567,7 @@ new_generation() {
     printf 'step=%s\n'            "$(printf '%s' "$STEP"  | tr -d '\n')"
     printf 'branch=%s\n'          "$(printf '%s' "$(git_branch)"   | tr -d '\n')"
     printf 'worktree=%s\n'        "$(printf '%s' "$(git_worktree)" | tr -d '\n')"
-    printf 'session_ids=%s\n'     "$(sanitize_session_id "${CLAUDE_CODE_SESSION_ID:-}")"
+    printf 'session_ids=%s\n'     "$(sanitize_session_id "$SESSION_ID_VALUE")"
     printf 'acquired_epoch=%s\n'  "$ts"
     printf 'acquired_iso=%s\n'    "$iso_ts"
     printf 'heartbeat_epoch=%s\n' "$ts"
@@ -942,6 +979,7 @@ require_owner() {
 case "$ACTION" in
   acquire)
     require_owner
+    [ "$SESSION_ID_UNRESOLVED" = 1 ] && vf_dl_refuse no-session-id "$VF_DL_NOSID_HINT"
     # 0. ANCIEN VERROU (P57-D-26) : en lab partitionne, un .planning/DRIVER.lock tenu vaut verrou de
     #    depot, donc il refuse toute acquisition neuve, compartiment compris. Refus nomme avec la
     #    commande exacte a rejouer ; JAMAIS de reprise, de relachement ni de suppression ici. Place
@@ -1020,6 +1058,7 @@ case "$ACTION" in
 
   takeover)
     require_owner
+    [ "$SESSION_ID_UNRESOLVED" = 1 ] && vf_dl_refuse no-session-id "$VF_DL_NOSID_HINT"
     # ANCIEN VERROU (P57-D-26, meme regle qu'`acquire`, arbitrage Samuel, AskUserQuestion session
     # principale, 2026-10-13) : en lab partitionne, un ancien verrou tenu vaut verrou de depot, donc
     # une reprise de compartiment ne passe pas non plus. Sonde AVANT toute generation ; meme refus,
@@ -1132,7 +1171,7 @@ case "$ACTION" in
   reclaim)
     require_owner
     lock_present || { printf '{"reclaimed": false, "reason": "no-lock"%s}\n' "$SCOPE_JSON"; exit 1; }
-    sid="$(sanitize_session_id "${CLAUDE_CODE_SESSION_ID:-}")"
+    sid="$(sanitize_session_id "$SESSION_ID_VALUE")"
     [ -n "$sid" ] || { printf '{"reclaimed": false, "reason": "no-session-id"%s}\n' "$SCOPE_JSON"; exit 1; }
     age="$(lock_age)"; held="$(meta_get owner)"; observed_gen="$(lock_gen)"
     if [ "$age" -gt "$TTL" ]; then
@@ -1282,7 +1321,7 @@ case "$ACTION" in
       # qui suit reste un evenement SEPARE, non journalise ici par construction (le journal ne
       # couvre QUE les TROIS natures de reprise — takeover/reclaim/recover — jamais l'acquisition
       # ordinaire, meme apres un takeover : voir le docstring de journal_event ci-dessus).
-      journal_event recover "$held" "$OWNER" "$(sanitize_session_id "${CLAUDE_CODE_SESSION_ID:-}")" "$age" "$observed_gen"
+      journal_event recover "$held" "$OWNER" "$(sanitize_session_id "$SESSION_ID_VALUE")" "$age" "$observed_gen"
       printf '{"recovered": true, "previous_owner": "%s", "age_seconds": %s%s}\n' "$held" "$age" "$SCOPE_JSON"; exit 0
     fi
     printf '{"recovered": false, "reason": "still-fresh", "age_seconds": %s, "ttl": %s%s}\n' "$age" "$TTL" "$SCOPE_JSON"

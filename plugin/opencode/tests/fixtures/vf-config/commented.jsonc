@@ -1,0 +1,19 @@
+// Configuration d'essai de l'édition OpenCode : aucune clé, seulement des références {env:...}.
+{
+  "$schema": "https://opencode.ai/config.json",
+  /* Agents V2 : un seul porte déjà un modèle */
+  "agents": {
+    "vf-coder": { "model": "anthropic/ancien-modele" }, // modèle à remplacer, ce commentaire reste
+    "vf-reviewer": { "temperature": 0.2, },
+    // commentaire seul entre deux membres
+  },
+  "agent": {
+    "vf-reviewer": { "model": "legacy/v1-modele" }, // entrée V1 voisine, jamais touchée
+  },
+  "provider": {
+    "perso": { "options": { "apiKey": "{env:VENICE_API_KEY}" }, },
+  },
+  "experimental": {
+    "batch_tool": true, // sans subagent_depth
+  },
+}

@@ -1,0 +1,90 @@
+{
+  "preset": "dev-audite",
+  "modules": [
+    "audit-architecture",
+    "conductor",
+    "consolidator",
+    "design-orchestrator",
+    "dev-orchestrator",
+    "infrastructure-audit",
+    "planning-core",
+    "skill-creator",
+    "software-architecture",
+    "validator"
+  ],
+  "extraDirs": [
+    "commands",
+    "installer"
+  ],
+  "engineScripts": [
+    "_internal/lib/vf-portable.sh",
+    "_internal/runtime-cli-dispatch.sh"
+  ],
+  "snapshotExclude": {
+    "dirNames": [
+      "tests",
+      "hooks"
+    ],
+    "fileNames": [
+      "CHANGELOG.md",
+      "README.md",
+      "INSTALL.md",
+      "VERSION",
+      "module.json"
+    ]
+  },
+  "composed": {
+    "vibeflow-head": "head",
+    "vf-dev-manager": "dev-manager",
+    "vibeflow-design": "design-head",
+    "vf-design-manager": "design-manager"
+  },
+  "primary": "vibeflow",
+  "engineNoticeSkills": [
+    "infrastructure-audit",
+    "vf-calibrate",
+    "vf-update",
+    "vibeflow-install"
+  ],
+  "synthesizedCommands": [
+    {
+      "id": "vf-auto",
+      "agent": "vibeflow"
+    },
+    {
+      "id": "vf-design",
+      "agent": "vibeflow"
+    },
+    {
+      "id": "vf-dev",
+      "agent": "vibeflow"
+    },
+    {
+      "id": "vf-sketch"
+    },
+    {
+      "id": "vibeflow-install"
+    }
+  ],
+  "excludedReferences": [
+    "dev-orchestrator/references/gsd-capabilities-index.md",
+    "dev-orchestrator/references/gsd-skills-index.md"
+  ],
+  "rulesDirs": {
+    "software-architecture": "references/software-architecture-rules"
+  },
+  "expected": {
+    "agentSources": 12,
+    "agents": 9,
+    "skills": 17,
+    "commands": 13
+  },
+  "excluded": [
+    "cockpit",
+    "product-team-bundle et bundles métier (business, content, growth, product)",
+    "kpi-analyst",
+    "mobile-test",
+    "mobile-test-team",
+    "statusline"
+  ]
+}

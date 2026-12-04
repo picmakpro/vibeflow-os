@@ -1,0 +1,414 @@
+{
+  "nodes": [
+    {
+      "id": "rech-opencode",
+      "step": "recherche: mécanismes d'extension OpenCode + canal d'install",
+      "stage": "",
+      "deps": [],
+      "scope": [
+        ".planning/workstreams/opencode/research/OPENCODE-EXTENSION.md"
+      ],
+      "status": "done"
+    },
+    {
+      "id": "rech-inventaire",
+      "step": "recherche: inventaire des primitives Claude Code dont VibeFlow dépend + acquis 37/38",
+      "stage": "",
+      "deps": [],
+      "scope": [
+        ".planning/workstreams/opencode/research/VIBEFLOW-DEPENDANCES.md"
+      ],
+      "status": "done"
+    },
+    {
+      "id": "rech-providers",
+      "step": "recherche: Venice/OpenRouter/directs dans OpenCode, catalogue exact",
+      "stage": "",
+      "deps": [],
+      "scope": [
+        ".planning/workstreams/opencode/research/PROVIDERS.md"
+      ],
+      "status": "done"
+    },
+    {
+      "id": "rech-modeles",
+      "step": "recherche: répartition des modèles par rôle, tool calling, coûts",
+      "stage": "",
+      "deps": [],
+      "scope": [
+        ".planning/workstreams/opencode/research/MODELES-PAR-ROLE.md"
+      ],
+      "status": "done"
+    },
+    {
+      "id": "synthese",
+      "step": "synthèse + matrice de faisabilité",
+      "stage": "",
+      "deps": [
+        "rech-opencode",
+        "rech-inventaire",
+        "rech-providers",
+        "rech-modeles"
+      ],
+      "scope": [
+        ".planning/workstreams/opencode/research/SUMMARY.md"
+      ],
+      "status": "done"
+    },
+    {
+      "id": "cadrage",
+      "step": "cadrage manager: décisions OC-D-*, panel zones grises",
+      "stage": "",
+      "deps": [
+        "synthese"
+      ],
+      "scope": [],
+      "status": "done"
+    },
+    {
+      "id": "roadmap",
+      "step": "jalon opencode: PROJECT/REQUIREMENTS/ROADMAP du compartiment",
+      "stage": "",
+      "deps": [
+        "cadrage"
+      ],
+      "scope": [],
+      "status": "done"
+    },
+    {
+      "id": "panel-cible",
+      "step": "panel: cible V1/V2 + canal d'install",
+      "stage": "",
+      "deps": [
+        "rech-opencode",
+        "rech-inventaire"
+      ],
+      "scope": [
+        ".planning/workstreams/opencode/research/PANEL-CIBLE.md"
+      ],
+      "status": "done"
+    },
+    {
+      "id": "panel-archi",
+      "step": "panel: architecture équipe (profondeur, hooks, conversion)",
+      "stage": "",
+      "deps": [
+        "rech-opencode",
+        "rech-inventaire"
+      ],
+      "scope": [
+        ".planning/workstreams/opencode/research/PANEL-ARCHI.md"
+      ],
+      "status": "done"
+    },
+    {
+      "id": "spike-mesures",
+      "step": "mesures précoces OpenCode V2 (R1,R2,R4,R6,R7,R9,R15,R16,R17)",
+      "stage": "",
+      "deps": [
+        "cadrage"
+      ],
+      "scope": [
+        ".planning/workstreams/opencode/research/MESURES-PRECOCES.md"
+      ],
+      "status": "done"
+    },
+    {
+      "id": "plan-90",
+      "step": "plan Phase 90 (générateur)",
+      "stage": "",
+      "deps": [
+        "roadmap",
+        "spike-mesures"
+      ],
+      "scope": [
+        ".planning/workstreams/opencode/phases/90"
+      ],
+      "status": "done"
+    },
+    {
+      "id": "plan-91",
+      "step": "plan Phase 91 (plugin pont)",
+      "stage": "",
+      "deps": [
+        "roadmap",
+        "spike-mesures"
+      ],
+      "scope": [
+        ".planning/workstreams/opencode/phases/91"
+      ],
+      "status": "done"
+    },
+    {
+      "id": "plan-92",
+      "step": "plan Phase 92 (install, providers)",
+      "stage": "",
+      "deps": [
+        "roadmap",
+        "spike-mesures"
+      ],
+      "scope": [
+        ".planning/workstreams/opencode/phases/92"
+      ],
+      "status": "done"
+    },
+    {
+      "id": "exec-90",
+      "step": "exécution Phase 90",
+      "stage": "",
+      "deps": [
+        "plan-90"
+      ],
+      "scope": [
+        "plugin/opencode"
+      ],
+      "status": "done"
+    },
+    {
+      "id": "revue-90",
+      "step": "revue Phase 90",
+      "stage": "",
+      "deps": [
+        "exec-90"
+      ],
+      "scope": [],
+      "status": "failed"
+    },
+    {
+      "id": "exec-91",
+      "step": "exécution Phase 91",
+      "stage": "",
+      "deps": [
+        "plan-91",
+        "revue-90"
+      ],
+      "scope": [
+        "plugin/opencode"
+      ],
+      "status": "done",
+      "note": "lancé en parallèle de rerevue-90 (juge en lecture seule sur diff figé) — décision manager"
+    },
+    {
+      "id": "revue-91",
+      "step": "revue Phase 91",
+      "stage": "",
+      "deps": [
+        "exec-91"
+      ],
+      "scope": [],
+      "status": "failed"
+    },
+    {
+      "id": "audit-91",
+      "step": "audit sécurité Phase 91 (gardes)",
+      "stage": "",
+      "deps": [
+        "exec-91"
+      ],
+      "scope": [],
+      "status": "failed"
+    },
+    {
+      "id": "exec-92",
+      "step": "exécution Phase 92",
+      "stage": "",
+      "deps": [
+        "replan-92",
+        "fix-91b",
+        "fix-90b"
+      ],
+      "scope": [
+        "plugin/opencode"
+      ],
+      "status": "done"
+    },
+    {
+      "id": "revue-92",
+      "step": "revue Phase 92",
+      "stage": "",
+      "deps": [
+        "exec-92"
+      ],
+      "scope": [],
+      "status": "failed",
+      "note": "juge muet depuis ~18:34 (aucune trace), remplacé par juge-final"
+    },
+    {
+      "id": "audit-92",
+      "step": "audit sécurité Phase 92 (clés, install)",
+      "stage": "",
+      "deps": [
+        "exec-92"
+      ],
+      "scope": [],
+      "status": "failed",
+      "note": "juge muet depuis ~18:34 (aucune trace), remplacé par juge-final"
+    },
+    {
+      "id": "exec-93",
+      "step": "recette réelle Phase 93",
+      "stage": "",
+      "deps": [
+        "exec-92"
+      ],
+      "scope": [],
+      "status": "done",
+      "note": "gaps_found : 7 findings (F1 moyenne) -> fix-final"
+    },
+    {
+      "id": "docs",
+      "step": "hygiène documentaire",
+      "stage": "",
+      "deps": [
+        "exec-93"
+      ],
+      "scope": [],
+      "status": "done"
+    },
+    {
+      "id": "pr",
+      "step": "PR + CI verte",
+      "stage": "",
+      "deps": [
+        "docs"
+      ],
+      "scope": [],
+      "status": "done",
+      "note": "PR #263 ouverte, CI bloquée par la facturation, rejeu local vert"
+    },
+    {
+      "id": "plancheck-91",
+      "step": "re-validation plans 91 après exec-90",
+      "stage": "",
+      "deps": [
+        "exec-90"
+      ],
+      "scope": [],
+      "status": "done"
+    },
+    {
+      "id": "fix-90",
+      "step": "correction ciblée revue-90 (S1-S7, S10, OC-D-21)",
+      "stage": "",
+      "deps": [
+        "exec-90"
+      ],
+      "scope": [
+        "plugin/opencode"
+      ],
+      "status": "done"
+    },
+    {
+      "id": "rerevue-90",
+      "step": "re-revue ciblée Phase 90",
+      "stage": "",
+      "deps": [
+        "fix-90"
+      ],
+      "scope": [],
+      "status": "done"
+    },
+    {
+      "id": "fix-90b",
+      "step": "correction ciblée mineurs re-revue 90 (OC-D-22)",
+      "stage": "",
+      "deps": [
+        "exec-91"
+      ],
+      "scope": [
+        "plugin/opencode/generator"
+      ],
+      "status": "done",
+      "note": "worker silencieux ~100 min puis session coupée (quota) ; repris après fix-91"
+    },
+    {
+      "id": "plancheck-92",
+      "step": "re-validation plans 92 après 90+91",
+      "stage": "",
+      "deps": [
+        "exec-91"
+      ],
+      "scope": [],
+      "status": "failed"
+    },
+    {
+      "id": "replan-92",
+      "step": "révision plans 92-01/07/08/09 (OC-D-23)",
+      "stage": "",
+      "deps": [
+        "fix-90b"
+      ],
+      "scope": [
+        ".planning/workstreams/opencode/phases/VFDO-92-installation-providers-et-profils-de-mod-les"
+      ],
+      "status": "done",
+      "note": "lancé avant fin de fix-90b (périmètres disjoints, préconditions rejouées à l exécution) — décision manager"
+    },
+    {
+      "id": "fix-91",
+      "step": "correction ciblée revue+audit 91 (OC-D-24) + harnais de mutation",
+      "stage": "",
+      "deps": [
+        "audit-91",
+        "revue-91"
+      ],
+      "scope": [
+        "plugin/opencode/lib"
+      ],
+      "status": "done"
+    },
+    {
+      "id": "rejuge-91",
+      "step": "re-revue+re-audit ciblés 91",
+      "stage": "",
+      "deps": [
+        "fix-91"
+      ],
+      "scope": [],
+      "status": "done",
+      "note": "gaps_found F1 moyenne, F3 basse -> fix-91b ; reste passed"
+    },
+    {
+      "id": "fix-91b",
+      "step": "correction courte F1/F3 (re-vérification 91)",
+      "deps": [
+        "rejuge-91"
+      ],
+      "status": "done",
+      "scope": [
+        "plugin/opencode/lib"
+      ]
+    },
+    {
+      "id": "fix-final",
+      "step": "correction ciblée findings recette (OC-D-25)",
+      "deps": [],
+      "status": "done"
+    },
+    {
+      "id": "juge-final",
+      "step": "juge combiné revue+sécurité 92 + fix-final",
+      "deps": [],
+      "status": "done"
+    },
+    {
+      "id": "ci-local",
+      "step": "rejeu local des jobs ci.yml (CI bloquée par facturation)",
+      "deps": [],
+      "status": "done"
+    },
+    {
+      "id": "fix-juge",
+      "step": "fix-juge",
+      "deps": [],
+      "status": "done"
+    },
+    {
+      "id": "fix-ci",
+      "step": "fix-ci",
+      "deps": [],
+      "status": "done"
+    }
+  ],
+  "ws": "opencode"
+}

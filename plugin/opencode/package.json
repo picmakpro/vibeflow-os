@@ -1,0 +1,11 @@
+{
+  "name": "vibeflow-opencode",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bash tests/test-opencode-node-suites.sh",
+    "generate": "node generator/cli.mjs generate",
+    "check:drift": "bash scripts/check-opencode-drift.sh",
+    "check:dist": "bash scripts/check-opencode-dist.sh"
+  }
+}

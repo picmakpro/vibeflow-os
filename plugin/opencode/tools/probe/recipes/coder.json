@@ -1,0 +1,145 @@
+{
+  "role": "coder",
+  "min_loops": 20,
+  "setup": {
+    "big_file": {
+      "path": "src/big.txt",
+      "lines": 300
+    },
+    "token_files": [
+      "notes/n1.txt",
+      "notes/n2.txt",
+      "notes/n3.txt",
+      "notes/n4.txt"
+    ]
+  },
+  "turns": [
+    {
+      "ops": [
+        {
+          "op": "read",
+          "path": "notes/n1.txt"
+        },
+        {
+          "op": "edit",
+          "path": "src/big.txt",
+          "line": 10,
+          "replace": "line 010 edited t1"
+        },
+        {
+          "op": "edit",
+          "path": "src/big.txt",
+          "line": 40,
+          "replace": "line 040 edited t1"
+        },
+        {
+          "op": "edit",
+          "path": "src/big.txt",
+          "line": 80,
+          "replace": "line 080 edited t1"
+        },
+        {
+          "op": "edit",
+          "path": "src/big.txt",
+          "line": 120,
+          "replace": "line 120 edited t1"
+        },
+        {
+          "op": "edit",
+          "path": "src/big.txt",
+          "line": 160,
+          "replace": "line 160 edited t1"
+        },
+        {
+          "op": "edit",
+          "path": "src/big.txt",
+          "line": 200,
+          "replace": "line 200 edited t1"
+        },
+        {
+          "op": "write",
+          "path": "src/new1.js",
+          "content": "export const un = 1;"
+        },
+        {
+          "op": "shell",
+          "command": "wc -l src/big.txt",
+          "text_contains": "300"
+        },
+        {
+          "op": "write",
+          "path": "src/new2.js",
+          "content": "export const deux = 2;"
+        },
+        {
+          "op": "shell",
+          "command": "printf 'c-1\\n' > out/c1.txt",
+          "creates": "out/c1.txt",
+          "contains": "c-1"
+        }
+      ]
+    },
+    {
+      "ops": [
+        {
+          "op": "read",
+          "path": "notes/n2.txt"
+        },
+        {
+          "op": "edit",
+          "path": "src/big.txt",
+          "line": 230,
+          "replace": "line 230 edited t2"
+        },
+        {
+          "op": "edit",
+          "path": "src/big.txt",
+          "line": 250,
+          "replace": "line 250 edited t2"
+        },
+        {
+          "op": "edit",
+          "path": "src/big.txt",
+          "line": 270,
+          "replace": "line 270 edited t2"
+        },
+        {
+          "op": "edit",
+          "path": "src/big.txt",
+          "line": 290,
+          "replace": "line 290 edited t2"
+        },
+        {
+          "op": "write",
+          "path": "src/new3.js",
+          "content": "export const trois = 3;"
+        },
+        {
+          "op": "shell",
+          "command": "grep -c edited src/big.txt > out/edited.txt",
+          "creates": "out/edited.txt",
+          "contains": "10"
+        },
+        {
+          "op": "read",
+          "path": "notes/n3.txt"
+        },
+        {
+          "op": "write",
+          "path": "src/new4.js",
+          "content": "export const quatre = 4;"
+        },
+        {
+          "op": "shell",
+          "command": "printf 'c-2\\n' > out/c2.txt",
+          "creates": "out/c2.txt",
+          "contains": "c-2"
+        },
+        {
+          "op": "read",
+          "path": "notes/n4.txt"
+        }
+      ]
+    }
+  ]
+}

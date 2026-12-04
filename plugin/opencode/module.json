@@ -1,0 +1,8 @@
+{
+  "name": "opencode",
+  "version": "v1.0.0",
+  "type": "générateur + artefacts OpenCode générés",
+  "description": "Édition OpenCode V2 de VibeFlow : un générateur Node déterministe convertit le périmètre du preset dev-audite (agents, skills, commandes, références, scripts) en artefacts natifs OpenCode, générés et committés sous dist/ ; installée par `opencode plugin add`, jamais par l'installeur Claude.",
+  "requires": [],
+  "proposable": false
+}

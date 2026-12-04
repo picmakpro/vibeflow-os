@@ -1,0 +1,128 @@
+{
+  "exceptions": [
+    {
+      "path": "references/dev-orchestrator-references/mission-contracts.md",
+      "line": 545,
+      "tokens": [
+        "$HOME/.claude",
+        "CLAUDE_CONFIG_DIR"
+      ],
+      "motif": "candidat 3 de gsd-run.sh : texte aligné sur ce que lit le script (CLAUDE_CONFIG_DIR, repli $HOME/.claude), copié octet pour octet dans dist/scripts (OC-D-22 a)"
+    },
+    {
+      "path": "references/dev-orchestrator-references/mission-contracts.md",
+      "line": 569,
+      "tokens": [
+        "CLAUDE_CONFIG_DIR"
+      ],
+      "motif": "décrit le runtime Claude Code lui-même (cascade de configuration, scope d'installation ou fichier de configuration global Claude) : ne s'applique pas à OpenCode, laissé tel quel pour ne pas fabriquer une procédure fausse"
+    },
+    {
+      "path": "references/dev-orchestrator-references/mission-contracts.md",
+      "line": 586,
+      "tokens": [
+        "CLAUDE_CONFIG_DIR"
+      ],
+      "motif": "décrit le runtime Claude Code lui-même (cascade de configuration, scope d'installation ou fichier de configuration global Claude) : ne s'applique pas à OpenCode, laissé tel quel pour ne pas fabriquer une procédure fausse"
+    },
+    {
+      "path": "references/dev-orchestrator-references/mission-flow.md",
+      "line": 20,
+      "tokens": [
+        "$HOME/.claude"
+      ],
+      "motif": "décrit le runtime Claude Code lui-même (cascade de configuration, scope d'installation ou fichier de configuration global Claude) : ne s'applique pas à OpenCode, laissé tel quel pour ne pas fabriquer une procédure fausse"
+    },
+    {
+      "path": "references/dev-orchestrator-references/mission-flow.md",
+      "line": 239,
+      "tokens": [
+        "CLAUDE_CONFIG_DIR",
+        "~/.claude"
+      ],
+      "motif": "décrit le runtime Claude Code lui-même (cascade de configuration, scope d'installation ou fichier de configuration global Claude) : ne s'applique pas à OpenCode, laissé tel quel pour ne pas fabriquer une procédure fausse"
+    },
+    {
+      "path": "skills/vf-calibrate/SKILL.md",
+      "line": 100,
+      "tokens": [
+        "~/.claude"
+      ],
+      "motif": "décrit le runtime Claude Code lui-même (cascade de configuration, scope d'installation ou fichier de configuration global Claude) : ne s'applique pas à OpenCode, laissé tel quel pour ne pas fabriquer une procédure fausse"
+    },
+    {
+      "path": "skills/vf-calibrate/SKILL.md",
+      "line": 109,
+      "tokens": [
+        "$HOME/.claude"
+      ],
+      "motif": "décrit le runtime Claude Code lui-même (cascade de configuration, scope d'installation ou fichier de configuration global Claude) : ne s'applique pas à OpenCode, laissé tel quel pour ne pas fabriquer une procédure fausse"
+    },
+    {
+      "path": "skills/vf-new-lab/references/agent-command-incarnation.md",
+      "line": 18,
+      "tokens": [
+        ".claude/"
+      ],
+      "motif": "skill de création de lab : .claude/{agents,skills,commands} gardés, hors périmètre v1 (OC-D-22 c), limite déclarée au README, mesurée en Phase 93 (R26)"
+    },
+    {
+      "path": "skills/vf-notify/SKILL.md",
+      "line": 3,
+      "tokens": [
+        "PushNotification",
+        "SendMessage",
+        "~/.claude"
+      ],
+      "motif": "ligne description: recopiée octet pour octet du frontmatter source (fidélité P90-D-05) ; elle cite des noms de chemins ou d'outils du runtime Claude, sans effet sous OpenCode"
+    },
+    {
+      "path": "skills/vf-planning/references/modele-cycles.md",
+      "line": 81,
+      "tokens": [
+        "CLAUDE_CONFIG_DIR"
+      ],
+      "motif": "décrit le runtime Claude Code lui-même (cascade de configuration, scope d'installation ou fichier de configuration global Claude) : ne s'applique pas à OpenCode, laissé tel quel pour ne pas fabriquer une procédure fausse"
+    },
+    {
+      "path": "skills/vf-planning/references/modele-cycles.md",
+      "line": 106,
+      "tokens": [
+        "CLAUDE_CONFIG_DIR"
+      ],
+      "motif": "décrit le runtime Claude Code lui-même (cascade de configuration, scope d'installation ou fichier de configuration global Claude) : ne s'applique pas à OpenCode, laissé tel quel pour ne pas fabriquer une procédure fausse"
+    },
+    {
+      "path": "skills/vf-update/SKILL.md",
+      "line": 23,
+      "tokens": [
+        "$HOME/.claude"
+      ],
+      "motif": "marqueur .vibeflow-target posé par l'installeur Claude : même famille de chemin que ./.claude/scripts/.vibeflow-target, skill de reconfiguration de lab (OC-D-22 a et c)"
+    },
+    {
+      "path": "skills/vf-update/SKILL.md",
+      "line": 25,
+      "tokens": [
+        "$HOME/.claude"
+      ],
+      "motif": "décrit le runtime Claude Code lui-même (cascade de configuration, scope d'installation ou fichier de configuration global Claude) : ne s'applique pas à OpenCode, laissé tel quel pour ne pas fabriquer une procédure fausse"
+    },
+    {
+      "path": "skills/vf-update/SKILL.md",
+      "line": 138,
+      "tokens": [
+        "~/.claude"
+      ],
+      "motif": "décrit le runtime Claude Code lui-même (cascade de configuration, scope d'installation ou fichier de configuration global Claude) : ne s'applique pas à OpenCode, laissé tel quel pour ne pas fabriquer une procédure fausse"
+    },
+    {
+      "path": "skills/vibeflow-install/SKILL.md",
+      "line": 42,
+      "tokens": [
+        "CLAUDE_PLUGIN_ROOT"
+      ],
+      "motif": "skill moteur (bloc notice-engine) : décrit le repli de l'installeur Claude, dont la variable de plugin Claude, qui ne s'applique pas à OpenCode"
+    }
+  ]
+}

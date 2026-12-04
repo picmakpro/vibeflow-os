@@ -1,0 +1,67 @@
+{
+  "profile": "direct",
+  "released": "2026-12-03",
+  "env": [
+    "ZHIPU_API_KEY",
+    "DEEPSEEK_API_KEY",
+    "MOONSHOT_API_KEY"
+  ],
+  "roles": {
+    "orchestrator": {
+      "agents": [
+        "vibeflow",
+        "vibeflow-conductor"
+      ],
+      "model": "zai/glm-5.3",
+      "fallback": "moonshotai/kimi-k3",
+      "uncensored": false
+    },
+    "coder": {
+      "agents": [
+        "vf-coder",
+        "vf-crafter",
+        "skill-creator"
+      ],
+      "model": "zai/glm-5.3",
+      "fallback": "deepseek/deepseek-flash",
+      "uncensored": false
+    },
+    "judge": {
+      "agents": [
+        "vf-reviewer",
+        "vf-auditer",
+        "vf-design-judge",
+        "vibeflow-validator",
+        "gsd-plan-checker",
+        "gsd-verifier",
+        "gsd-code-reviewer",
+        "gsd-security-auditor",
+        "gsd-nyquist-auditor"
+      ],
+      "model": "deepseek/deepseek-v4-pro",
+      "fallback": "zai/glm-5.3",
+      "uncensored": false
+    },
+    "worker": {
+      "agents": [
+        "gsd-phase-researcher",
+        "gsd-pattern-mapper",
+        "gsd-codebase-mapper",
+        "gsd-assumptions-analyzer",
+        "gsd-advisor-researcher",
+        "gsd-project-researcher",
+        "gsd-doc-classifier",
+        "gsd-doc-verifier"
+      ],
+      "model": "deepseek/deepseek-flash",
+      "fallback": "zai/glm-5.3-flash",
+      "uncensored": false
+    }
+  },
+  "title": {
+    "model": "deepseek/deepseek-flash",
+    "fallback": "zai/glm-5.3-flash"
+  },
+  "providers": {},
+  "optional": {}
+}

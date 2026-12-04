@@ -1,0 +1,558 @@
+{
+  "doc": "Règles de réécriture R1-R14 et règles de phrase (P90-D-06). OC-D-21 : seuls les actifs du plugin (scripts, références, gabarits) sont réécrits vers ${VF_OPENCODE_ROOT}/dist ; les données du lab (.claude/memory, .claude/agent-memory, archive.allowlist…) gardent le chemin que lisent les scripts copiés. Ordre = priorité : à chaque position, la première règle qui correspond gagne, balayage unique de gauche à droite. pattern = source de RegExp JavaScript sans drapeau ni référence arrière ; replace cite les captures par $1. Variables du module : VF_OPENCODE_ROOT (+ alias VF_PLUGIN_ROOT), VF_RUNTIME=opencode. R13 : OC-D-19 (OPENCODE_SESSION_ID, posé par OpenCode). OC-D-22 : chaque famille labData est bornée par / ou fin de mot ; une donnée hors famille déclarée est un résidu ; les familles agents et skills ont des lecteurs, commands n'en a aucun.",
+  "rules": [
+    {
+      "id": "R0-nie-dispatch-head",
+      "pattern": "comme sous-agent \\(`Task\\(vibeflow-head\\)`\\)",
+      "replace": "comme sous-agent (lancement d'un `subagent` vers le rôle `vibeflow/head`)",
+      "doc": "Négation sur un dispatch de rôle : jamais la bascule de rôle citée comme chose interdite (P1 fix-90b)."
+    },
+    {
+      "id": "R0-cite-dev-manager",
+      "pattern": "(?<![A-Za-z0-9_./-])(?:dev-orchestrator/)?(?:agents/)?vf-dev-manager\\.md",
+      "replace": "references/opencode-roles/dev-manager.md",
+      "doc": "Fichier de rôle : le rôle se lit sous references/opencode-roles/ (P2 fix-90b)."
+    },
+    {
+      "id": "R0-cite-design-manager",
+      "pattern": "(?<![A-Za-z0-9_./-])(?:design-orchestrator/)?(?:agents/)?vf-design-manager\\.md",
+      "replace": "references/opencode-roles/design-manager.md",
+      "doc": "Fichier de rôle design-manager (P2 fix-90b)."
+    },
+    {
+      "id": "R0-cite-agent-design",
+      "pattern": "table de généricité de `AGENT\\.md`",
+      "replace": "table de généricité de `references/opencode-roles/design-head.md`",
+      "doc": "AGENT.md du design = rôle design-head (P2 fix-90b)."
+    },
+    {
+      "id": "R0-cite-agent-conductor",
+      "pattern": "plugin/conductor/AGENT\\.md(?::[0-9]+)?",
+      "replace": "agents/vibeflow-conductor.md",
+      "doc": "AGENT.md du conductor = agent généré (numéro de ligne source sans objet) (P2 fix-90b)."
+    },
+    {
+      "id": "R0-cite-agent",
+      "pattern": "(?<![A-Za-z0-9_./-])AGENT\\.md",
+      "replace": "references/opencode-roles/head.md",
+      "doc": "AGENT.md de dev-orchestrator = rôle head (P2 fix-90b)."
+    },
+    {
+      "id": "R0-commands-consolidator",
+      "pattern": "cree dans `\\.claude/commands/`",
+      "replace": "cree comme commande OpenCode du lab",
+      "doc": "Commande de lab : aucun lecteur de .claude/commands sous OpenCode ; le texte ne cite plus de chemin (OC-D-22 a, OC-D-21 : aucun .opencode/ généré)."
+    },
+    {
+      "id": "R0-gsd-scope-user",
+      "pattern": "\\$\\{CLAUDE_CONFIG_DIR:-\\$HOME/\\.claude\\}/gsd-core/bin/gsd-tools\\.cjs",
+      "replace": "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/gsd-core/bin/gsd-tools.cjs",
+      "doc": "Candidat scope user : texte aligné sur ce que lit gsd-run.sh (OC-D-22 a)."
+    },
+    {
+      "id": "R0-vibeflow-target",
+      "pattern": "\\$HOME/\\.claude/scripts/\\.vibeflow-target",
+      "replace": "$HOME/.claude/scripts/.vibeflow-target",
+      "doc": "Marqueur d'installeur : même famille de chemin que ./.claude/scripts/.vibeflow-target (OC-D-22 a)."
+    },
+    {
+      "id": "R0-cascade-bash",
+      "pattern": "for d in \"\\./\\.claude/scripts\" \"\\$HOME/\\.claude/scripts\" \"\\$\\{CLAUDE_PLUGIN_ROOT:-\\}/conductor/scripts\" \"\\$\\{CLAUDE_PLUGIN_ROOT:-\\}/dev-orchestrator/scripts\"; do",
+      "replace": "for d in \"${VF_OPENCODE_ROOT}/dist/scripts\" \"$HOME/.config/opencode/scripts\" \"./.claude/scripts\"; do",
+      "doc": "Cascade $S : dist/scripts en premier (OC-D-22 b)."
+    },
+    {
+      "id": "R0-cascade-p1",
+      "pattern": "> \\*\\*Le lab courant PRIME\\*\\* : `\\./\\.claude/scripts` d'abord — sur une machine bi-scope",
+      "replace": "> **Le plugin PRIME** : `${VF_OPENCODE_ROOT}/dist/scripts` d'abord — sur un poste qui porte aussi",
+      "doc": "Prose de la cascade (OC-D-22 b)."
+    },
+    {
+      "id": "R0-cascade-p2",
+      "pattern": "> \\(user \\+ projet\\), préférer le scope user ferait tourner la mission avec des scripts d'une",
+      "replace": "> l'édition Claude, préférer `./.claude/scripts` ferait tourner la mission avec des scripts d'une",
+      "doc": "Prose de la cascade (OC-D-22 b)."
+    },
+    {
+      "id": "R0-cascade-p3",
+      "pattern": "> autre version que celle du lab, silencieusement\\. Un lab en scope user n'a pas de",
+      "replace": "> autre édition, silencieusement. Le lab ne porte pas de scripts propres sous OpenCode :",
+      "doc": "Prose de la cascade (OC-D-22 b)."
+    },
+    {
+      "id": "R0-cascade-p4",
+      "pattern": "> `\\./\\.claude/scripts` : la cascade retombe naturellement sur `\\$HOME`\\.",
+      "replace": "> la cascade ne retombe sur `./.claude/scripts` qu'en dernier.",
+      "doc": "Prose de la cascade (OC-D-22 b)."
+    },
+    {
+      "id": "R0-cascade-dm1",
+      "pattern": "`\\./\\.claude/scripts` → `\\$HOME/\\.claude/scripts` → `\\$\\{CLAUDE_PLUGIN_ROOT\\}/conductor/scripts` →",
+      "replace": "`${VF_OPENCODE_ROOT}/dist/scripts` → `$HOME/.config/opencode/scripts` →",
+      "doc": "Cascade du rôle dev-manager (OC-D-22 b)."
+    },
+    {
+      "id": "R0-cascade-dm2",
+      "pattern": "`\\$\\{CLAUDE_PLUGIN_ROOT\\}/dev-orchestrator/scripts` \\(le lab courant PRIME sur le scope user : sur",
+      "replace": "`./.claude/scripts` (le plugin PRIME sur le lab : sur un",
+      "doc": "Cascade du rôle dev-manager (OC-D-22 b)."
+    },
+    {
+      "id": "R0-cascade-dm3",
+      "pattern": "^une machine bi-scope, prendre les scripts du user divergerait silencieusement de la version du",
+      "replace": "poste bi-édition, prendre les scripts de l'autre édition divergerait silencieusement de la version du",
+      "doc": "Cascade du rôle dev-manager (OC-D-22 b)."
+    },
+    {
+      "id": "R0-cascade-dg",
+      "pattern": "^parmi `\\$HOME/\\.claude/scripts` → `\\./\\.claude/scripts` → `\\$\\{CLAUDE_PLUGIN_ROOT\\}/conductor/scripts`",
+      "replace": "parmi `${VF_OPENCODE_ROOT}/dist/scripts` → `$HOME/.config/opencode/scripts` → `./.claude/scripts`",
+      "doc": "Cascade du rôle design-manager (OC-D-22 b)."
+    },
+    {
+      "id": "R0-cascade-vu",
+      "pattern": "premier existant\\) : `\\$HOME/\\.claude/scripts/` → `\\./\\.claude/scripts/` → `\\$\\{CLAUDE_PLUGIN_ROOT\\}/conductor/scripts/`\\.",
+      "replace": "premier existant) : `${VF_OPENCODE_ROOT}/dist/scripts/` → `$HOME/.config/opencode/scripts/` → `./.claude/scripts/`.",
+      "doc": "Cascade de vf-update (OC-D-22 b)."
+    },
+    {
+      "id": "R0-cascade-vu2",
+      "pattern": "sauf en 3e position — plugin non installé — où le chemin est",
+      "replace": "sauf en 1re position — le plugin — où le chemin est",
+      "doc": "Accord avec la cascade de vf-update (OC-D-22 b)."
+    },
+    {
+      "id": "R0-cascade-vu3",
+      "pattern": "^premières positions matérialisent tous les scripts à plat dans un même `\\.claude/scripts/` d'un lab",
+      "replace": "dernières positions matérialisent tous les scripts à plat dans un même dossier de scripts d'un lab",
+      "doc": "Accord avec la cascade de vf-update (OC-D-22 b)."
+    },
+    {
+      "id": "R0-cascade-vu4",
+      "pattern": "installé, mais la 3e position doit pointer",
+      "replace": "installé, mais la 1re position doit pointer",
+      "doc": "Accord avec la cascade de vf-update (OC-D-22 b)."
+    },
+    {
+      "id": "R0-reveil-2a",
+      "pattern": "2\\. \\*\\*Réveiller l'agent coupé\\*\\* — `SendMessage` vers son `agentId`, avec un résumé de ce que le disque",
+      "replace": "2. **Pas de réveil sous OpenCode** — aucun message n'atteint un agent coupé (la reprise par `sessionID` n'est pas mesurée,",
+      "doc": "Pas de réveil par un mécanisme absent (P8)."
+    },
+    {
+      "id": "R0-reveil-2b",
+      "pattern": "^   montre et la consigne de reprendre où il en était\\. Son contexte vit encore ; c'est la voie la moins",
+      "replace": "   R5 de la Phase 93) : son contexte est perdu, le disque dit seul où il en était ; la voie du point 3 est la",
+      "doc": "P8."
+    },
+    {
+      "id": "R0-reveil-2c",
+      "pattern": "^   chère et la plus fidèle\\.",
+      "replace": "   seule.",
+      "doc": "P8."
+    },
+    {
+      "id": "R0-reveil-3a",
+      "pattern": "3\\. \\*\\*Redispatcher un mandat neuf seulement si le réveil échoue\\*\\* ou si `SendMessage` n'est pas fourni au",
+      "replace": "3. **Redispatcher un mandat neuf** — seule voie sous OpenCode, où aucun message ne réveille un agent :",
+      "doc": "P8."
+    },
+    {
+      "id": "R0-reveil-3b",
+      "pattern": "^   manager\\. Dans ce cas, \\*\\*le mandat neuf porte l'état exact du disque\\*\\*",
+      "replace": "   **le mandat neuf porte l'état exact du disque**",
+      "doc": "P8."
+    },
+    {
+      "id": "R0-reveil-dev-manager",
+      "pattern": "constate le DISQUE, \\*\\*réveille\\*\\* l'agent via son `agentId`, ne redispatche qu'en dernier recours",
+      "replace": "constate le DISQUE, redispatche un mandat neuf qui porte l'état exact du disque (aucun message ne réveille un agent coupé sous OpenCode)",
+      "doc": "Pas de réveil par un mécanisme absent, aligné sur le Pattern G de mission-flow (P8)."
+    },
+    {
+      "id": "R0-natif-task",
+      "pattern": "`Agent\\(\\.\\.\\.\\)`/`Task` natif Claude Code",
+      "replace": "`subagent(...)` natif",
+      "doc": "Pas de doublon `subagent(...)`/`subagent` : l'outil de dispatch s'appelle subagent (P8)."
+    },
+    {
+      "id": "R0-sous-agent-task",
+      "pattern": "à un sous-agent Task\\.",
+      "replace": "à un sous-agent.",
+      "doc": "Pas de « sous-agent subagent » : le nom de l'outil n'apporte rien ici (P8)."
+    },
+    {
+      "id": "R0-reveil-orphelin",
+      "pattern": "l'agent propriétaire réveillé par `SendMessage` pour qu'il arrête sa propre tâche\\.",
+      "replace": "l'agent propriétaire lui-même, qui arrête sa propre tâche à son retour (aucun réveil par message sous OpenCode).",
+      "doc": "P8."
+    },
+    {
+      "id": "R0-profondeur-coder",
+      "pattern": "constaté est l'absence de l'outil `Agent` à la profondeur 3 \\(§Entrée\\)\\.",
+      "replace": "constaté sous Claude Code est l'absence de l'outil `subagent` à la profondeur 3 (§Entrée) ; mesuré sous OpenCode 2.4.4 : `experimental.subagent_depth: 2` autorise primaire → sous-agent → sous-sous-agent ; à `1`, le petit-enfant est refusé (« Subagent depth limit reached (1). »).",
+      "doc": "P9 : constat attribué à Claude Code, mesure OpenCode citée."
+    },
+    {
+      "id": "R0-profondeur-entree",
+      "pattern": "outil `Agent` absent au contrôle d'entrée",
+      "replace": "outil `subagent` absent ou refusé au contrôle d'entrée",
+      "doc": "P9."
+    },
+    {
+      "id": "R0-profondeur-kernel",
+      "pattern": "constate l'outil `Agent` absent rend",
+      "replace": "constate l'outil `subagent` absent ou refusé (mesuré sous OpenCode 2.4.4 : `experimental.subagent_depth: 2` autorise primaire → sous-agent → sous-sous-agent ; à `1`, le petit-enfant est refusé (« Subagent depth limit reached (1). »)) rend",
+      "doc": "P9."
+    },
+    {
+      "id": "R0-profondeur-head",
+      "pattern": "constaté l'outil `Agent` absent et rendu son mandat intact via son manager\\.",
+      "replace": "constaté l'outil `subagent` absent ou refusé (mesuré sous OpenCode 2.4.4 : `experimental.subagent_depth: 2` autorise primaire → sous-agent → sous-sous-agent ; à `1`, le petit-enfant est refusé (« Subagent depth limit reached (1). »)) et rendu son mandat intact via son manager.",
+      "doc": "P9."
+    },
+    {
+      "id": "R1",
+      "pattern": "\\.claude/agents/([a-z0-9-]+)-references/",
+      "replace": "${VF_OPENCODE_ROOT}/dist/references/$1-references/",
+      "doc": "Références de module : actif du plugin, désigné par la racine du plugin (OC-D-21) ; un .md sous agents/ deviendrait un agent."
+    },
+    {
+      "id": "R2",
+      "pattern": "\\.claude/agent-memory/",
+      "replace": ".claude/agent-memory/",
+      "doc": "Mémoire d'agent : donnée du lab, chemin conservé (OC-D-12, OC-D-21, lue par check-method-budget.sh)."
+    },
+    {
+      "id": "R3a",
+      "pattern": "\\$\\{CLAUDE_CONFIG_DIR:-\\$HOME/\\.claude\\}",
+      "replace": "${OPENCODE_CONFIG_DIR:-$HOME/.config/opencode}",
+      "doc": "Dossier de configuration, forme à repli."
+    },
+    {
+      "id": "R3a2",
+      "pattern": "\\$\\{CLAUDE_CONFIG_DIR:-~/\\.claude\\}",
+      "replace": "${OPENCODE_CONFIG_DIR:-~/.config/opencode}",
+      "doc": "Dossier de configuration, forme à repli et tilde."
+    },
+    {
+      "id": "R3b",
+      "pattern": "\\$HOME/\\.claude/",
+      "replace": "$HOME/.config/opencode/",
+      "doc": "Dossier de configuration, forme $HOME."
+    },
+    {
+      "id": "R3c",
+      "pattern": "~/\\.claude/",
+      "replace": "~/.config/opencode/",
+      "doc": "Dossier de configuration, forme tilde."
+    },
+    {
+      "id": "R4a",
+      "pattern": "\\.claude/scripts/(archive\\.allowlist|\\.vibeflow-installed|registers\\.conf\\.sh)",
+      "replace": ".claude/scripts/$1",
+      "doc": "Données du lab rangées dans le dossier des scripts (liste de protection de l'archivage, registre d'installation, configuration des registres) : chemin lu par les scripts copiés, conservé (OC-D-21). Avant R4b."
+    },
+    {
+      "id": "R4b",
+      "pattern": "(?<![A-Za-z0-9_./}~-])\\.claude/scripts",
+      "replace": "${VF_OPENCODE_ROOT}/dist/scripts",
+      "doc": "Scripts du plugin : actifs désignés par la racine du plugin, tous à plat sous dist/scripts (OC-D-21). Un chemin PRÉFIXÉ (./.claude/scripts, $ROOT/.claude/scripts) désigne le dossier de scripts du lab lui-même, candidat d'une cascade : laissé tel quel."
+    },
+    {
+      "id": "R4c",
+      "pattern": "(?<![A-Za-z0-9_./}~-])\\.claude/skills/consolidator/",
+      "replace": "${VF_OPENCODE_ROOT}/dist/skills/consolidator/",
+      "doc": "Gabarits et références du skill consolidator, actif du plugin (OC-D-21). Les autres chemins .claude/ sont des données du lab : conservés, aucune règle ne les réécrit."
+    },
+    {
+      "id": "R5a",
+      "pattern": "\\$\\{CLAUDE_PLUGIN_ROOT(?::-[^}]*)?\\}/[a-z0-9-]+/scripts",
+      "replace": "${VF_OPENCODE_ROOT}/dist/scripts",
+      "doc": "Scripts d'un module : tous à plat sous dist/scripts."
+    },
+    {
+      "id": "R5b",
+      "pattern": "\\$\\{CLAUDE_PLUGIN_ROOT(?::-[^}]*)?\\}/([a-z0-9-]+)/references",
+      "replace": "${VF_OPENCODE_ROOT}/dist/references/$1-references",
+      "doc": "Références d'un module."
+    },
+    {
+      "id": "R5c",
+      "pattern": "\\$\\{CLAUDE_PLUGIN_ROOT:-",
+      "replace": "${VF_OPENCODE_ROOT:-",
+      "doc": "Racine du plugin, forme à repli."
+    },
+    {
+      "id": "R5d",
+      "pattern": "\\$\\{CLAUDE_PLUGIN_ROOT\\}",
+      "replace": "${VF_OPENCODE_ROOT}",
+      "doc": "Racine du plugin, forme accolades."
+    },
+    {
+      "id": "R5e",
+      "pattern": "\\$CLAUDE_PLUGIN_ROOT(?![A-Za-z0-9_])",
+      "replace": "$VF_OPENCODE_ROOT",
+      "doc": "Racine du plugin, forme nue."
+    },
+    {
+      "id": "R6",
+      "pattern": "AskUserQuestion",
+      "replace": "question",
+      "doc": "Outil de question."
+    },
+    {
+      "id": "R7-head",
+      "pattern": "(?<![A-Za-z])(?:Task|Agent)\\(vibeflow-head\\)",
+      "replace": "bascule de rôle vers vibeflow/head",
+      "doc": "Dispatch vers un rôle composé : le primaire vibeflow change de rôle, il ne lance jamais subagent(vibeflow/head) (S1, OC-D-04, OC-D-15)."
+    },
+    {
+      "id": "R7-dev-manager",
+      "pattern": "(?<![A-Za-z])(?:Task|Agent)\\(vf-dev-manager\\)",
+      "replace": "bascule de rôle vers vibeflow/dev-manager",
+      "doc": "Dispatch vers un rôle composé : le primaire vibeflow change de rôle, il ne lance jamais subagent(vibeflow/dev-manager) (S1, OC-D-04, OC-D-15)."
+    },
+    {
+      "id": "R7-design-head",
+      "pattern": "(?<![A-Za-z])(?:Task|Agent)\\(vibeflow-design\\)",
+      "replace": "bascule de rôle vers vibeflow/design-head",
+      "doc": "Dispatch vers un rôle composé : le primaire vibeflow change de rôle, il ne lance jamais subagent(vibeflow/design-head) (S1, OC-D-04, OC-D-15)."
+    },
+    {
+      "id": "R7-design-manager",
+      "pattern": "(?<![A-Za-z])(?:Task|Agent)\\(vf-design-manager\\)",
+      "replace": "bascule de rôle vers vibeflow/design-manager",
+      "doc": "Dispatch vers un rôle composé : le primaire vibeflow change de rôle, il ne lance jamais subagent(vibeflow/design-manager) (S1, OC-D-04, OC-D-15)."
+    },
+    {
+      "id": "R7-sonde-coder",
+      "pattern": "Absent \\(constaté à la profondeur 3, `Task` compris — sonde `ToolSearch` `select:Agent,Task` :",
+      "replace": "Absent ou refusé (profondeur maximale `experimental.subagent_depth` atteinte ; mesuré sous Claude Code :",
+      "doc": "Contrôle de profondeur du coder (S2) : sous OpenCode il porte sur l'outil subagent, la sonde ToolSearch n'existe pas."
+    },
+    {
+      "id": "R7-sonde-rend",
+      "pattern": "`ToolSearch` `select:Agent,Task` rend « No matching",
+      "replace": "le lancement échoue — mesuré sous Claude Code : « No matching",
+      "doc": "Sonde de profondeur (S2) : la mesure est attribuée à Claude Code, aucune sonde ToolSearch n'est ordonnée."
+    },
+    {
+      "id": "R7-sonde-fleche",
+      "pattern": "\\(`ToolSearch` `select:Agent,Task` → « No matching",
+      "replace": "(mesuré sous Claude Code : « No matching",
+      "doc": "Sonde de profondeur, forme à flèche (S2)."
+    },
+    {
+      "id": "R7-outils-profondeur",
+      "pattern": "`Agent` et `Task` sont",
+      "replace": "`subagent` est",
+      "doc": "Outils de dispatch à la profondeur 3 (S2) : un seul outil, subagent."
+    },
+    {
+      "id": "R7-absents",
+      "pattern": "\\*\\*absents\\*\\*, quel que soit le type d'agent",
+      "replace": "**refusé**, quel que soit le type d'agent",
+      "doc": "Accord après R7-outils-profondeur (S2)."
+    },
+    {
+      "id": "R7-agent-visible",
+      "pattern": "`Agent` est visible",
+      "replace": "`subagent` est visible",
+      "doc": "Outil de dispatch visible aux profondeurs 1 et 2 (S2)."
+    },
+    {
+      "id": "R7-outil-agent-bt",
+      "pattern": "outil `Agent`",
+      "replace": "outil `subagent`",
+      "doc": "L'outil de dispatch s'appelle subagent sous OpenCode (S2)."
+    },
+    {
+      "id": "R7-outil-agent",
+      "pattern": "outil Agent(?![A-Za-z0-9_])",
+      "replace": "outil subagent",
+      "doc": "Prose : l'outil de dispatch (S7)."
+    },
+    {
+      "id": "R7-outil-task-bt",
+      "pattern": "outil `Task`",
+      "replace": "outil `subagent`",
+      "doc": "Prose : l'outil de dispatch, en backticks (S7)."
+    },
+    {
+      "id": "R7-outil-task-gras",
+      "pattern": "outil \\*\\*`Task`\\*\\*",
+      "replace": "outil **`subagent`**",
+      "doc": "Prose : l'outil de dispatch, en gras et backticks (S7)."
+    },
+    {
+      "id": "R7-task-backtick",
+      "pattern": "(?<!, )`Task`(?!,)",
+      "replace": "`subagent`",
+      "doc": "Task comme outil de dispatch, en backticks (P8)."
+    },
+    {
+      "id": "R7-task-prose",
+      "pattern": "(?<=\\(|\\ben |plusieurs |\\bsans |\\bpas |sous-agent |\\baucun |\\bmodèle )Task(?![A-Za-z(])",
+      "replace": "subagent",
+      "doc": "Task comme outil de dispatch, en prose (P8)."
+    },
+    {
+      "id": "R7a",
+      "pattern": "(?<![A-Za-z])Task\\(",
+      "replace": "subagent(",
+      "doc": "Appel de dispatch."
+    },
+    {
+      "id": "R7b",
+      "pattern": "outil Task",
+      "replace": "outil subagent",
+      "doc": "Prose : l'outil de dispatch."
+    },
+    {
+      "id": "R7c",
+      "pattern": "via Task",
+      "replace": "via subagent",
+      "doc": "Prose : via le dispatch."
+    },
+    {
+      "id": "R8",
+      "pattern": "(?<![A-Za-z])Agent\\(",
+      "replace": "subagent(",
+      "doc": "Appel de dispatch (prose)."
+    },
+    {
+      "id": "R9-main",
+      "pattern": "SendMessage\\(main\\)",
+      "replace": "remontée à la session principale",
+      "doc": "Pas de réveil par message : la remontée passe par le bloc typé final, relayé par vibeflow (voir la notice) (S7)."
+    },
+    {
+      "id": "R9-to-main",
+      "pattern": "SendMessage\\(to: \"main\"\\)",
+      "replace": "remontée à la session principale",
+      "doc": "Idem, forme nommée (S7)."
+    },
+    {
+      "id": "R9",
+      "pattern": "SendMessage",
+      "replace": "fin-de-tour",
+      "doc": "Pas de réveil par message sous OpenCode."
+    },
+    {
+      "id": "R10-fin-de-tour",
+      "pattern": "`TaskStop` avant le rapport",
+      "replace": "aucune tâche de fond vivante au rapport (aucun arrêt de tâche sous OpenCode)",
+      "doc": "Fin de tour inerte (S7) : la phrase ne commande pas un outil absent, elle exige l'absence de tâche vivante."
+    },
+    {
+      "id": "R10",
+      "pattern": "TaskStop",
+      "replace": "arrêt-de-tâche (sans objet sous OpenCode)",
+      "doc": "Pas d'arrêt de tâche sous OpenCode."
+    },
+    {
+      "id": "R11",
+      "pattern": "PushNotification",
+      "replace": "notification",
+      "doc": "Notification."
+    },
+    {
+      "id": "R12",
+      "pattern": "claude -p",
+      "replace": "opencode run",
+      "doc": "Exécution non interactive."
+    },
+    {
+      "id": "R13",
+      "pattern": "CLAUDE_CODE_SESSION_ID",
+      "replace": "OPENCODE_SESSION_ID",
+      "doc": "Identifiant de session (OC-D-19) : posé nativement par OpenCode."
+    },
+    {
+      "id": "R14-modele-1",
+      "pattern": "Les agents `vibeflow-head` et `vf-dev-manager` tournent en `opus` \\(détection d'intention \\+$",
+      "replace": "Le modèle de chaque agent relève du profil de modèles (OC-D-08), jamais d'une valeur écrite ici : le primaire `vibeflow` (détection d'intention +",
+      "doc": "Note de modèle (S5) : sous OpenCode le modèle vient du profil, pas du texte."
+    },
+    {
+      "id": "R14-modele-2",
+      "pattern": "pilotage\\) ; les workers d'équipe \\(`vf-coder`, `vf-reviewer`, `vf-auditer`\\) en `sonnet`\\.",
+      "replace": "pilotage) ; les workers d'équipe (`vf-coder`, `vf-reviewer`, `vf-auditer`) suivent leur propre ligne du profil.",
+      "doc": "Suite de la note de modèle (S5)."
+    },
+    {
+      "id": "R14-head",
+      "pattern": "(?<![A-Za-z0-9_-])vibeflow-head(?![A-Za-z0-9_-])",
+      "replace": "vibeflow/head",
+      "doc": "Rôle vibeflow-head composé dans l'agent primaire vibeflow, noté vibeflow/head : quatre notations distinctes, jamais « vibeflow ou vibeflow » (OC-D-04, OC-D-15, S5)."
+    },
+    {
+      "id": "R14-dev-manager",
+      "pattern": "(?<![A-Za-z0-9_-])vf-dev-manager(?![A-Za-z0-9_-])",
+      "replace": "vibeflow/dev-manager",
+      "doc": "Rôle vf-dev-manager composé dans l'agent primaire vibeflow, noté vibeflow/dev-manager : quatre notations distinctes, jamais « vibeflow ou vibeflow » (OC-D-04, OC-D-15, S5)."
+    },
+    {
+      "id": "R14-design-head",
+      "pattern": "(?<![A-Za-z0-9_-])vibeflow-design(?![A-Za-z0-9_-])",
+      "replace": "vibeflow/design-head",
+      "doc": "Rôle vibeflow-design composé dans l'agent primaire vibeflow, noté vibeflow/design-head : quatre notations distinctes, jamais « vibeflow ou vibeflow » (OC-D-04, OC-D-15, S5)."
+    },
+    {
+      "id": "R14-design-manager",
+      "pattern": "(?<![A-Za-z0-9_-])vf-design-manager(?![A-Za-z0-9_-])",
+      "replace": "vibeflow/design-manager",
+      "doc": "Rôle vf-design-manager composé dans l'agent primaire vibeflow, noté vibeflow/design-manager : quatre notations distinctes, jamais « vibeflow ou vibeflow » (OC-D-04, OC-D-15, S5)."
+    }
+  ],
+  "noticeTriggers": [
+    "Task(",
+    "outil Task",
+    "via Task",
+    "Agent(",
+    "SendMessage",
+    "TaskStop",
+    "PushNotification",
+    "vibeflow-head",
+    "vf-dev-manager",
+    "vibeflow-design",
+    "vf-design-manager"
+  ],
+  "residualTokens": [
+    ".claude/",
+    "~/.claude",
+    "$HOME/.claude",
+    "CLAUDE_PLUGIN_ROOT",
+    "CLAUDE_CONFIG_DIR",
+    "CLAUDE_PROJECT_DIR",
+    "CLAUDE_CODE_SESSION_ID",
+    "AskUserQuestion",
+    "Task(",
+    "Agent(",
+    "SendMessage",
+    "TaskStop",
+    "PushNotification",
+    "claude -p"
+  ],
+  "labData": [
+    "memory",
+    "agent-memory/",
+    "rules",
+    "settings(?:\\.local)?\\.json",
+    "skills(?!/consolidator/)",
+    "agents(?!/[a-z0-9-]+-references/)",
+    "hooks/",
+    "gsd-core",
+    "get-shit-done",
+    "logs/",
+    "INFRASTRUCTURE_SNAPSHOT\\.md",
+    "\\.vibeflow-framework-version",
+    "\\.vf-design-skip",
+    "scripts/(?:archive\\.allowlist|\\.vibeflow-installed|\\.vibeflow-target|registers\\.conf\\.sh)",
+    "scripts(?:/(?![A-Za-z0-9_.-])|(?![A-Za-z0-9_/.-]))",
+    "INFRASTRUCTURE_SNAPSHOTS_ARCHIVE/",
+    "memory\\.backup-pre-consolidator",
+    "(?:$|[^A-Za-z0-9_.<{$-])"
+  ]
+}

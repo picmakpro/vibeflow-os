@@ -1,5 +1,14 @@
 # CHANGELOG — dev-orchestrator
 
+## [v2.32.0] — 2026-12-04 (paramètre VF_RUNTIME, édition OpenCode, Phase 92) — non publiée
+
+**Minor.** Aucune release racine (OC-D-13) : elle sera groupée avec l'édition OpenCode.
+
+- **`ensure-deps.sh`** : `VF_RUNTIME` (`claude` par défaut, `opencode`). Sous `opencode` : `--opencode` à la place de `--claude` (ligne d'installation et étape manuelle), moteur détecté dans l'arborescence OpenCode (`./.opencode/gsd-core`, `OPENCODE_CONFIG_DIR`, `XDG_CONFIG_HOME/opencode`, `~/.config/opencode`), filet #165 paramétré, et trois états déclarés inapplicables en une ligne (Superpowers, patch MCP de gsd-executor, état legacy). Sous le défaut, sortie identique octet pour octet à la base (cas REFERENCE).
+- **`gsd-run.sh`** : candidats OpenCode (`./.opencode/gsd-core/bin/gsd-tools.cjs`, dossier user OpenCode), ordre et message 64 **sous `VF_RUNTIME=opencode` seulement** ; sous le défaut, octet pour octet la base : code de sortie, journal et stderr (OC-D-23 b, P92-D-18).
+- `VF_RUNTIME=codex` et `kimi-code` (valeurs déjà définies par `runtime-cli-dispatch.sh`) gardent le comportement par défaut ; toute autre valeur rend 64. Arbitrage de planification, motivé par `runtime-cli-dispatch.sh` (un poste Codex exporte déjà la variable).
+- Deux suites neuves : `test-ensure-deps-runtime.sh`, `test-gsd-run-opencode.sh` (mutants tués, comparaisons REFERENCE). `test-dev-orchestrator.sh` et `test-gsd-run.sh` ne changent pas.
+
 ## [v2.31.1] — 2026-11-05 (fin de tour inerte) — non publiée
 
 **Patch.** Correctif des workers orphelins des 3-5 novembre : un agent qui rend la main pendant qu'une commande Bash tourne en fond (bascule automatique du timeout comprise) reste vivant sans que personne ne l'arrête. `TaskStop` ajouté au champ `tools:` et une ligne de règle ajoutée, avec renvoi vers `conductor/references/team-kernel.md` § Fin de tour inerte (source unique) : vf-coder, vf-dev-manager, vf-reviewer, vf-auditer ; mission-flow.md §Pattern I corrigé (un manager ne peut pas arrêter son enfant). Arbitrages Samuel, AskUserQuestion session principale, 2026-11-05 : « Mandat maintenant » (correctif) ; hook `SubagentStop` « Plus tard, en spike » (`.planning/BACKLOG.md`).
