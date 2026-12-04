@@ -26,7 +26,7 @@
 #   (SAUTÉ, note « non résolu », si OPENCODE_CONFIG_DIR, XDG_CONFIG_HOME et HOME sont absents), puis
 #   les candidats 2 à 4 ci-dessus dans cet ordre. Sous le défaut (VF_RUNTIME absent, vide, claude, codex ou
 #   kimi-code) la cascade, les codes de sortie et le stderr sont ceux d'avant, octet pour octet : aucun
-#   candidat OpenCode n'est tenté ni nommé. Toute autre valeur de VF_RUNTIME → 64 avant tout candidat.
+#   candidat OpenCode n'est tenté ni nommé. Toute autre valeur de VF_RUNTIME → avertissement sur stderr puis comportement du défaut (jamais 64).
 #
 # Variables : GSD_TOOLS (candidat 1) · CLAUDE_CONFIG_DIR (candidat 3) · HOME · VF_RUNTIME (opencode) ·
 #   OPENCODE_CONFIG_DIR / XDG_CONFIG_HOME (user OpenCode). Aucune n'est écrite ;
@@ -61,8 +61,9 @@ set -u
 case "${VF_RUNTIME:-claude}" in
   claude | opencode | codex | kimi-code) ;;
   *)
-    echo "gsd-run: VF_RUNTIME invalide : ${VF_RUNTIME} (attendu claude|opencode|codex|kimi-code)" >&2
-    exit 64
+    # Valeur inconnue (ex. `Claude`) : avertir puis tomber sur le défaut, jamais 64 (fix-juge) — les
+    # comparaisons plus bas ne testent que `= "opencode"`, aucun candidat OpenCode n'est donc tenté.
+    echo "gsd-run: VF_RUNTIME inconnue : ${VF_RUNTIME} (attendu claude|opencode|codex|kimi-code) — défaut claude appliqué" >&2
     ;;
 esac
 

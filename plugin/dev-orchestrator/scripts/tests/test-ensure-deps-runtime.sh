@@ -152,11 +152,14 @@ for rt in codex kimi-code; do
   has "E8: VF_RUNTIME=$rt → ligne GSD en --claude" "(dry-run) npx -y @opengsd/gsd-core@^1 --claude --global" "$OUT"
   hasnt "E8: VF_RUNTIME=$rt → aucune erreur d'usage" "VF_RUNTIME invalide" "$OUT"
 done
-new_lab e8b
-run "$SCRIPT" VF_RUNTIME=bogus --
-eq "E8: VF_RUNTIME=bogus → rc 64" "64" "$RC"
-has "E8: le message nomme VF_RUNTIME" "VF_RUNTIME" "$OUT"
-eq "E8: bogus → aucun appel npx" "0" "$(wc -l < "$NPXLOG" | tr -d ' ')"
+for bad in bogus Claude; do
+  new_lab e8b
+  run "$SCRIPT" VF_RUNTIME=$bad VF_ENSURE_DRY_RUN=1 VF_ENSURE_FORCE=1 VF_SCOPE=user --
+  eq "E8: VF_RUNTIME=$bad → rc 0 (défaut Claude, jamais 64)" "0" "$RC"
+  has "E8: VF_RUNTIME=$bad → avertissement nommant VF_RUNTIME" "VF_RUNTIME inconnue : $bad" "$OUT"
+  has "E8: VF_RUNTIME=$bad → ligne GSD en --claude" "(dry-run) npx -y @opengsd/gsd-core@^1 --claude --global" "$OUT"
+  hasnt "E8: VF_RUNTIME=$bad → aucune mention d'opencode" "--opencode" "$OUT"
+done
 
 # E10 : le résumé final reflète l'état APRÈS application (F4, OC-D-25 d) : le moteur posé par l'installeur dans le projet
 # (chemin absent au démarrage du script) ne se lit plus « manquant ». Même défaut, même correctif sous claude et opencode.

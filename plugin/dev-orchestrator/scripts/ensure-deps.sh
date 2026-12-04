@@ -38,7 +38,7 @@
 #                      `--opencode` (ligne d'install et étape manuelle), moteur cherché dans l'arborescence
 #                      OpenCode (<racine>/.opencode/gsd-core, puis ${OPENCODE_CONFIG_DIR:-${XDG_CONFIG_HOME:-
 #                      $HOME/.config}/opencode}/gsd-core) ; Superpowers, patch MCP de gsd-executor et état legacy
-#                      y sont inapplicables (une ligne chacun). Toute autre valeur → exit 64, aucun appel npx.
+#                      y sont inapplicables (une ligne chacun). Toute autre valeur → avertissement sur stderr puis défaut claude (jamais 64).
 #                      Le mapping de scope ne change pas (user → --global ; project|local → --local).
 #   VF_ENSURE_FORCE    (défaut vide) — 1 → EN DRY-RUN UNIQUEMENT, court-circuite l'early-return de
 #                      détection (skip) pour loguer la commande scopée QUI SERAIT émise, sans rien
@@ -87,15 +87,16 @@ set -uo pipefail
 # ---------- Runtime visé (P92-D-04) ----------
 # UNE source de vérité, posée AVANT toute dérivation de chemin (GSD_HOME_NEW en dépend). Les valeurs
 # codex et kimi-code existent déjà dans plugin/_internal/runtime-cli-dispatch.sh (override du dispatch
-# CLI) : elles gardent le comportement par défaut. Ensemble fermé, validé avant tout effet de bord ;
+# CLI) : elles gardent le comportement par défaut. Ensemble fermé, évalué avant tout effet de bord (valeur inconnue : avertissement puis défaut claude) ;
 # la valeur n'entre jamais dans une commande (seul GSD_RUNTIME_FLAG, deux littéraux, y entre).
 # (Écrit en direct : les helpers log/err sont définis plus bas.)
 RUNTIME="${VF_RUNTIME:-claude}"
 case "$RUNTIME" in
   claude | opencode | codex | kimi-code) ;;
   *)
-    echo "[ensure-deps] ERROR: VF_RUNTIME invalide : $RUNTIME (attendu claude|opencode|codex|kimi-code)" >&2
-    exit 64
+    # Valeur inconnue (ex. `Claude`) : avertir puis tomber sur le défaut, jamais 64 (fix-juge).
+    echo "[ensure-deps] WARN: VF_RUNTIME inconnue : $RUNTIME (attendu claude|opencode|codex|kimi-code) — défaut claude appliqué" >&2
+    RUNTIME="claude"
     ;;
 esac
 if [ "$RUNTIME" = "opencode" ]; then

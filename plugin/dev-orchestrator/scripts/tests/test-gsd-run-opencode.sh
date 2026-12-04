@@ -154,11 +154,14 @@ run "$SCRIPT" "$ONLYNODE" "$OC" -- ping
 has "o9[opencode]: nomme ./.opencode/gsd-core/bin/gsd-tools.cjs" ".opencode/gsd-core/bin/gsd-tools.cjs" "$ERR"
 has "o9[opencode]: nomme --opencode" '--opencode --global   (ou --local)' "$ERR"
 
-# o10 : bogus → 64, nomme VF_RUNTIME, le moteur ne tourne pas
-new_lab o10; mk_engine "$LAB/.claude/gsd-core/bin/gsd-tools.cjs" claude
-run "$SCRIPT" "$ONLYNODE" VF_RUNTIME=bogus -- ping
-eq "o10: VF_RUNTIME=bogus → rc 64, moteur non lancé" "64:0" "$RC:$(count)"
-has "o10: le message nomme VF_RUNTIME" "VF_RUNTIME invalide : bogus" "$ERR"
+# o10 : valeur inconnue (bogus, Claude) → avertissement stderr puis défaut Claude, jamais 64 (fix-juge 1)
+for bad in bogus Claude; do
+  new_lab o10; mk_engine "$LAB/.claude/gsd-core/bin/gsd-tools.cjs" claude
+  run "$SCRIPT" "$ONLYNODE" VF_RUNTIME=$bad -- ping
+  eq "o10[$bad]: valeur inconnue → rc 0, moteur Claude lancé (défaut)" "0:1" "$RC:$(count)"
+  has "o10[$bad]: l'avertissement nomme VF_RUNTIME" "VF_RUNTIME inconnue : $bad" "$ERR"
+  hasnt "o10[$bad]: aucun candidat OpenCode nommé" "opencode/gsd-core" "$ERR"
+done
 
 # o11 : argv transmis à l'identique sous opencode
 new_lab o11; mk_engine "$LAB/.opencode/gsd-core/bin/gsd-tools.cjs" oc

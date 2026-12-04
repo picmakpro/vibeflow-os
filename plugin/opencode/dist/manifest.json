@@ -910,7 +910,7 @@
     },
     {
       "path": "scripts/ensure-deps.sh",
-      "sha256": "0550f51df7470cdec5ee888cc069f9cbb66e17d7870f5bbf1ca333009da5a187",
+      "sha256": "bafbc4e8b1280c841793f437b17e69b85e9f1446c7e88c8e305949b60ece353c",
       "mode": "755",
       "from": "plugin/dev-orchestrator/scripts/ensure-deps.sh"
     },
@@ -940,7 +940,7 @@
     },
     {
       "path": "scripts/gsd-run.sh",
-      "sha256": "bc2b8254a83938be9762df4479b293b32fb4030ab6a2e13b025154d231108838",
+      "sha256": "c64bba921cbd0cb92274cd8acf7bb75e7a0c4c19b3d2de7bc1c299ab1df9a01d",
       "mode": "755",
       "from": "plugin/dev-orchestrator/scripts/gsd-run.sh"
     },
