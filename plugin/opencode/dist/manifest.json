@@ -369,6 +369,24 @@
       "from": "synthesized"
     },
     {
+      "path": "commands/vf-init.md",
+      "sha256": "ba8f85b3762f31f48e847eab24c901e9071486d3dc3952ec7f896009c97091e1",
+      "mode": "644",
+      "from": "plugin/opencode/native/commands/vf-init.md"
+    },
+    {
+      "path": "commands/vf-model-probe.md",
+      "sha256": "655b3e470d29282ab4f9f9c48b37d6d4fa33b27f192e05768e273f652af818df",
+      "mode": "644",
+      "from": "plugin/opencode/native/commands/vf-model-probe.md"
+    },
+    {
+      "path": "commands/vf-models.md",
+      "sha256": "dd3e74cbd0be7f0b19d653cd7cd7b34fdb691ecc21d001cb04b6b0625af3a205",
+      "mode": "644",
+      "from": "plugin/opencode/native/commands/vf-models.md"
+    },
+    {
       "path": "commands/vf-new-lab.md",
       "sha256": "9f78ddb9a883309e9a99e42664ec7456530bc93c6095a58236bf2a0e8239d559",
       "mode": "644",
