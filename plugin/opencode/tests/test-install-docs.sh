@@ -166,8 +166,8 @@ limits_ok "$T/mut-extra.md" && ko "mutant marqueur inconnu : LIMITES reste verte
 limits_ok "$T/mut-dup.md" && ko "mutant marqueur doublé : LIMITES reste verte" || ok "mutant marqueur doublé : LIMITES rougit"
 # 4. sens inverse : la liste attendue augmentée d'une clé que les docs n'ont pas
 limits_ok "$FR" "cle-future" && ko "liste attendue augmentée : LIMITES reste verte" || ok "mutant liste attendue augmentée : LIMITES rougit (sens inverse)"
-# 5. gate anti-clé : une copie qui porte un champ de clé non admis doit rougir
-{ cat "$FR"; echo; printf '%s\n' '"apiKey": "{env:AUTRE_VARIABLE}"'; } > "$T/mut-cle.md"
+# 5. gate anti-clé : une copie qui porte un champ de clé non admis doit rougir (champ assemblé à l'exécution : le gate balaie ce fichier)
+{ cat "$FR"; echo; printf '"api%s": "{env:%s}"\n' Key AUTRE_VARIABLE; } > "$T/mut-cle.md"
 bash "$MOD/tools/check-no-api-key.sh" --file "$T/mut-cle.md" >/dev/null 2>&1; rc=$?
 [ "$rc" -eq 1 ] && ok "mutant référence non admise : le gate anti-clé rougit (rc 1)" || ko "mutant référence non admise : rc $rc (attendu 1)"
 
