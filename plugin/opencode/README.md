@@ -133,25 +133,61 @@ comportement avec un faux `ctx`, pas sur OpenCode réel.
   `guard-fin-de-geste`, exit 2) provoque **une seule** relance par session racine (`experimental.idle`, message synthétique dans la
   même exécution), jamais deux, même après un nouveau message de l'utilisateur. Si `experimental.idle` manque ou refuse
   l'enregistrement (U3, mesuré sur 2.4.4 seulement), une note le déclare et les gardes de fin ne sont pas jouées.
-- **Mémoire d'agent** : les 200 premières lignes de `.claude/agent-memory/<id>/MEMORY.md` sont injectées ; au-delà, une ligne
-  déclare la perte (D-37-2). L'agent primaire `vibeflow` lit les quatre rôles qu'il compose (`vibeflow-head`, `vf-dev-manager`,
+- **Mémoire d'agent** (OC-D-24 c) : seul un fichier **régulier** réellement sous `<projet>/.claude/agent-memory/<id>/MEMORY.md` est
+  lu — aucun lien symbolique suivi (le fichier, ni un dossier du chemin : `lstat`, `realpath` comparé au chemin attendu, ouverture
+  sans suivre de lien), un tube ou un dossier est ignoré sans bloquer. Les 200 premières lignes **et** au plus 20000 caractères par
+  fichier sont injectés ; au-delà, une ligne déclare la perte (D-37-2 pour les lignes, « caractères non injectés » pour le plafond). L'agent primaire `vibeflow` lit les quatre rôles qu'il compose (`vibeflow-head`, `vf-dev-manager`,
   `vibeflow-design`, `vf-design-manager`, table `DEFAULT_ALIASES`), surchargeable par l'option `memoryAliases`.
 - **Hooks non pontés** : PostToolUse `post-edit-reindex.sh`, UserPromptSubmit `planning-task-context.sh` et SessionEnd
   `archive.sh` ne le sont pas en v1 (P91-D-14) : la réindexation, le contexte de tâche et l'archivage sont dégradés, la discipline
   (gardes bloquantes) est intacte. Ils figurent dans `bridge/hooks-bridge.json` avec leur motif.
 - **Identité de session** : le plugin publie un index de sessions (`<dossier commun git>/vf-opencode/sessions`) et pose
   `VF_SESSIONS_DIR` dans chaque shell ; `driver-lock.sh` résout la **racine** (`VF_SESSION_ID`, puis `OPENCODE_SESSION_ID` par
-  l'index, puis `CLAUDE_CODE_SESSION_ID`) et refuse `acquire`/`takeover` si elle reste introuvable ; `guard-driver-lock.sh` est
+  l'index, puis `CLAUDE_CODE_SESSION_ID`) et refuse `acquire`/`takeover` si elle reste introuvable ; sous OpenCode
+  (`OPENCODE_SESSION_ID` non vide ou `VF_RUNTIME=opencode`), `VF_SESSION_ID` doit satisfaire `^[A-Za-z0-9_-]+$` comme les autres ids,
+  et `VF_RUNTIME=opencode` sans id valide est « non résolu » (jamais de repli sur la variable Claude héritée) ; sous Claude Code le
+  comportement est inchangé (OC-D-24 d) ; `guard-driver-lock.sh` est
   inchangé et reçoit la racine par `payload.session_id`. `VF_SESSION_ID` n'est **pas** posé dans les shells (l'événement
   `create.before` n'a pas de `sessionID`, R17, P91-D-06). **R13 tel que livré** : les textes générés citent `OPENCODE_SESSION_ID`
   (OC-D-19), que `driver-lock.sh` résout en racine ; limite résiduelle : seul `driver-lock.sh` sait lire l'index, un autre script
   ou une commande qui lit `$OPENCODE_SESSION_ID` obtient l'identifiant de **sa propre** session (un enfant), pas celui de la racine.
+- **Limite : `claude` lancé depuis un shell OpenCode** hérite de l'identité OpenCode (`OPENCODE_SESSION_ID`, `VF_RUNTIME=opencode`
+  posés dans ce shell) : il est traité comme une session OpenCode par `driver-lock.sh` (identité lue dans l'index, ou refus).
+  Déclaré, non contourné : lancer `claude` hors d'un shell OpenCode, ou `env -u OPENCODE_SESSION_ID -u VF_RUNTIME claude`.
+- **Index de sessions** (OC-D-24 e) : l'entrée est relue et comparée à **chaque** écriture (une entrée altérée, élaguée ou
+  remplacée par un lien est réécrite) ; un dossier d'index préexistant qui est un lien, d'un autre propriétaire ou modifiable par le
+  groupe ou les autres est refusé — le pont refuse alors chaque geste et le dit.
 - **Variables posées** dans chaque shell (`shell.hook("create.before")`) et pour chaque script ponté (P91-D-17) : `VF_SESSIONS_DIR`,
   `VF_OPENCODE_ROOT` et `VF_PLUGIN_ROOT` (le dossier du module installé — aucune matérialisation de `dist/` sous `.opencode/`),
   `VF_RUNTIME=opencode`. Les scripts pontés reçoivent en plus `CLAUDE_CODE_SESSION_ID` et `VF_SESSION_ID` = racine.
 - **Racine du plugin pour les agents** : un agent ne peut pas lire `${VF_OPENCODE_ROOT}` dans un chemin passé à l'outil de
   lecture ; le hook `context` injecte donc, à chaque requête (racine comme enfant), une ligne `VF_OPENCODE_ROOT=<chemin absolu>`
   que l'agent substitue (OC-D-21).
+- **Liste blanche d'outils** (OC-D-24 a) : un nom d'outil inconnu est **refusé**. Les noms sont normalisés avant correspondance
+  (casse ; `bash`/`Bash` → `shell`, `task` → `subagent`, `apply_patch` → `patch`). Passent sans garde d'écriture : `read`, `glob`,
+  `grep`, `webfetch`, `websearch`, `question`, `skill`, `subagent`, `todowrite`, `todoread`. `shell`, `write`, `edit` et `read` passent
+  par les gardes ; **`patch`** est éclaté **par fichier** en gestes `Write`/`Edit` (`*** Add File`, `*** Update File`,
+  `*** Delete File`, `*** Move to` : le déplacement garde la source et la destination, la suppression est un `Write` vide) et chaque
+  geste rejoue les gardes ; un patch illisible (balises absentes, marqueur inconnu) est refusé. **`execute` (Code Mode),
+  `generate_image`/`generate_video`, tout outil MCP et `automation_create` d'action `shell` ou `code` sont refusés par défaut** ;
+  `automation_create` d'action `prompt` passe. Le catalogue des 28 outils d'OpenCode 2.4.4 est figé en fixture datée
+  (`tests/plugin/fixtures/opencode-2.4.4-tools.json`) : un test vérifie que tout outil qui écrit passe par les gardes ou est refusé.
+- **`VF_ALLOW_TOOLS`** : liste explicite d'outils ouverts hors liste blanche, dans l'**environnement du processus OpenCode** (par
+  exemple `VF_ALLOW_TOOLS=execute,generate_image`) ; noms exacts séparés par des virgules ou des espaces, aucun joker. Un outil ainsi
+  ouvert n'a **aucune garde** (limite déclarée) et le plugin le dit au démarrage.
+- **Shell** (OC-D-24 b) : le `cwd` effectif (`workdir`, sinon `cwd`, sinon le dossier de la session) est transmis aux gardes ; un
+  `cwd` hors du projet (lien symbolique sortant compris) est refusé, de même qu'un `program`/`shell` qui n'est pas un shell connu
+  (`sh`, `bash`, `zsh`, `dash`, `ksh`, `fish`). Les chemins relatifs de `write`/`edit`/`read`/`patch` sont résolus contre le dossier
+  de la session (`session.get` → `location.directory`), sinon contre le projet.
+- **Plafonds** (OC-D-24 f) : une note de garde ou d'erreur est coupée à 2000 caractères (50 notes par liste) ; un texte de violation
+  de fin à 1000 caractères par garde et 4000 pour la relance. L'option de test `deps.paths` n'est honorée que sous `node --test`
+  (`NODE_TEST_CONTEXT`), sinon ignorée et déclarée. Les crochets sont enregistrés avec `await` : un rejet de `execute.before`
+  empêche le chargement, ceux des autres crochets sont déclarés. `experimental.idle` ne retient les gardes de fin que pour les tâches
+  de fond de la **racine** (`entry.sessionID`) : un descendant encore en arrière-plan ne les empêche plus.
+- **Tests de mutation** (OC-D-24 g) : `tests/test-plugin-v2.sh` n'exécute **pas** les suites `mut-*` par défaut (CI et rejeu local) ;
+  `VF_MUTATION=1 bash tests/test-plugin-v2.sh` les inclut. Le harnais (`tests/plugin/helpers/mutate.mjs`) borne chaque mutant (délai
+  `VF_MUT_TIMEOUT_MS`, défaut 90 s, un mutant qui pend est « tué par délai »), le lance en groupe de processus tué en entier, retire
+  son dossier temporaire en toute circonstance et plafonne la concurrence à 2 mutants simultanés.
 - **Refus par défaut** : délai d'une garde 15 s (option `guardTimeoutMs`), interpréteur (option `bash`), script absent, sortie
   illisible, `ask` (aucun humain dans la boucle d'un worker), code de sortie inattendu (dont 17) ou erreur interne du pont :
   l'outil est refusé avec un message `VF-GARDE [...]` et sa réparation. Une table de pont illisible refuse tout outil. Un script de
@@ -163,5 +199,7 @@ comportement avec un faux `ctx`, pas sur OpenCode réel.
   `path`) ; `codemode: true` n'exempte aucun garde.
 - **Inconnues, aucune n'est verte** (mesures de la Phase 93) : U1 ordre config JSON ↔ transform sur `permissions` (R23) ; U2
   commande enregistrée lancée depuis le TUI (R24) ; U3 `experimental.idle` avant 2.4.4 (re-mesure de R22) ; U4 pouvoir de Code
-  Mode sur `shell`/`write` hors `execute.before` (R25) ; U5 chemin relatif d'un agent déplacé par `worktree_*` (résolu contre le
-  dossier du projet) ; U6 `path` de skill fichier ou dossier pour un skill qui lit une annexe.
+  Mode : catalogue mesuré (scan du binaire 2.4.4 : outils d'espaces de noms `automation_*`, `worktree_*`, `artifact_*` exposés à Code
+  Mode, tout appel de Code Mode passe par `execute.before` avec `codemode: true`, jamais exempté) mais le pouvoir réel d'un programme
+  Code Mode sur `shell`/`write` reste non mesuré (R25) — d'où `execute` refusé par défaut ; U5 chemin relatif d'un agent : résolu
+  contre le dossier de la session (`location.directory`), le cwd d'un agent après un déplacement de worktree reste non mesuré ; U6 `path` de skill fichier ou dossier pour un skill qui lit une annexe.

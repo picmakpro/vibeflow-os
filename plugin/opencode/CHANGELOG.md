@@ -2,6 +2,18 @@
 
 ## [v1.0.0] — non publiée (Phase 90)
 
+### Correction ciblée fix-91 (revue et audit sécurité de la Phase 91, OC-D-24)
+
+- Liste blanche d'outils, normalisation, `patch` éclaté par fichier, `automation_create` d'action `shell`/`code`, `execute`,
+  `generate_image` et MCP refusés par défaut, `VF_ALLOW_TOOLS` ; `cwd` effectif du shell transmis aux gardes, `cwd` hors projet et
+  `program` non shell refusés ; chemins relatifs résolus contre le dossier de la session ; catalogue des 28 outils en fixture.
+- Mémoire d'agent confinée (fichier régulier, aucun lien suivi) et plafonnée à 20000 caractères.
+- `driver-lock.sh` : `VF_SESSION_ID` validé et refus sans id valide sous OpenCode ; Claude Code inchangé.
+- Index de sessions : relecture à chaque écriture, dossier privé exigé. Notes et violations plafonnées, hooks attendus,
+  `deps.paths` réservé aux tests, `experimental.idle` filtré par racine.
+- Harnais de mutation : délai par mutant, groupe de processus, nettoyage garanti, concurrence ≤ 2 ; `test-plugin-v2.sh` exclut les
+  `mut-*` par défaut (`VF_MUTATION=1` pour les jouer).
+
 **Nouveau module** — édition OpenCode V2 de VibeFlow (jalon opencode-v1.0). Aucune release n'est déclenchée avant la
 décision du jalon (`CLAUDE.md`, « Quand publier »).
 
