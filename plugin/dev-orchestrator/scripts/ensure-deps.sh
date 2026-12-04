@@ -32,6 +32,14 @@
 #                      canonisé exclu) → scope `project` dérivé, message sur stderr au moment de
 #                      l'install ; un VF_SCOPE explicite l'emporte toujours. Une valeur explicite incohérente
 #                      est rejetée tôt par la validation stricte ci-dessous (err + exit 1).
+#   VF_RUNTIME         (défaut claude) — runtime visé (P92-D-04, P92-D-05) : claude|opencode|codex|kimi-code.
+#                      Sans elle, ou avec `claude`, `codex` ou `kimi-code`, le script se comporte comme avant,
+#                      octet pour octet (flag `--claude`, arborescence ~/.claude). `opencode` → flag
+#                      `--opencode` (ligne d'install et étape manuelle), moteur cherché dans l'arborescence
+#                      OpenCode (<racine>/.opencode/gsd-core, puis ${OPENCODE_CONFIG_DIR:-${XDG_CONFIG_HOME:-
+#                      $HOME/.config}/opencode}/gsd-core) ; Superpowers, patch MCP de gsd-executor et état legacy
+#                      y sont inapplicables (une ligne chacun). Toute autre valeur → exit 64, aucun appel npx.
+#                      Le mapping de scope ne change pas (user → --global ; project|local → --local).
 #   VF_ENSURE_FORCE    (défaut vide) — 1 → EN DRY-RUN UNIQUEMENT, court-circuite l'early-return de
 #                      détection (skip) pour loguer la commande scopée QUI SERAIT émise, sans rien
 #                      installer. Sans effet hors dry-run (jamais d'install forcée). Rend le dry-run
@@ -76,6 +84,26 @@
 # Pas de `-e` : certaines détections (command -v, grep) doivent pouvoir échouer sans tuer le script.
 set -uo pipefail
 
+# ---------- Runtime visé (P92-D-04) ----------
+# UNE source de vérité, posée AVANT toute dérivation de chemin (GSD_HOME_NEW en dépend). Les valeurs
+# codex et kimi-code existent déjà dans plugin/_internal/runtime-cli-dispatch.sh (override du dispatch
+# CLI) : elles gardent le comportement par défaut. Ensemble fermé, validé avant tout effet de bord ;
+# la valeur n'entre jamais dans une commande (seul GSD_RUNTIME_FLAG, deux littéraux, y entre).
+# (Écrit en direct : les helpers log/err sont définis plus bas.)
+RUNTIME="${VF_RUNTIME:-claude}"
+case "$RUNTIME" in
+  claude | opencode | codex | kimi-code) ;;
+  *)
+    echo "[ensure-deps] ERROR: VF_RUNTIME invalide : $RUNTIME (attendu claude|opencode|codex|kimi-code)" >&2
+    exit 64
+    ;;
+esac
+if [ "$RUNTIME" = "opencode" ]; then
+  GSD_RUNTIME_FLAG="--opencode"
+else
+  GSD_RUNTIME_FLAG="--claude"
+fi
+
 # ---------- Variables ----------
 DRY_RUN="${VF_ENSURE_DRY_RUN:-}"
 AUTO_MAP="${VF_ENSURE_AUTO_MAP:-}"
@@ -105,9 +133,22 @@ GSD_RANGE="^1"
 # constante $HOME figée — un chemin $HOME-only raterait le scope --local de gsd-core 1.9.0, qui
 # dépose le payload sous <projet>/.claude/gsd-core/. Pas de variante projet-local pour le legacy
 # (D-01 : antérieur au scope --local).
+# Dossier de config user OpenCode (P92-D-05) : OPENCODE_CONFIG_DIR, sinon $XDG_CONFIG_HOME/opencode,
+# sinon $HOME/.config/opencode.
+opencode_config_dir() {
+  echo "${OPENCODE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/opencode}"
+}
 default_gsd_home_new() {
   local root claude_home
   root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+  if [ "$RUNTIME" = "opencode" ]; then
+    if [ -d "$root/.opencode/gsd-core" ]; then
+      echo "$root/.opencode/gsd-core"
+    else
+      echo "$(opencode_config_dir)/gsd-core"
+    fi
+    return 0
+  fi
   claude_home="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
   if [ -d "$root/.claude/gsd-core" ]; then
     echo "$root/.claude/gsd-core"
@@ -197,8 +238,13 @@ SCOPE_DERIVED=""
 canon_dir() { (cd "$1" 2>/dev/null && pwd -P); }
 if [ -z "${VF_SCOPE:-}" ] && [ "$SCOPE" = "user" ]; then
   _eng_proj="$(canon_dir "$GSD_HOME_NEW")"
-  _eng_user="$(canon_dir "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/gsd-core")"
-  _root_proj="$(canon_dir "$(git rev-parse --show-toplevel 2>/dev/null || pwd)/.claude/gsd-core")"
+  if [ "$RUNTIME" = "opencode" ]; then
+    _eng_user="$(canon_dir "$(opencode_config_dir)/gsd-core")"
+    _root_proj="$(canon_dir "$(git rev-parse --show-toplevel 2>/dev/null || pwd)/.opencode/gsd-core")"
+  else
+    _eng_user="$(canon_dir "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/gsd-core")"
+    _root_proj="$(canon_dir "$(git rev-parse --show-toplevel 2>/dev/null || pwd)/.claude/gsd-core")"
+  fi
   if [ -n "$_eng_proj" ] && [ "$_eng_proj" = "$_root_proj" ] && [ "$_eng_proj" != "$_eng_user" ]; then
     SCOPE="project"
     SCOPE_DERIVED=1
@@ -367,7 +413,7 @@ log_node_manual_steps() {
 detect_gsd_state() {
   if [ -f "$GSD_VERSION_FILE_NEW" ]; then
     echo "gsd-core"
-  elif [ -f "$GSD_VERSION_FILE_LEGACY" ]; then
+  elif [ "$RUNTIME" != "opencode" ] && [ -f "$GSD_VERSION_FILE_LEGACY" ]; then
     echo "legacy"
   else
     echo "absent"
@@ -385,6 +431,7 @@ detect_gsd() {
 # la coexistence n'est pas garantie propre, Phase 10). Sert à déclencher l'affichage du nettoyage
 # manuel (ADR-031), indépendamment du succès de l'install gsd-core.
 detect_gsd_legacy() {
+  [ "$RUNTIME" != "opencode" ] || return 1
   [ -f "$GSD_VERSION_FILE_LEGACY" ]
 }
 
@@ -451,6 +498,7 @@ check_engine_update() {
 }
 
 ensure_gsd() {
+  [ "$RUNTIME" = "opencode" ] && log "état legacy : inapplicable sous opencode (propre à ~/.claude/get-shit-done)"
   # D-08.3 : capturer l'état legacy UNE SEULE FOIS, tout en haut, avant toute garde et tout
   # run_cmd — l'installeur amont supprime lui-même le VERSION legacy à l'install réussie ; une
   # capture après coup rendrait log_legacy_cleanup_if_needed() définitivement muette, sans aucun
@@ -537,7 +585,13 @@ ensure_gsd() {
     return 0
   fi
 
-  [ -n "$SCOPE_DERIVED" ] && log "VF_SCOPE absent — moteur trouvé dans ./.claude/gsd-core : scope project dérivé"
+  if [ -n "$SCOPE_DERIVED" ]; then
+    if [ "$RUNTIME" = "opencode" ]; then
+      log "VF_SCOPE absent — moteur trouvé dans ./.opencode/gsd-core : scope project dérivé"
+    else
+      log "VF_SCOPE absent — moteur trouvé dans ./.claude/gsd-core : scope project dérivé"
+    fi
+  fi
   if [ -n "${GSD_UPGRADE_FROM:-}" ]; then
     log "GSD ${GSD_UPGRADE_FROM} périmé — mise à jour via npx (non-interactif, scope=$SCOPE → $GSD_SCOPE_FLAG)..."
   else
@@ -546,7 +600,7 @@ ensure_gsd() {
   # Plafond semver "^1" (arbitrage 2026-07-26, audit Phase 11) : toujours le dernier 1.x —
 # fraîcheur sans pin figé — mais un saut de MAJEURE (breaking ou compromission d'un fork
 # jeune) ne s'installe jamais seul : il redevient une décision humaine.
-if run_cmd npx -y "@opengsd/gsd-core@^1" --claude "$GSD_SCOPE_FLAG"; then
+if run_cmd npx -y "@opengsd/gsd-core@^1" "$GSD_RUNTIME_FLAG" "$GSD_SCOPE_FLAG"; then
     log "GSD installé via npx."
     log_legacy_cleanup_if_needed
     return 0
@@ -555,7 +609,7 @@ if run_cmd npx -y "@opengsd/gsd-core@^1" --claude "$GSD_SCOPE_FLAG"; then
   # Échec de l'install → bascule sur étapes manuelles (pas d'échec silencieux).
   err "L'auto-install GSD a échoué."
   log "Étape manuelle GSD :"
-  log "  npx -y \"@opengsd/gsd-core@^1\" --claude $GSD_SCOPE_FLAG"
+  log "  npx -y \"@opengsd/gsd-core@^1\" $GSD_RUNTIME_FLAG $GSD_SCOPE_FLAG"
   log_legacy_cleanup_if_needed
   return 0
 }
@@ -613,6 +667,10 @@ detect_superpowers() {
 }
 
 ensure_superpowers() {
+  if [ "$RUNTIME" = "opencode" ]; then
+    log "Superpowers : inapplicable sous opencode (extension Claude Code)"
+    return 0
+  fi
   # Early-return skip si Superpowers détecté — SAUF en dry-run forcé (on logue alors la cmd scopée
   # via run_cmd sans installer). Mode normal : comportement inchangé.
   if detect_superpowers && ! { [ -n "$DRY_RUN" ] && [ -n "$FORCE" ]; }; then
@@ -709,6 +767,10 @@ ensure_codex_preconditions_if_applicable() {
 # que build-gsd-index.sh post-traite déjà GSD. Idempotent + best-effort + re-jouable : rejoué à
 # chaque run, il ré-affirme l'injection même après qu'une réinstall GSD a réécrit le fichier.
 patch_gsd_executor_mcp() {
+  if [ "$RUNTIME" = "opencode" ]; then
+    log "gsd-executor : patch MCP inapplicable sous opencode (frontmatter tools: propre à Claude, ADR-051)"
+    return 0
+  fi
   local injector
   injector="$(dirname "$0")/inject-mcp-tools.sh"
   if [ ! -f "$injector" ]; then
@@ -802,7 +864,11 @@ main() {
   # Résumé final clair de l'état des deux piliers.
   local gsd_state sp_state
   gsd_state=$(detect_gsd && echo "présent" || echo "manquant (étape manuelle affichée)")
-  sp_state=$(detect_superpowers && echo "présent" || echo "manquant (étape manuelle affichée)")
+  if [ "$RUNTIME" = "opencode" ]; then
+    sp_state="inapplicable (opencode)"
+  else
+    sp_state=$(detect_superpowers && echo "présent" || echo "manquant (étape manuelle affichée)")
+  fi
   log "Résumé : GSD=$gsd_state ; Superpowers=$sp_state"
   return 0
 }
