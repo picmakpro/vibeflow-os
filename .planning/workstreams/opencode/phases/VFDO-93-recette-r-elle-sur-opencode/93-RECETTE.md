@@ -35,8 +35,8 @@ Verdict R1 : **mesuré** (homebrew-core sert la V2 ; la V1 reste servie par npm 
 Canal de plugin, tel que documenté (bac `home/`, HOME et `XDG_*` isolés, `opencode debug paths` confirmé) :
 ```
 $ opencode plugin add 'github:picmakpro/vibeflow-os#feat/opencode-edition::path:plugin/opencode'
-Plugin "github:picmakpro/vibeflow-os#feat/opencode-edition::path:plugin/opencode" installed and added to …/home/config/opencode/opencode.json
-$ cat …/home/config/opencode/opencode.json   → {"plugins": ["github:picmakpro/vibeflow-os#feat/opencode-edition::path:plugin/opencode"]}
+Plugin "github:picmakpro/vibeflow-os#feat/opencode-edition::path:plugin/opencode" installed and added to …/home/config/opencode/opencode.json   # vf-allow-machine-path (sortie citée, bac isolé)
+$ cat …/home/config/opencode/opencode.json   → {"plugins": ["github:picmakpro/vibeflow-os#feat/opencode-edition::path:plugin/opencode"]}   # vf-allow-machine-path (sortie citée, bac isolé)
 ```
 Durée ~100 à 110 s (clone git, charge machine ~40). Le cache pose `…/cache/opencode/npm/git-vibeflow-os-fdccfd0e1531/<ts>/node_modules/vibeflow-opencode`
 avec 414 fichiers (égal au `git ls-files plugin/opencode | wc -l` = 414), `package-lock.json` : `resolved` = `…#306dbfb0…::path:plugin/opencode`.
