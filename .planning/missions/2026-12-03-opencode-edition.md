@@ -89,6 +89,12 @@ issue », signalé par la session principale). Critère retenu : **rejeu local v
 Rouges pré-existants sur `origin/main` : `check-agents --strict` MANIFESTE-PERIME (PR gouvernance séparée), index
 gsd-capabilities périmé face au moteur 1.24.0 (T28-C/F), cockpit (délais), `test-product-team-bundle`.
 
+## PR
+
+PR #263 (`feat/opencode-edition` → `main`), https://github.com/picmakpro/vibeflow-os/pull/263 — ouverte le 2026-12-05,
+sans merge, tag ni release. Checks GitHub : tous en échec en 2 s, annotation constatée sur le job « Gates de qualité » :
+« The job was not started because your account is locked due to a billing issue. »
+
 ## Manques et limites
 
 - Aucune clé Venice/OpenRouter : défauts de modèles non éprouvés en appel d'outils (R12) ; l'orchestrateur non censuré

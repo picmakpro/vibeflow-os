@@ -273,7 +273,8 @@
         "docs"
       ],
       "scope": [],
-      "status": "running"
+      "status": "done",
+      "note": "PR #263 ouverte, CI bloquée par la facturation, rejeu local vert"
     },
     {
       "id": "plancheck-91",
