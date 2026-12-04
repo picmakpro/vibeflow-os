@@ -700,7 +700,7 @@
     },
     {
       "path": "scripts/check-description-fidelity.sh",
-      "sha256": "b2609d42c96abe68660cbad19103330b1b753eacf3a1000b27e98a7ba4102529",
+      "sha256": "d9ec70d91774b7ead26dd2288c98e1d622346145f2a9ac4056dce1d3b9b0ec5a",
       "mode": "755",
       "from": "plugin/conductor/scripts/check-description-fidelity.sh"
     },
