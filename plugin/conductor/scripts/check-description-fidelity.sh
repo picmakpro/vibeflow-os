@@ -136,10 +136,12 @@ ROOT="$(cd "$ROOT" && pwd)"
 EXCEPTIONS_REL=(
   "consolidator/SKILL.md"
   "reference/content/methodology/templates/skills/safe-execute/SKILL.md"
+  "opencode/dist/skills/consolidator/SKILL.md"
 )
 EXCEPTIONS_REASON=(
   "contient à la fois un guillemet double ET une apostrophe — aucune forme quotée ne traverse les deux consommateurs à l'identique"
   "contient à la fois un guillemet double ET une apostrophe — aucune forme quotée ne traverse les deux consommateurs à l'identique"
+  "contient à la fois un guillemet double ET une apostrophe — aucune forme quotée ne traverse les deux consommateurs à l'identique ; copie générée de consolidator/SKILL.md (OC-D-26), fidélité garantie par check-opencode-drift.sh et check-artifact-fidelity.sh --target opencode"
 )
 # design-orchestrator/AGENT.md a été RETIRÉ de cette liste (correction ciblée post-mesure-kimi,
 # 38-MESURE-KIMI.md) : après le remplacement du seul `': '` non quoté par ` — ` (correction 1,
