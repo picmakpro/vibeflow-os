@@ -12,7 +12,8 @@ export function makeFakeScript(dir, name, o = {}) {
   writeFileSync(errFile, o.stderr ?? "");
   const L = ["#!/bin/bash"];
   if (o.appendTo) L.push(`printf 'S\\n' >> ${q(o.appendTo)}`);
-  if (o.captureStdinTo) L.push(`cat > ${q(o.captureStdinTo)}`); else L.push("cat > /dev/null");
+  if (o.appendStdinTo) L.push(`cat >> ${q(o.appendStdinTo)}; printf '\\n' >> ${q(o.appendStdinTo)}`);
+  else if (o.captureStdinTo) L.push(`cat > ${q(o.captureStdinTo)}`); else L.push("cat > /dev/null");
   if (o.captureEnvTo) L.push(`env > ${q(o.captureEnvTo)}`);
   if (o.background) L.push("sleep 30 &");
   if (o.sleepSec) L.push(`sleep ${Number(o.sleepSec)}`);

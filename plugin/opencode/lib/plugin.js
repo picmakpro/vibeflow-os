@@ -11,6 +11,7 @@ import { entriesFor, loadBridgeTable } from "./bridge-table.js";
 import { createRootResolver } from "./session-root.js";
 import { createSessionIndex, resolveIndexDir } from "./session-index.js";
 import { installPretool } from "./pretool.js";
+import { parseAllowList } from "./tool-policy.js";
 import { installShellEnv } from "./shell-env.js";
 import { createSessionStart } from "./session-start.js";
 import { installContext } from "./context.js";
@@ -45,6 +46,10 @@ export async function setup(ctx, deps = {}) {
     notes.addGlobal(text);
   };
 
+  // Liste explicite d'outils ouverts hors liste blanche (OC-D-24 a) : variable d'environnement du processus OpenCode.
+  const allowTools = parseAllowList(process.env.VF_ALLOW_TOOLS);
+  if (allowTools.size > 0) declare(`[vf-bridge] VF_ALLOW_TOOLS ouvre sans garde : ${[...allowTools].join(", ")} (limite déclarée).`);
+
   let table = { entries: [] };
   let tableError;
   try {
@@ -71,7 +76,7 @@ export async function setup(ctx, deps = {}) {
   // 1. gardes PreToolUse (avant tout enregistrement d'artefact)
   try {
     if (typeof ctx.tool?.hook !== "function") throw new Error("ctx.tool.hook indisponible : les gardes PreToolUse ne sont pas posées");
-    installPretool(ctx, { table, tableError, paths, roots, index, notes, options, projectDir });
+    await installPretool(ctx, { table, tableError, paths, roots, index, notes, options, projectDir, allowTools });
   } catch (err) {
     // refus par défaut à l'installation aussi : sans gardes posées, le plugin ne se charge pas (aucun agent enregistré)
     declare(`[vf-bridge] gardes PreToolUse non posées : ${err.message}`);

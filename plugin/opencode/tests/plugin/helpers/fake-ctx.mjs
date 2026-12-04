@@ -85,7 +85,7 @@ export function makeFakeCtx(opts = {}) {
       get: async ({ sessionID }) => {
         if (failGet.has(sessionID)) throw new Error(`session.get: ${sessionID} introuvable`);
         const s = sessions[sessionID] ?? {};
-        return { id: sessionID, parentID: s.parentID };
+        return { id: sessionID, parentID: s.parentID, ...(s.directory ? { location: { directory: s.directory } } : {}) };
       },
       prompt: async (a) => { rec.calls.push({ fn: "prompt", args: a }); },
       synthetic: async (a) => { rec.calls.push({ fn: "synthetic", args: a }); },

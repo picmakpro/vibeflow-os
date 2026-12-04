@@ -84,7 +84,7 @@ test("payload et environnement : racine, forme Claude, cwd du projet", async () 
   assert.equal(env.PWD, s.lab);
 });
 
-test("codemode : mêmes gardes que l'appel direct ; l'outil execute passe sans spawn", async () => {
+test("codemode : mêmes gardes que l'appel direct ; l'outil execute est refusé par défaut (OC-D-24 a), sans spawn, ouvrable par la liste explicite", async () => {
   const f = fakeGuards([["a.sh", {}]]);
   const a = setup({ table: f.table, paths: f.paths });
   await a.call("write", { path: "x.md", content: "c" }, { codemode: false });
@@ -93,8 +93,11 @@ test("codemode : mêmes gardes que l'appel direct ; l'outil execute passe sans s
   assert.equal(a.spawns(), 1);
   assert.equal(b.spawns(), a.spawns());
   const c = setup({ table: f.table, paths: f.paths });
-  await c.call("execute", { code: "x" }, { codemode: false });
+  await assert.rejects(c.call("execute", { code: "x" }, { codemode: false }), (e) => e instanceof GuardRefusal && e.kind === "tool");
   assert.equal(c.spawns(), 0);
+  const d = setup({ table: f.table, paths: f.paths, allowTools: ["execute"] });
+  await d.call("execute", { code: "x" }, { codemode: false });
+  assert.equal(d.spawns(), 0);
 });
 
 test("interpretPretool est pure : même entrée, même verdict", () => {

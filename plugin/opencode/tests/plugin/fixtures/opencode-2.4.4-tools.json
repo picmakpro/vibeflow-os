@@ -1,0 +1,125 @@
+{
+  "opencode": "2.4.4",
+  "releve": "2026-12-04",
+  "source": "scan du binaire /opt/homebrew/bin/opencode 2.4.4 : table d'alias de permissions (bash->shell, task->subagent, apply_patch->patch), ensemble des outils rendus (shell, glob, read, grep, webfetch, websearch, write, edit, subagent, execute, patch, todowrite, question, skill), enregistrements `.add({name, namespace})` (automation_*, worktree_*, artifact_*) et generate_image/generate_video ; les 28 outils de la revue-91",
+  "categories": {
+    "lecture": "lecture seule, passe sans garde d'écriture",
+    "execution": "exécute du code : garde shell ou refus par défaut",
+    "ecriture": "écrit : gardes ou refus par défaut",
+    "autre": "change l'état hors fichiers du projet : refus par défaut"
+  },
+  "tools": [
+    {
+      "name": "read",
+      "category": "lecture"
+    },
+    {
+      "name": "glob",
+      "category": "lecture"
+    },
+    {
+      "name": "grep",
+      "category": "lecture"
+    },
+    {
+      "name": "webfetch",
+      "category": "lecture"
+    },
+    {
+      "name": "websearch",
+      "category": "lecture"
+    },
+    {
+      "name": "question",
+      "category": "lecture"
+    },
+    {
+      "name": "skill",
+      "category": "lecture"
+    },
+    {
+      "name": "subagent",
+      "category": "lecture"
+    },
+    {
+      "name": "todowrite",
+      "category": "lecture"
+    },
+    {
+      "name": "shell",
+      "category": "execution"
+    },
+    {
+      "name": "execute",
+      "category": "execution"
+    },
+    {
+      "name": "write",
+      "category": "ecriture"
+    },
+    {
+      "name": "edit",
+      "category": "ecriture"
+    },
+    {
+      "name": "patch",
+      "category": "ecriture"
+    },
+    {
+      "name": "generate_image",
+      "category": "ecriture"
+    },
+    {
+      "name": "generate_video",
+      "category": "ecriture"
+    },
+    {
+      "name": "automation_create",
+      "category": "autre"
+    },
+    {
+      "name": "automation_list",
+      "category": "autre"
+    },
+    {
+      "name": "automation_pause",
+      "category": "autre"
+    },
+    {
+      "name": "automation_resume",
+      "category": "autre"
+    },
+    {
+      "name": "automation_delete",
+      "category": "autre"
+    },
+    {
+      "name": "worktree_create",
+      "category": "autre"
+    },
+    {
+      "name": "worktree_list",
+      "category": "autre"
+    },
+    {
+      "name": "worktree_remove",
+      "category": "autre"
+    },
+    {
+      "name": "artifact_create",
+      "category": "autre"
+    },
+    {
+      "name": "artifact_read",
+      "category": "autre"
+    },
+    {
+      "name": "artifact_update",
+      "category": "autre"
+    },
+    {
+      "name": "artifact_delete",
+      "category": "autre"
+    }
+  ]
+}

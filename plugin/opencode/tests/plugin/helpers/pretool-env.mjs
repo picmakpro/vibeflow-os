@@ -39,7 +39,7 @@ export function acquireLock(lab, rootId, owner = "mission-a") {
   return lock;
 }
 
-export function setup({ lab = makeLab(), sessions = SESSIONS, table, tableError, paths, options = {}, runScriptImpl, ctxOpts = {} } = {}) {
+export function setup({ lab = makeLab(), sessions = SESSIONS, table, tableError, paths, options = {}, runScriptImpl, ctxOpts = {}, allowTools } = {}) {
   const fake = makeFakeCtx({ version: "2.4.4", directory: lab, sessions, ...ctxOpts });
   const notes = createNotes();
   const indexDir = mkdtempSync(path.join(tmpdir(), "vf-idx-"));
@@ -51,7 +51,7 @@ export function setup({ lab = makeLab(), sessions = SESSIONS, table, tableError,
     table: table ?? loadBridgeTable(path.join(pluginRoot(), "bridge", "hooks-bridge.json")),
     tableError,
     paths: paths ?? makePaths(pluginRoot()),
-    roots, index, notes, runScript: counted, options, projectDir: lab,
+    roots, index, notes, runScript: counted, options, projectDir: lab, allowTools,
   });
   const call = (tool, input, extra = {}) =>
     fake.fire("tool:execute.before", { tool, codemode: false, sessionID: "CA", agent: "vf-coder", messageID: "m", id: "t", input, ...extra });
