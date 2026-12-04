@@ -54,3 +54,13 @@ killed("(i) un node:fs devenu fs", {
   from: 'import { existsSync } from "node:fs";',
   to: 'import { existsSync } from "fs";',
 });
+killed("(j) échec d'installation des gardes sans refus du chargement", {
+  file: "lib/plugin.js", testFile: "e2e.test.mjs",
+  from: "throw new Error(`VF-GARDE [vf-bridge] gardes PreToolUse non posées, plugin non chargé : ${err.message}`);",
+  to: "",
+});
+killed("(k) table sans entrée pretool acceptée", {
+  file: "lib/plugin.js", testFile: "e2e.test.mjs",
+  from: 'if (!table.entries.some((e) => e.kind === "pretool")) throw new Error("aucune entrée `pretool` : une table sans garde autoriserait tout");',
+  to: "",
+});

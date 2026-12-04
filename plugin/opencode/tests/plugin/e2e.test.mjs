@@ -6,6 +6,8 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, utimesSync, writeFi
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { MEMOIRE, boot, makeLab } from "./helpers/e2e-env.mjs";
+import { makeFakeCtx } from "./helpers/fake-ctx.mjs";
+import { setup } from "../../lib/plugin.js";
 import { makeFixtureDist } from "./helpers/fixture-dist.mjs";
 import { acquireLock, hasPython } from "./helpers/pretool-env.mjs";
 import { childTestEnv, pluginRoot } from "./helpers/mutate.mjs";
@@ -158,5 +160,27 @@ test("enregistrement qui lève : setup ne lève pas, les gardes restent posées,
     const ev = b.ctxEvent("RA");
     await b.fire("session:context", ev);
     assert.match(b.text(ev), /enregistrement des artefacts impossible : transform indisponible/);
+  } finally { spy.mock.restore(); }
+});
+
+test("gardes impossibles à poser (ctx.tool.hook absent) : le plugin ne se charge pas, aucun artefact enregistré", async () => {
+  const spy = quiet();
+  try {
+    const fake = makeFakeCtx({ version: "2.4.4", directory: makeLab() });
+    fake.ctx.tool = {};
+    await assert.rejects(setup(fake.ctx, {}), /VF-GARDE \[vf-bridge\] gardes PreToolUse non posées/);
+    assert.equal(fake.rec.transforms.length, 0);
+  } finally { spy.mock.restore(); }
+});
+
+test("table valide mais sans entrée pretool : traitée comme illisible, tout outil refusé", { skip }, async () => {
+  const spy = quiet();
+  try {
+    const t = JSON.parse(readFileSync(real.bridgeTable, "utf8"));
+    t.entries = t.entries.filter((e) => e.kind !== "pretool");
+    const f = path.join(mkdtempSync(path.join(tmpdir(), "vf-tb-")), "hooks-bridge.json");
+    writeFileSync(f, JSON.stringify(t));
+    const b = await boot({ paths: { ...real, bridgeTable: f } });
+    await assert.rejects(fireExec(b, "glob", { pattern: "**" }, "CA"), (e) => e.message.startsWith("VF-GARDE [vf-bridge] "));
   } finally { spy.mock.restore(); }
 });

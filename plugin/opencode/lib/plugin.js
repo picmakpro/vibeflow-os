@@ -49,6 +49,7 @@ export async function setup(ctx, deps = {}) {
   let tableError;
   try {
     table = loadBridgeTable(paths.bridgeTable);
+    if (!table.entries.some((e) => e.kind === "pretool")) throw new Error("aucune entrée `pretool` : une table sans garde autoriserait tout");
   } catch (err) {
     tableError = err;
     declare(`[vf-bridge] table de pont illisible, tout outil est refusé : ${err.message}`);
@@ -72,7 +73,9 @@ export async function setup(ctx, deps = {}) {
     if (typeof ctx.tool?.hook !== "function") throw new Error("ctx.tool.hook indisponible : les gardes PreToolUse ne sont pas posées");
     installPretool(ctx, { table, tableError, paths, roots, index, notes, options, projectDir });
   } catch (err) {
+    // refus par défaut à l'installation aussi : sans gardes posées, le plugin ne se charge pas (aucun agent enregistré)
     declare(`[vf-bridge] gardes PreToolUse non posées : ${err.message}`);
+    throw new Error(`VF-GARDE [vf-bridge] gardes PreToolUse non posées, plugin non chargé : ${err.message}`);
   }
 
   // 2. environnement des shells
