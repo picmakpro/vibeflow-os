@@ -5373,7 +5373,7 @@ LIMITES_REFERENCE = (
     ("f", ("bash", "127")),
     ("g", ("Bash", "P45-D-06b")),
     ("h", ("relatif", "cwd")),
-    ("i", ("CLAUDE_PROJECT_DIR", "P45-D-21b")),
+    ("i", ("CLAUDE_PROJECT_DIR", "P45-D-21b", "P461-D-03")),
     ("j", ("CADRAGE.md", "G1", "f5-etats")),
     ("k", ("config.json", "virgule finale", "BOM")),
     ("l", ("allowlist", "G6", "F9")),
@@ -5437,6 +5437,7 @@ LIMITES_REFERENCE = (
     ("bs", ("G4′", "A2", "A3", "A4", "P1", "préalables à tout armement")),
     ("bt", ("N-2", "ecrit:", "PLAN.md", "G3")),
     ("bv", ("P461-D-02a", "--agents", "rechargement à chaud", "P461-D-08")),
+    ("bw", ("P461-D-03a", "settings.local.json", "#99012", "P461-D-08")),
     ("bx", ("verifier-releve.sh", "auto-déclaré", "--lab", "revue de PR")),
 )
 PLAGE_LIMITES = "(%s) à (%s)" % (LIMITES_REFERENCE[0][0], LIMITES_REFERENCE[-1][0])
