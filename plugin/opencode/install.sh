@@ -107,18 +107,24 @@ spec_configured() {
   return 1
 }
 
-# Chaînes VibeFlow de la configuration globale (une par ligne, sans doublon).
+# Chaînes VibeFlow de la configuration globale (une par ligne, sans doublon). Seule la chaîne ANCRÉE
+# `github:$REPO#…$PLUGIN_SUFFIX` compte (ni un fork, ni une chaîne qui n'en a que la fin) et seules les
+# chaînes hors commentaire JSONC (`// …`, `/* … */`, y compris en fin de ligne) sont retenues.
 vf_specs() {
   local f
   for f in "$CONF_DIR/opencode.json" "$CONF_DIR/opencode.jsonc"; do
     [ -f "$f" ] && cat "$f"
-  done | awk -v suf="$PLUGIN_SUFFIX" '{
-    line = $0
-    while (match(line, /"[^"]*"/)) {
-      s = substr(line, RSTART + 1, RLENGTH - 2)
-      line = substr(line, RSTART + RLENGTH)
-      if (index(s, "vibeflow-os#") > 0 && length(s) >= length(suf) && substr(s, length(s) - length(suf) + 1) == suf && !seen[s]++) print s
-    } }'
+  done | awk -v suf="$PLUGIN_SUFFIX" -v pre="github:$REPO#" '
+    { line = $0; out = ""
+      while (length(line) > 0) {
+        if (inblk) { e = index(line, "*/"); if (e == 0) { line = ""; break } ; line = substr(line, e + 2); inblk = 0; continue }
+        if (!match(line, /"[^"]*"|\/\/|\/\*/)) break
+        tok = substr(line, RSTART, RLENGTH); line = substr(line, RSTART + RLENGTH)
+        if (tok == "//") break
+        if (tok == "/*") { inblk = 1; continue }
+        s = substr(tok, 2, length(tok) - 2)
+        if (substr(s, 1, length(pre)) == pre && length(s) > length(pre) + length(suf) && substr(s, length(s) - length(suf) + 1) == suf && !seen[s]++) print s
+      } }'
 }
 
 # Consentement : --yes, ou terminal interactif et réponse affirmative.

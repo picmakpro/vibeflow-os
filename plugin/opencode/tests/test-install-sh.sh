@@ -243,6 +243,21 @@ printf '%s\n%s\n' "$SPEC_BR" "$SPEC_SV" > "$CTL/plugins"; printf '{"plugins":["%
 run --uninstall --dry-run
 if [ "$RC" = 0 ] && has "$OUT" "[dry-run] opencode plugin remove '$SPEC_BR'" && has "$OUT" "[dry-run] opencode plugin remove '$SPEC_SV'" && [ -z "$(mut)" ]; then ok "X3 : --uninstall --dry-run affiche les retraits sans aucun appel"; else ko "X3 : rc=$RC sortie=[$OUT]"; fi
 
+# --- X4 : --uninstall ne retire que la chaîne ANCRÉE (fork, commentaire exclus) -------------------
+write_stubs; have_opencode 2.4.4
+FORK="github:attaquant/vibeflow-os#main::path:plugin/opencode"
+printf '%s\n' "$SPEC_BR" > "$CTL/plugins"
+cat > "$CFG/opencode.jsonc" <<EOF4
+{
+  // "$SPEC_SV"
+  /* "$FORK" */
+  "plugins": ["$FORK", "$SPEC_BR"] // "github:picmakpro/vibeflow-os#fantome::path:plugin/opencode"
+}
+EOF4
+run --uninstall
+if [ "$RC" = 0 ] && [ "$(ncalls 'opencode plugin remove')" = 1 ] && grep -qxF "opencode plugin remove $SPEC_BR" "$TRACE"; then ok "X4 : seule la chaîne ancrée picmakpro est retirée (ni fork, ni commentaire)"; else ko "X4 : rc=$RC trace=[$(cat "$TRACE")]"; fi
+rm -f "$CFG/opencode.jsonc"
+
 # --- S1 : aucun tube vers un interpréteur, aucune liste de plugins -------------------------------
 n="$(awk '!/^[[:space:]]*#/ && /[|][[:space:]]*(ba)?sh([[:space:];]|$)/ {n++} END{print n+0}' "$INSTALL")"
 if [ "$n" = 0 ]; then ok "S1 : aucune ligne de code ne passe par un tube vers bash ou sh"; else ko "S1 : $n ligne(s)"; fi
