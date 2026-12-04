@@ -3,7 +3,7 @@ phase: 92-installation-providers-et-profils-de-mod-les
 plan: 02
 status: passed
 requirements: [OCED-23]
-commits: [48aa3564, "(check-profile-ids, voir git log)"]
+commits: [48aa3564, 9305c82c]
 ---
 
 # Plan 92-02 — Profils de modèles (OCED-23)
