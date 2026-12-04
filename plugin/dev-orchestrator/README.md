@@ -8,7 +8,7 @@
 > d'intention unique**. Plus de façade de verbes : GSD est l'interface directe des équipes,
 > l'agent est l'entrée conversationnelle optionnelle.
 
-**Version** : v2.31.1
+**Version** : v2.32.0
 **Type** : agent + équipe d'agents + 2 skills + scripts
 
 ---
@@ -45,13 +45,13 @@ S'y ajoutent :
   - `vf-dev` : point d'entrée générique — incarne l'agent `vibeflow-head` (3 lignes, aucune
     table dupliquée).
 - **Scripts** (`scripts/`) — bootstrap, indexation et kernel d'orchestration :
-  - `ensure-deps.sh` : auto-install non-interactif et **idempotent** de GSD + Superpowers
+  - `ensure-deps.sh` : auto-install non-interactif et **idempotent** de GSD + Superpowers (paramétré par `VF_RUNTIME` : `--opencode` et layout OpenCode sous `opencode`, `--claude` par défaut)
     (fallback manuel si Node/npm ou CLI `claude` manquent — jamais d'échec silencieux).
     Fraîcheur du moteur sous autorisation explicite : `--check-engine-update` (lecture seule,
     `[gsd-outdated]` + exit 0 si le gsd-core installé est strictement inférieur au dernier `^1`
     publié, silence sinon) et `--upgrade-engine` (relance `npx` dans ce seul cas). Le chemin par
     défaut reste sans sonde réseau.
-  - `gsd-run.sh` : lanceur de `gsd-tools` appelable par chemin, sans dépendre du `PATH` (#47).
+  - `gsd-run.sh` : lanceur de `gsd-tools` appelable par chemin, sans dépendre du `PATH` (#47). Paramétré par `VF_RUNTIME` : sous `opencode` seulement, il tente aussi `./.opencode/gsd-core` et le dossier user OpenCode ; sous le défaut, il reste celui de la base.
   - `build-gsd-index.sh` : génère un **index factuel** des skills GSD installés
     (100 % auto-généré depuis le frontmatter sur disque — D4, anti-hallucination).
   - `inject-mcp-tools.sh` : injection des serveurs MCP du lab dans les agents flaggés.
