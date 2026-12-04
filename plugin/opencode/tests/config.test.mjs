@@ -61,7 +61,7 @@ test('topologie : table P90-D-03 (primaire à 19 cibles, vf-coder sans vf-review
   assert.equal(topology.agents.vibeflow.allow.length, 19);
   assert.ok(!topology.agents['vf-coder'].allow.includes('vf-reviewer'));
   assert.ok(topology.agents['vf-coder'].allow.includes('general'));
-  assert.equal(topology.agents['vf-coder'].allow.length, 19);
+  assert.equal(topology.agents['vf-coder'].allow.length, 22);
   assert.deepEqual(topology.agents['vf-reviewer'].allow, ['gsd-code-reviewer']);
   assert.deepEqual(topology.agents['vf-auditer'].allow, ['gsd-security-auditor']);
   assert.ok(topology.externals.includes('general'));

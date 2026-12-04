@@ -93,7 +93,7 @@ test('computeAllow : élagage de vf-coder, égalité avec la topologie vérifié
   const { allow, pruned } = computeAllow('vf-coder', targets, topology, perimeter);
   assert.ok(!allow.includes('vf-reviewer'));
   assert.ok(allow.includes('general'));
-  assert.equal(allow.filter((t) => t.startsWith('gsd-')).length, 18);
+  assert.equal(allow.filter((t) => t.startsWith('gsd-')).length, 21); // 18 d'origine + gsd-planner, gsd-executor, gsd-advisor-researcher (cycleChain, F1)
   assert.deepEqual(pruned, [{ target: 'vf-reviewer', reason: 'elague-profondeur' }]);
   // écart : une topologie qui garderait vf-reviewer fait lever
   const bad = JSON.parse(JSON.stringify(topology));
