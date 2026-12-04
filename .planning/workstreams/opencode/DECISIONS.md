@@ -211,6 +211,19 @@ TQ = tel quel · RÉ = réimplémenté · IMP = impossible (parade = repli dégr
   temporaires (`finally`), un mutant qui fait pendre la suite compte comme **tué par délai** (jamais relancé),
   concurrence plafonnée à 2 ; preuve exigée : zéro processus `vf-mut-*`/`vfv-*` après une campagne complète.
 
+- **OC-D-25 — Arbitrages de la recette réelle (Phase 93)** (manager, autonomie déléguée) : (a) **F1** : sous OpenCode
+  l'allowlist de dispatch est appliquée (elle ne l'est pas sous Claude Code) ; `vf-coder` reçoit donc l'autorisation de
+  dispatcher **tous les agents `gsd-*` que les skills de la chaîne de cycle lancent** (planner, executor,
+  phase-researcher, pattern-mapper, plan-checker, verifier, code-reviewer, code-fixer, debugger, …), dérivée par le
+  générateur d'une liste déclarée, profondeur ≤ 2 tenue ; (b) **F2** : un 429 du fournisseur rend « NON CONCLUANT :
+  témoin indisponible », jamais « harnais sale » ; (c) **F3** : filtre préventif de l'octet NUL dans les sorties d'outil
+  (`execute.after`), motif issue OpenCode #58354, sans attendre la mesure Venice ; (d) **F4** : le résumé
+  d'`ensure-deps.sh` reflète l'état après application, sans changement de comportement sous Claude Code ; (e) **F5** :
+  le registre d'annulation de `vf-config` est rangé sous `.opencode/`, l'écriture de gsd-core dans `~/.gsd/` est dite
+  dans la doc ; (f) **F6/F7/R26** : la doc dit que `/vf-init` s'exécute depuis le TUI (ou l'API `…/command`), pas
+  comme texte d'`opencode run`, que la garde de début de session pose `.claude/memory/` dans le lab, et que les agents
+  de lab posés sous `.claude/agents` sont invisibles sous OpenCode (limite v1, OC-D-22 c).
+
 ## 5. Profils de modèles (relevé du 2026-12-03, ids vérifiés sur l'API Venice, OpenRouter et models.dev)
 
 | Rôle | `venice` (défaut) | `openrouter` | `direct` |
