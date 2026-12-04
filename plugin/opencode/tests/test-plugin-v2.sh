@@ -6,7 +6,11 @@
 # Garde anti-vert-à-vide : zéro fichier, zéro test, ou un code de sortie de node non nul = échec ; `node` absent = code 3
 # (indéterminé, jamais vert) ; un test `skip` est refusé quand CI=true (une garde réelle non jouée n'est pas un vert).
 #
-# Environnement : VF_PLUGIN_TESTS_DIR (dossier des suites, défaut <ce dossier>/plugin), VF_NODE (binaire, défaut node).
+# Délai par test (OC-D-24 g) : `--test-timeout` n'est jamais nul (défaut node = illimité : un test qui pend bloquait la CI et
+# laissait des orphelins) ; VF_TEST_TIMEOUT_MS le règle (défaut 900000).
+#
+# Environnement : VF_PLUGIN_TESTS_DIR (dossier des suites, défaut <ce dossier>/plugin), VF_NODE (binaire, défaut node),
+# VF_TEST_TIMEOUT_MS (délai par test, entier > 0).
 set -uo pipefail
 
 # NODE_TEST_CONTEXT, hérité d'un lanceur de tests, met `node --test` en mode « enfant » : il rend 0 et n'écrit rien sur
@@ -33,7 +37,9 @@ fi
 
 OUT="$(mktemp "${TMPDIR:-/tmp}/vf-plugin-v2.XXXXXX")"
 trap 'rm -f "$OUT"' EXIT
-"$NODE" --test --test-reporter=tap "$@" > "$OUT" 2>&1
+TTMO="${VF_TEST_TIMEOUT_MS:-900000}"
+case "$TTMO" in ''|*[!0-9]*|0) TTMO=900000 ;; esac
+"$NODE" --test --test-reporter=tap "--test-timeout=$TTMO" "$@" > "$OUT" 2>&1
 RC=$?
 
 num() { awk -v k="$1" '$1=="#" && $2==k {v=$3} END{print v+0}' "$OUT"; }

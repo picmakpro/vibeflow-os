@@ -2,12 +2,12 @@
 // lib/context.js et lib/idle.js est tuée par un mutant rouge. Un mutant qui survit est un échec.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { runMutant } from "./helpers/mutate.mjs";
+import { reportKill, runMutant } from "./helpers/mutate.mjs";
 
 const killed = (name, file, testFile, from, to) =>
-  test(`mutant ${name} tué`, () => {
-    const r = runMutant({ file: `lib/${file}`, testFile, from, to });
-    assert.notEqual(r.code, 0, `mutant « ${name} » SURVIT\n${r.stdout.slice(-400)}`);
+  test(`mutant ${name} tué`, async (t) => {
+    const r = await runMutant({ file: `lib/${file}`, testFile, from, to });
+    reportKill(t, name, r, assert);
   });
 
 const SS = "session-start.js";

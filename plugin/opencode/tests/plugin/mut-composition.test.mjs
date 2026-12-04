@@ -1,12 +1,12 @@
 // Mutants de la composition et des gardes du squelette 91-01 (OCED-19) : l'assistant de mutation n'existait pas en vague 1.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { runMutant } from "./helpers/mutate.mjs";
+import { reportKill, runMutant } from "./helpers/mutate.mjs";
 
 const killed = (name, args) =>
-  test(`mutant ${name} tué`, () => {
-    const r = runMutant(args);
-    assert.notEqual(r.code, 0, `mutant « ${name} » SURVIT\n${r.stdout.slice(-400)}`);
+  test(`mutant ${name} tué`, async (t) => {
+    const r = await runMutant(args);
+    reportKill(t, name, r, assert);
   });
 
 killed("(a) enregistrement des artefacts déplacé avant installPretool", {

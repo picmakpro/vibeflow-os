@@ -1,12 +1,12 @@
 // Mutants M1-M10 du pont PreToolUse (OCED-14, OCED-19) : aucun chemin d'erreur ne devient une autorisation.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { runMutant } from "./helpers/mutate.mjs";
+import { reportKill, runMutant } from "./helpers/mutate.mjs";
 
 const killed = (name, args) =>
-  test(`mutant ${name} tué`, () => {
-    const r = runMutant(args);
-    assert.notEqual(r.code, 0, `mutant « ${name} » SURVIT\n${r.stdout.slice(-400)}`);
+  test(`mutant ${name} tué`, async (t) => {
+    const r = await runMutant(args);
+    reportKill(t, name, r, assert);
   });
 
 killed("M1 délai → passe", {

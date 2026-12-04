@@ -1,12 +1,12 @@
 // Mutants de la table de pont (OCED-19) : chaque garde est tuée par un mutant rouge.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { runMutant } from "./helpers/mutate.mjs";
+import { reportKill, runMutant } from "./helpers/mutate.mjs";
 
 const killed = (name, args) =>
-  test(`mutant ${name} tué`, () => {
-    const r = runMutant({ testFile: "bridge.test.mjs", ...args });
-    assert.notEqual(r.code, 0, `mutant « ${name} » SURVIT\n${r.stdout.slice(-400)}`);
+  test(`mutant ${name} tué`, async (t) => {
+    const r = await runMutant({ testFile: "bridge.test.mjs", ...args });
+    reportKill(t, name, r, assert);
   });
 
 killed("(a) entriesFor par sous-chaîne au lieu de l'égalité de jeton", {
