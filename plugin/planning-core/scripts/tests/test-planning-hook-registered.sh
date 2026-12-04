@@ -36,8 +36,12 @@
 #             pas une chaîne ou qui porte un chemin absolu hors du lab ; True sur une émission conforme (chemin relatif et fichier du lab permis)
 #   R-DEPOT-INTACT (M3, fix-46-a) aucune section n'écrit dans ce dépôt : « cksum taille chemin » de chaque journal de D1 (surveillance.log) sous .planning/
 #             comparés avant et après chaque groupe de sections ; un journal apparu, modifié (même vidé) ou disparu rougit
+#   R-EVT-09  (46.1-08, P461-D-03b) le pré-filtre lit CLAUDE_PROJECT_DIR pour SubagentStop et SubagentHandback, sous quatre shells : cwd dev et projet dev, octet vide sans lancer
+#             le script ni python3 ; cwd dev et projet adhérent, le script EST lancé (copie armée : SubagentStop `decision: block` citant G4P, SubagentHandback deny citant G4P) ;
+#             projet absent, vide ou relatif : court-circuit ; Write d'un lab dev, projet adhérent : court-circuit (aucune lecture du projet hors de ces deux entrées) ;
+#             chaque rejeu porte un `agent_id` propre au cas, au shell et à la commande comparée (jamais `agent-test`)
 #   Mutants : MUT-EVT-REPLI-HANDBACK, MUT-EVT-FAILOPEN, MUT-EVT-ADHESION, MUT-EVT-PREFILTRE, MUT-EVT-FILEPATH, MUT-EVT-EXIT2,
-#   MUT-EVT-EXIT2-STATIQUE, MUT-CMD01-* (hooks.json mutés), chacun avec sa trace assertion / attendu / obtenu.
+#   MUT-EVT-EXIT2-STATIQUE, MUT-EVT-PROJET (la commande sans la clause du projet : R-EVT-09 (b) rougit), MUT-CMD01-* (hooks.json mutés), chacun avec sa trace assertion / attendu / obtenu.
 #
 # Portable GNU/BSD (P45-D-16) : ni `stat -f/-c`, ni `sed -i`, ni `timeout`, ni `readlink -f` ;
 # comparaisons par `cmp -s` (jamais `diff`) ; tout le travail fin est fait par Python (PYBIN).
@@ -2467,6 +2471,131 @@ def controle_evt_08(ctx, adh):
                           "hors du lab dans additionalContext, émissions conformes acceptées")
 
 
+# -------------------------------------------------------------------------------------------------
+# R-EVT-09 : le pré-filtre lit CLAUDE_PROJECT_DIR pour SubagentStop et SubagentHandback (46.1-08, P461-D-03b)
+# -------------------------------------------------------------------------------------------------
+CLAUSE_PROJET = ("case $I in *'\"hook_event_name\":\"SubagentStop\"'*|*'\"tool_name\":\"SubagentHandback\"'*) "
+                 "case ${CLAUDE_PROJECT_DIR:-} in /*) vf_px \"$CLAUDE_PROJECT_DIR\" || return 1 ;; esac ;; esac; ")
+DEF_PRODUCTEUR_BASH = "---\nname: producteur-bash\ndescription: agent synthétique d'un cas de test, jamais exécuté\ntools: Read, Bash\n---\nCorps.\n"
+
+
+def avec_agent_id(brut, ident):
+    """Le payload `brut` (JSON compact) dont `agent_id` vaut `ident` : chaque rejeu porte un identifiant PROPRE au cas, au shell et à la commande
+    comparée, jamais la constante `agent-test` (P461-D-04 : une fois le compteur de 46.1-09 en place, un second rejeu du même couple
+    (session_id, agent_id) sur une copie armée passerait et changerait l'attendu)."""
+    obj = json.loads(brut.decode("utf-8"))
+    obj["agent_id"] = ident
+    return json.dumps(obj, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+
+
+def dossier_g4p_arme(ctx):
+    """Copie du script LIVRÉ dont les huit constantes ARMEMENT_* valent `armed` (le livré peut avoir G4′ en `observe` : elle n'y refuse alors rien ; la table
+    d'armement refuse un ordre d'étapes incohérent, d'où les huit)."""
+    texte, n = re.subn(r'^(ARMEMENT_(?:G6|G5|G1|G7|ROLE|G3|G4|G4P) = )"(?:observe|armed)"', r'\1"armed"', open(ctx.hook, encoding="utf-8").read(), flags=re.M)
+    if n != 8:
+        raise RuntimeError("huit constantes ARMEMENT_* attendues, %d trouvée(s)" % n)
+    d = ctx.unique("scripts-g4p-arme")
+    ecrire(os.path.join(d, "planning-hook.sh"), texte)
+    os.chmod(os.path.join(d, "planning-hook.sh"), 0o755)
+    return d
+
+
+def controle_evt_09(ctx, texte, dev, adh, arme, variante=""):
+    """R-EVT-09 (P461-D-03b), sous sh, dash, bash et zsh, aux deux événements : (a) cwd dev et projet dev : octet vide, code 0, NI le script NI python3 ;
+    (b) cwd dev et projet adhérent : le script EST lancé (marqueur) et, avec le vrai script sur une copie armée, SubagentStop `decision: block` qui cite G4P
+    (code 0), SubagentHandback un deny qui cite G4P ; (c) projet absent, vide ou relatif, cwd dev : court-circuit (le cœur l'ignore aussi) ; (d) Write
+    d'un fichier d'un lab dev, projet adhérent : court-circuit (le pré-filtre ne lit pas le projet hors SubagentStop et SubagentHandback). `variante`
+    suffixe l'`agent_id` de chaque rejeu."""
+    fautes = []
+    n = [0]
+    sonde = dossier_sonde_lancement(ctx)
+    factice = bin_python_factice(ctx)
+    chemin_path = factice + os.pathsep + os.environ.get("PATH", "/usr/bin:/bin")
+
+    def rejeu(nom, argv, brut, projet, dossier, cwd, extra=None):
+        env = dict(extra or {})
+        if projet is not None:
+            env["CLAUDE_PROJECT_DIR"] = projet
+        n[0] += 1
+        return sous_shell(ctx, nom, argv, texte, dossier, brut, cwd, env)
+
+    def court_circuit(etiquette, nom, argv, brut, projet):
+        marque = ctx.unique("marque-lancement")
+        rc, out, err = rejeu(nom, argv, brut, projet, sonde, dev, {"VF_SONDE_LANCE": marque})
+        if rc != 0 or out != b"" or err:
+            fautes.append("%s, shell %s : stdout 0 octet, stderr vide, code 0 (attendu) — obtenu rc=%d out=%s err=%s" % (etiquette, nom, rc, court(out), court(err)))
+        if os.path.exists(marque):
+            fautes.append("%s, shell %s : le script du hook n'est PAS lancé (attendu : court-circuit) — obtenu : le script a été lancé" % (etiquette, nom))
+
+    for nom, argv in shells_presents():
+        for evt in ("SubagentStop", "SubagentHandback"):
+            def charge(cas):
+                return avec_agent_id(payload_evt(evt, dev, agent_type="producteur-bash"), "evt09-%s-%s-%s%s" % (cas, evt, nom, variante))
+            court_circuit("(a) %s, cwd dev, projet dev" % evt, nom, argv, charge("a"), dev)
+            # (b) le cœur est atteint
+            marque = ctx.unique("marque-lancement")
+            rc, out, err = rejeu(nom, argv, charge("b"), adh, sonde, dev, {"VF_SONDE_LANCE": marque})
+            if rc != 0 or out != b"" or err:
+                fautes.append("(b) %s, shell %s : le script factice rend un octet vide, code 0 (attendu) — obtenu rc=%d out=%s" % (evt, nom, rc, court(out)))
+            if not os.path.exists(marque):
+                fautes.append("(b) %s, shell %s, cwd dev et projet adhérent : le script du hook EST lancé (attendu) — obtenu : court-circuit, octet vide" % (evt, nom))
+            rc, out, err = rejeu(nom, argv, charge("b-reel"), adh, arme, dev)
+            if evt == "SubagentStop":
+                try:
+                    obj = json.loads(out.decode("utf-8"))
+                except ValueError:
+                    obj = None
+                bloque = isinstance(obj, dict) and obj.get("decision") == "block" and isinstance(obj.get("reason"), str) and "G4P" in obj["reason"]
+                if rc != 0 or err or not bloque:
+                    fautes.append("(b) SubagentStop, shell %s, script réel sur copie armée : `decision: block` qui cite G4P, code 0 (attendu) — obtenu rc=%d out=%s err=%s" % (nom, rc, court(out), court(err)))
+            else:
+                raison = raison_deny(rc, out, err)
+                if raison is None or "G4P" not in raison:
+                    fautes.append("(b) SubagentHandback, shell %s, script réel sur copie armée : un deny qui cite G4P (attendu) — obtenu rc=%d out=%s err=%s" % (nom, rc, court(out), court(err)))
+            # (c) projet absent, vide ou relatif : ignoré comme le cœur l'ignore
+            for libelle, projet in (("absent", None), ("vide", ""), ("relatif", "projet/relatif")):
+                court_circuit("(c) %s, projet %s" % (evt, libelle), nom, argv, charge("c-" + libelle), projet)
+        # (d) tout autre événement : inchangé (Write d'un fichier d'un lab dev, projet adhérent)
+        brut = avec_agent_id(payload("Write", entree_outil("Write", dev + "/.planning/STATE.md"), dev, agent_type="agent-test"), "evt09-d-%s%s" % (nom, variante))
+        court_circuit("(d) Write d'un lab dev, projet adhérent", nom, argv, brut, adh)
+    marque = ctx.unique("marque-python")
+    brut = avec_agent_id(payload_evt("SubagentStop", dev, agent_type="producteur-bash"), "evt09-py-a%s" % variante)
+    rc, out, err = rejeu("sh", ["/bin/sh", "-c"], brut, dev, ctx.scripts_dir, dev, {"PATH": chemin_path, "VF_SONDE_PY": marque})
+    if rc != 0 or out != b"" or err or os.path.exists(marque):
+        fautes.append("(a) SubagentStop, script réel : python3 jamais lancé, octet vide, code 0 (attendu) — obtenu rc=%d out=%s python3 lancé=%s" % (rc, court(out), os.path.exists(marque)))
+    detail = ("%d rejeux sous %d shells : cwd dev et projet dev, SubagentStop et SubagentHandback, octet vide sans lancer le script ni python3 ; cwd dev et projet adhérent, "
+              "le script est lancé (SubagentStop : block G4P, SubagentHandback : deny G4P, copie armée) ; projet absent, vide ou relatif : court-circuit ; Write d'un lab dev, "
+              "projet adhérent : court-circuit" % (n[0], len(shells_presents())))
+    return (not fautes), ("; ".join(fautes[:3]) + (" (+%d autre(s))" % (len(fautes) - 3) if len(fautes) > 3 else "") if fautes else detail)
+
+
+def evt09(ctx):
+    # --- R-EVT-09 (46.1-08, P461-D-03b) : le pré-filtre lit CLAUDE_PROJECT_DIR pour SubagentStop et SubagentHandback
+    if TOKEN not in ctx.cmd:
+        print("NOTE R-EVT-09 forme posée dans un lab : la commande dépend de CLAUDE_PROJECT_DIR pour trouver le script — le cas n'est pas rejoué (jamais un vert)")
+        return
+    base09 = ctx.unique("evt09")
+    dev09 = fabriquer_lab(os.path.join(base09, "dev"), False)
+    adh09 = fabriquer_lab(os.path.join(base09, "adh"), True)
+    ecrire(os.path.join(adh09, ".claude", "agents", "producteur-bash.md"), DEF_PRODUCTEUR_BASH)
+    arme09 = dossier_g4p_arme(ctx)
+    o9 = controle_evt_09(ctx, ctx.cmd, dev09, adh09, arme09)
+    ok("R-EVT-09 " + o9[1]) if o9[0] else ko("R-EVT-09", "le pré-filtre laisse atteindre le cœur un SubagentStop ou SubagentHandback dont le projet de session est adhérent, et court-circuite toujours le cas dev/dev",
+                                              "conforme", o9[1])
+    # MUT-EVT-PROJET : la commande dont le pré-filtre ignore CLAUDE_PROJECT_DIR (la clause retirée : la commande d'avant 46.1-08)
+    if ctx.cmd.count(CLAUSE_PROJET) != 1:
+        komut("EVT-PROJET", "clause du projet de session présente une fois dans la commande enregistrée", "1 occurrence", "%d occurrence(s)" % ctx.cmd.count(CLAUSE_PROJET))
+    else:
+        mutant_projet = ctx.cmd.replace(CLAUSE_PROJET, "")
+        chemin_mut = ctx.unique("cmd-evt-projet") + ".sh"
+        ecrire(chemin_mut, mutant_projet.replace(TOKEN, "/nonexistent"))
+        sn = subprocess.run(["/bin/sh", "-n", chemin_mut], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        if sn.returncode != 0:
+            komut("EVT-PROJET", "texte muté valide (sh -n)", "mutant valide", "sh -n ÉCHOUE : " + court(sn.stderr))
+        else:
+            mutant_controle("EVT-PROJET", o9, controle_evt_09(ctx, mutant_projet, dev09, adh09, arme09, variante="-mut"), "R-EVT-09 (b) (pré-filtre qui ignore CLAUDE_PROJECT_DIR)")
+
+
 def sec_evenements(ctx):
     adh, dev = _labs_simples(ctx, "evt")
     # --- R-EVT-08 (appels directs du juge d'émission : aucun hook lancé, aucune écriture)
@@ -2550,6 +2679,7 @@ def sec_evenements(ctx):
     else:
         mutant_controle("EVT-EXIT2-STATIQUE", o7, controle_evt_07(ctx, adh, source=os.path.join(deux_s, "planning-hook.sh")), "R-EVT-07 (contrôle statique : `sys.exit(2)` dans le script)")
 
+    evt09(ctx)
 
 SECTIONS = {
     "borne": sec_borne,
