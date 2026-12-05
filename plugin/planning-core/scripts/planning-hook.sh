@@ -3562,13 +3562,18 @@ def juges_diagnostic(racine):
 # Lecture bornée en octets, état borné en entrées (les plus anciennes évincées, tracées). Aucune erreur d'état ne change la décision : elle est tracée.
 BORNE_ENTREES_ETAT_G4P = 256
 BORNE_LECTURE_ETAT_G4P = 65536
+# 46.1-fix-6 : le verrou n'est JAMAIS attendu sans fin. `LOCK_NB` et une reprise courte (toutes les PAS_VERROU_ETAT_G4P_S secondes, au plus
+# DELAI_VERROU_ETAT_G4P_S) ; au-delà, une erreur d'état (`OSError`) que l'appelant trace (`erreur-etat-g4p`) sans changer la décision (P461-D-04a : « aucune
+# erreur d'état ne change la décision »). Un processus qui tient le verrou (le moteur de planning, un worker hostile) ne fait plus dépasser l'échéance du cœur.
+DELAI_VERROU_ETAT_G4P_S = 1.5
+PAS_VERROU_ETAT_G4P_S = 0.05
 LIGNE_ETAT_G4P_RE = re.compile(r"^(\S+)  session=(\S+)  agent=(\S+)  etat=(bloque|juge-handback)$")
 
 
 def verrou_etat_g4p(racine):
     """Descripteur du verrou de l'état : `<racine>/.planning/config.json` ouvert en lecture seule SANS suivre de lien (`O_NOFOLLOW`), régulier (`fstat`),
-    verrou exclusif posé quand `fcntl` existe. Un `.planning` en lien, un `config.json` absent, en lien ou irrégulier : exception (l'appelant la trace).
-    Fermer le descripteur relâche le verrou."""
+    verrou exclusif posé quand `fcntl` existe, SANS bloquer (`LOCK_NB`, reprise bornée par DELAI_VERROU_ETAT_G4P_S : 46.1-fix-6). Un `.planning` en lien,
+    un `config.json` absent, en lien ou irrégulier, un verrou tenu au-delà du délai : exception (l'appelant la trace). Fermer le descripteur relâche le verrou."""
     planning = os.path.join(racine, NOM_PLANNING)
     if os.path.islink(planning):
         raise OSError("planning en lien : aucun état")
@@ -3577,7 +3582,15 @@ def verrou_etat_g4p(racine):
         if not stat.S_ISREG(os.fstat(descripteur).st_mode):
             raise OSError("verrou de l'état : fichier irrégulier")
         if fcntl is not None:
-            fcntl.flock(descripteur, fcntl.LOCK_EX)  # g4p-etat-verrou
+            fin = time.monotonic() + DELAI_VERROU_ETAT_G4P_S
+            while True:
+                try:
+                    fcntl.flock(descripteur, fcntl.LOCK_EX | fcntl.LOCK_NB)  # g4p-etat-verrou
+                    break
+                except BlockingIOError:
+                    if time.monotonic() >= fin:  # g4p-etat-delai
+                        raise OSError("verrou de l'état : délai dépassé (DELAI_VERROU_ETAT_G4P_S)")
+                    time.sleep(PAS_VERROU_ETAT_G4P_S)
     except BaseException:
         os.close(descripteur)
         raise

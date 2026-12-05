@@ -50,6 +50,8 @@
 #                 événements ; leurs jumeaux (200 liens, deux portées de 100 entrées) -> silence
 #   R-G4P-16      T-461-07-1 (46.1-fix-6) : config.json de plus de 1 Mio dans le lab du cwd, projet de session adhérent -> jugé dans le projet (UNE ligne `adhesion-indeterminee`) ; aucun
 #                 autre lab adhérent -> le comportement d'avant (silence de SubagentStop, repli de SubagentHandback) TRACÉ (`adhesion-indeterminee-sans-lab`, aucun jugement) ; jumeau : aucune ligne
+#   R-G4P-17      verrou de l'état tenu par un autre processus (46.1-fix-6) : deny G4P au hand-back, block G4P à l'arrêt (la décision sans état), erreur d'état TRACÉE (`erreur-etat-g4p`) ;
+#                 verrou libre : même décision, aucune ligne d'erreur
 #   R-CANG-G4P    check-gates-alive.sh : cas G4P-handback, G4P-stop et G4P-sequence (producteur synthétique `canary-producteur` doté de Bash) ; état livré : observation,
 #                 code 3 ; copie armée : deny, block puis la séquence du compteur (blocage unique, passage tracé, non-rejugement après hand-back), code 3 ; evaluer_g4p
 #                 neutralisé : signal qui nomme G4P ; compteur neutralisé (`# g4p-compteur`) : signal (code 0, UNE ligne) qui nomme G4P-sequence et aucun autre cas (46.1-10, P461-D-04b)
@@ -1276,8 +1278,8 @@ def structure_etat(chemin_hook):
     flocks = [n for n in ast.walk(verrou) if isinstance(n, ast.Call) and attribut_de(n.func, "fcntl", "flock")]
     if not flocks:
         fautes.append("verrou : un appel fcntl.flock(<descripteur>, fcntl.LOCK_EX) dans verrou_etat_g4p attendu — obtenu aucun appel de verrou")
-    elif not any(len(n.args) == 2 and isinstance(n.args[0], ast.Name) and n.args[0].id in ouverts and attribut_de(n.args[1], "fcntl", "LOCK_EX") for n in flocks):
-        fautes.append("verrou : flock exclusif (LOCK_EX) sur le descripteur ouvert par os.open attendu — obtenu %s" % [ast.dump(n)[:80] for n in flocks])
+    elif not any(len(n.args) == 2 and isinstance(n.args[0], ast.Name) and n.args[0].id in ouverts and exclusif_non_bloquant(n.args[1]) for n in flocks):
+        fautes.append("verrou : flock exclusif NON bloquant (LOCK_EX | LOCK_NB, 46.1-fix-6) sur le descripteur ouvert par os.open attendu — obtenu %s" % [ast.dump(n)[:120] for n in flocks])
     if not any(isinstance(n, ast.Return) and isinstance(n.value, ast.Name) and n.value.id in ouverts for n in ast.walk(verrou)):
         fautes.append("verrou : verrou_etat_g4p rend le descripteur verrouillé attendu — obtenu aucun retour du descripteur")
     # etat_g4p : verrou, puis try { lecture ... remplacement } finally { fermeture du descripteur }
@@ -1697,6 +1699,51 @@ def controle_g4p_16(ctx, script):
                           "silence de SubagentStop, repli de SubagentHandback, UNE ligne adhesion-indeterminee-sans-lab, aucun jugement ; jumeau (cwd petit) : aucune ligne d'indétermination")
 
 
+def tenir_verrou(chemin, secondes):
+    """Sous-processus qui tient `flock(LOCK_EX)` sur `chemin` ; rendu une fois le verrou posé. À tuer par l'appelant."""
+    p = subprocess.Popen([sys.executable, "-I", "-c", "import fcntl, os, sys, time\nfd = os.open(sys.argv[1], os.O_RDONLY)\nfcntl.flock(fd, fcntl.LOCK_EX)\n"
+                          "print('pris', flush=True)\ntime.sleep(float(sys.argv[2]))", chemin, str(secondes)], stdout=subprocess.PIPE)
+    if p.stdout.readline().strip() != b"pris":
+        p.kill()
+        p.wait()
+        raise RuntimeError("le verrou de test n'a pas été posé")
+    return p
+
+
+def controle_g4p_17(ctx, script):
+    """R-G4P-17 (verrou de l'état, 46.1-fix-6) : un processus qui TIENT le verrou du fichier d'état (`flock` exclusif sur `.planning/config.json`) ne fait plus
+    dépasser l'échéance du cœur. Copie armée, producteur doté de Bash, rapport sans sortie brute : le SubagentHandback est refusé (deny G4P) et le
+    SubagentStop bloqué (block G4P) — la décision de l'appel sans état (P461-D-04a) — et l'erreur d'état est TRACÉE (`erreur-etat-g4p` : UNE ligne au
+    hand-back, deux à l'arrêt, qui consulte puis inscrit l'état) ; le
+    verrou relâché, le jumeau (aucun verrou tenu) décide de même sans ligne d'erreur."""
+    d = ctx.copie_forcee(_dossier(ctx, script), "armed")
+    fautes = []
+    lab = fabriquer_lab(ctx, "g4p-17")
+    config = os.path.join(lab, ".planning", "config.json")
+    tenant = tenir_verrou(config, 60)
+    try:
+        for evenement, fabrique in EVENEMENTS_09:
+            cache = dossier_neuf(ctx, "cache-g4p-17")
+            rc, out, err = ctx.lancer(fabrique(lab, "producteur-bash", RAPPORT_SANS_PREUVE), cwd=lab, dossier=d, extra_env={"XDG_CACHE_HOME": cache})
+            faute = _attendu_juge(evenement, rc, out, err)
+            erreurs = [l for l in lignes_journal(cache) if "erreur-etat-g4p" in l]
+            attendues = 1 if evenement == "SubagentHandback" else 2   # le repli SubagentStop consulte l'état (hand-back) puis l'inscrit (blocage) : deux erreurs d'état
+            if faute or len(erreurs) != attendues:
+                fautes.append("verrou tenu, %s : %s, %d ligne(s) erreur-etat-g4p attendue(s) — obtenu %d" % (evenement, faute or "décision conforme", attendues, len(erreurs)))
+    finally:
+        tenant.kill()
+        tenant.wait()
+    for evenement, fabrique in EVENEMENTS_09:
+        cache = dossier_neuf(ctx, "cache-g4p-17-jumeau")
+        rc, out, err = ctx.lancer(fabrique(lab, "producteur-bash", RAPPORT_SANS_PREUVE), cwd=lab, dossier=d, extra_env={"XDG_CACHE_HOME": cache})
+        faute = _attendu_juge(evenement, rc, out, err)
+        erreurs = [l for l in lignes_journal(cache) if "erreur-etat-g4p" in l]
+        if faute or erreurs:
+            fautes.append("jumeau (verrou libre), %s : %s, aucune ligne erreur-etat-g4p attendue — obtenu %d" % (evenement, faute or "décision conforme", len(erreurs)))
+    return (not fautes), ("; ".join(fautes[:4]) if fautes else
+                          "verrou tenu par un autre processus : deny G4P au hand-back (UNE ligne erreur-etat-g4p), block G4P à l'arrêt (deux : consultation puis inscription) ; verrou libre : même décision, aucune ligne d'erreur")
+
+
 # Canary de session : cas G4P-handback et G4P-stop (R-CANG-G4P)
 # =================================================================================================
 EVENEMENTS_CABLES = ("PreToolUse", "SubagentStop", "CwdChanged", "FileChanged", "SessionStart")
@@ -1864,6 +1911,7 @@ def sec_stop(ctx):
             ("R-G4P-10", controle_g4p_10, "P461-D-03 : lab du cwd OU du projet pour SubagentHandback et SubagentStop"),
             ("R-G4P-15", controle_g4p_15, "T-461-06-2 : budget global d'entrées, index incomplet jugé"),
             ("R-G4P-16", controle_g4p_16, "T-461-07-1 : adhésion indéterminée tranchée par lab, tracée"),
+            ("R-G4P-17", controle_g4p_17, "verrou de l'état tenu : décision inchangée, erreur tracée"),
             ("R-G4P-11", controle_g4p_11, "P461-D-04 : un seul blocage par agent_id, passage tracé"),
             ("R-G4P-12", controle_g4p_12, "P461-D-04 : jamais rejugé après hand-back, stop_hook_active lu"),
             ("R-G4P-13", controle_g4p_13, "P461-D-04a : état borné, sous verrou, jamais suivi")):
@@ -1955,6 +2003,9 @@ def sec_mutants_stop(ctx):
     tuer(ctx, "G4P-ETAT-BORNE", "# g4p-etat-borne", "if False:  # g4p-etat-borne", "R-G4P-13", controle_g4p_13)
     tuer(ctx, "G4P-ETAT-EVICTION", "# g4p-etat-eviction", "pass  # g4p-etat-eviction", "R-G4P-13", controle_g4p_13)
     tuer(ctx, "G4P-ETAT-VERROU", "# g4p-etat-verrou", "pass  # g4p-etat-verrou", "R-G4P-13", controle_g4p_13)
+    # 46.1-fix-6 : le verrou bloquant d'avant (LOCK_EX seul, sans reprise) -> R-G4P-17 ; le délai jamais atteint (la reprise ne finit plus) -> R-G4P-17
+    tuer(ctx, "G4P-ETAT-VERROU-BLOQUANT", "# g4p-etat-verrou", "fcntl.flock(descripteur, fcntl.LOCK_EX); break  # g4p-etat-verrou", "R-G4P-17", controle_g4p_17)
+    tuer(ctx, "G4P-ETAT-DELAI", "# g4p-etat-delai", "if False:  # g4p-etat-delai", "R-G4P-17", controle_g4p_17)
     tuer(ctx, "G4P-ENTREES", "# g4p-entrees", "if False:  # g4p-entrees", "R-G4P-15", controle_g4p_15)
     tuer(ctx, "G4P-ADHESION-PAR-LAB", "# g4p-adhesion-par-lab", "except ZeroDivisionError:  # g4p-adhesion-par-lab", "R-G4P-16", controle_g4p_16)
     tuer(ctx, "G4P-INDETERMINE-SANS-LAB", "# g4p-indetermine-sans-lab", "if False:  # g4p-indetermine-sans-lab", "R-G4P-16", controle_g4p_16)
