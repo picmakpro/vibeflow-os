@@ -413,7 +413,10 @@ def evenements_non_cables(candidats, reconnues):
 
 
 # --- Rejeu ---------------------------------------------------------------------------------------
-def fabriquer_payload(spec, lab):
+def fabriquer_payload(spec, lab, ident=None):
+    """Payload d'un cas. `ident` : l'identifiant du cas de CANARIS, dont l'`agent_id` est dérivé (P461-D-04) : le repli SubagentStop de G4′ tient un compteur par
+    (session_id, agent_id), et un hand-back puis un arrêt joués sous le même identifiant ne se jugeraient plus l'un l'autre."""
+    agent_id = "canary-" + (ident or "nominal")
     outil, _, reste = spec.partition(":")
     chemin, _, agent = reste.partition("@")
     if not reste:
@@ -429,7 +432,7 @@ def fabriquer_payload(spec, lab):
         stop = {"session_id": "canary", "transcript_path": "transcript.jsonl", "cwd": lab, "permission_mode": "default",
                 "hook_event_name": "SubagentStop", "stop_hook_active": False}
         if agent:
-            stop["agent_id"] = "canary-agent"
+            stop["agent_id"] = agent_id
             stop["agent_type"] = agent
         stop["last_assistant_message"] = RAPPORTS_G4P.get(chemin, chemin or "rapport du canary")
         return json.dumps(stop, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
@@ -447,7 +450,7 @@ def fabriquer_payload(spec, lab):
     obj = {"session_id": "canary", "transcript_path": "transcript.jsonl", "cwd": lab,
            "prompt_id": "canary", "permission_mode": "default"}
     if agent:
-        obj["agent_id"] = "canary-agent"
+        obj["agent_id"] = agent_id
         obj["agent_type"] = agent
     obj["hook_event_name"] = "PreToolUse"
     obj["tool_name"] = outil
@@ -486,6 +489,7 @@ class Rejeu:
         self.commande = commande
         self.projet = projet
         self.tmp = tmp
+        self.ident = None  # identifiant du cas joué (agent_id du payload) ; None pour le cas nominal
         self.lab = os.path.realpath(os.path.join(tmp, "lab"))
         os.makedirs(os.path.join(self.lab, ".planning"))
         with open(os.path.join(self.lab, ".planning", "config.json"), "w", encoding="utf-8") as fh:
@@ -577,7 +581,7 @@ class Rejeu:
 
     def jouer(self, mode, spec):
         try:
-            p = subprocess.run(["/bin/sh", "-c", self.commande], input=fabriquer_payload(spec, self.lab),
+            p = subprocess.run(["/bin/sh", "-c", self.commande], input=fabriquer_payload(spec, self.lab, self.ident),
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=self.env(mode),
                                cwd=self.lab, timeout=DELAI_REJEU)
         except subprocess.TimeoutExpired:
@@ -756,6 +760,7 @@ def main():
         if nominal != "silence":
             echecs.append("nominal (attendu silence, obtenu " + nominal + ")")
         for identifiant, gate, mode, spec, _etiquettes in cas:
+            rejeu.ident = identifiant  # canary-ident : agent_id propre au cas
             attendu = attendu_de(gate, spec, table)
             if attendu == "observation":
                 obtenu = rejeu.jouer_observation(mode, spec, gate)

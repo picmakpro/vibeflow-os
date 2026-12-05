@@ -2882,6 +2882,8 @@ def evaluer_g4p(contexte):
         observer(Verdict("G4P", None, signal), contexte)
     if not perimetre_g4p(candidats, incomplet):  # g4p-perimetre
         return []
+    if outil == OUTIL_HANDBACK and TABLE_ARMEMENT.get("G4P") == "armed":  # g4p-handback-inscrit
+        etat_g4p_protege(contexte, "juge-handback", True, ("juge-handback",))  # jugé au hand-back (verdict ou non) : jamais rejugé à l'arrêt (46.1-09, P461-D-04)
     if sortie_brute_presente(message):
         return []
     return [Verdict("G4P", "agents/" + agent_type, RAISON_G4P % (agent_type, agent_type))]  # g4p-verdict
@@ -3668,12 +3670,18 @@ def mode_subagent_stop(contexte):
         return None
     suivi = dict(contexte, outil=EVT_SUBAGENT_STOP)
     compte = TABLE_ARMEMENT.get("G4P") == "armed" and agent_suivi_g4p(contexte["payload"])  # compteur (46.1-09, P461-D-04) : G4P armé et agent identifié seulement
+    if compte and etat_g4p_protege(suivi, "juge-handback", False, ("juge-handback",)):  # g4p-handback-consulte
+        return None  # jugé au hand-back : jamais rejugé à l'arrêt
     refus, _citations = decider(evaluer_protege("G4P", evaluer_g4p, suivi), suivi)
     if refus:
         if compte:
-            deja = etat_g4p_protege(suivi, "bloque", True, ("bloque",))
+            actif = contexte["payload"].get("stop_hook_active") is True  # g4p-stop-actif : absent, null ou false = premier passage (#83365)
+            deja = etat_g4p_protege(suivi, "bloque", not actif, ("bloque",))
             if deja:  # g4p-compteur
                 tracer_plafond_g4p(suivi, "second arrêt du même agent_id")
+                return None
+            if actif:
+                tracer_plafond_g4p(suivi, "stop_hook_active sans entrée")
                 return None
         return refus
     return None  # evt-mode-subagentstop

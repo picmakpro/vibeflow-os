@@ -36,6 +36,10 @@
 #                 d'un `agent_id` est bloqué (`decision: block`, code 0) et inscrit `etat=bloque` dans `.planning/g4p-etat.log` ; le SECOND passe (stdout vide, état
 #                 inchangé, UNE ligne d'observation `contournement-plafond`) ; un autre `agent_id` est bloqué à son propre premier arrêt ; copie observe : une ligne
 #                 `gate=G4P` par arrêt, aucun fichier d'état. Tout cas qui rejoue plusieurs événements d'agent dans un même lab porte un `agent_id` PROPRE (`AUTO`)
+#   R-G4P-12      P461-D-04 (46.1-09) : jamais rejugé après hand-back, `stop_hook_active` lu — le SubagentHandback de A est refusé et inscrit `etat=juge-handback` ;
+#                 le SubagentStop de A (mode `default` ou `permission_mode` absent) passe ensuite sans évaluation (aucune ligne `contournement-plafond`, aucune entrée
+#                 bloque) ; `stop_hook_active: true` sans entrée : passage tracé ; absent, null ou false : premier passage, block ; une inscription d'état en échec
+#                 (état remplacé par un dossier) garde la décision (deny au hand-back, block à l'arrêt) et laisse une ligne `erreur-etat-g4p`
 #   R-G4P-14      P461-D-02 (W3) : dossier d'agents EXISTANT mais non listable (racine du lab, racine du compte, sous-dossier, sous-dossier lisible sans droit de
 #                 traverser ; droits retirés par chmod, refus d'accès CONSTATÉ avant les cas) -> jugé aux deux événements ; les mêmes dossiers lisibles et le dossier
 #                 ABSENT -> silence. Accès non refusé (suite exécutée par root) : le cas et son mutant sont SAUTÉS, jamais verts — `SAUT R-G4P-14 <motif>` (et
@@ -1129,6 +1133,56 @@ def controle_g4p_11(ctx, script):
                           "propre premier arrêt ; observe : une ligne gate=G4P par arrêt, aucun fichier d'état")
 
 
+def controle_g4p_12(ctx, script):
+    """Jamais rejugé après hand-back, `stop_hook_active` lu (copie armée, rapport sans sortie brute) : le SubagentHandback de A est refusé et inscrit
+    `etat=juge-handback` ; le SubagentStop de A (mode `default` ou `permission_mode` absent) passe ensuite sans évaluation (stdout vide, aucune ligne
+    contournement-plafond, aucune entrée bloque) ; `stop_hook_active: true` sans entrée : passage et UNE ligne contournement-plafond ; absent, null ou
+    false : premier passage, block ; une inscription d'état en échec (état remplacé par un dossier) garde la décision (deny au hand-back, block à l'arrêt)
+    et laisse une ligne d'erreur d'état."""
+    d = ctx.copie_forcee(_dossier(ctx, script), "armed")
+    lab = fabriquer_lab(ctx, "g4p-12")
+    cache = dossier_neuf(ctx, "cache-g4p-12")
+    A = "agent-g4p12-a"
+    fautes = []
+    rc, out, err = jouer_handback(ctx, d, lab, "producteur-bash", RAPPORT_SANS_PREUVE, cache=cache, agent_id=A)
+    if classer(rc, out) != "deny" or err:
+        fautes.append("hand-back de A : deny attendu — obtenu %s %s" % (classer(rc, out), court(out)))
+    if etat_du_couple(lab, A, "juge-handback") != 1:
+        fautes.append("entrée juge-handback inscrite : une ligne etat=juge-handback pour (sess-test, A) attendue — obtenu %s" % ("fichier absent" if lignes_etat(lab) is None else lignes_etat(lab)))
+    for mode in ("default", None):
+        rc, out, err = jouer_stop(ctx, d, lab, "producteur-bash", RAPPORT_SANS_PREUVE, cache=cache, agent_id=A, mode=mode)
+        if rc != 0 or out != b"" or err:
+            fautes.append("après hand-back, arrêt de A (mode %s) : silence attendu — obtenu rc=%d %s %s" % (mode, rc, classer(rc, out), court(out)))
+    if raisons_journal(cache, "contournement-plafond") or etat_du_couple(lab, A, "bloque") != 0:
+        fautes.append("après hand-back : aucune ligne contournement-plafond ni entrée bloque attendues — obtenu %s ; %s" % (raisons_journal(cache, "contournement-plafond"), lignes_etat(lab)))
+    C = "agent-g4p12-c"
+    rc, out, err = jouer_stop(ctx, d, lab, "producteur-bash", RAPPORT_SANS_PREUVE, cache=cache, agent_id=C, actif=True)
+    if rc != 0 or out != b"" or err:
+        fautes.append("stop_hook_active true sans entrée : passage tracé attendu — obtenu rc=%d %s %s" % (rc, classer(rc, out), court(out)))
+    plafond = raisons_journal(cache, "contournement-plafond")
+    if len(plafond) != 1 or "stop_hook_active sans entrée" not in plafond[0]:
+        fautes.append("stop_hook_active true : UNE ligne contournement-plafond (stop_hook_active sans entrée) attendue — obtenu %s" % plafond)
+    for libelle, valeur in (("absent", ABSENT), ("null", None), ("false", False)):
+        rc, out, err = jouer_stop(ctx, d, lab, "producteur-bash", RAPPORT_SANS_PREUVE, cache=cache, actif=valeur)
+        if rc != 0 or classer(rc, out) != "block" or err:
+            fautes.append("stop_hook_active %s : premier passage, block attendu — obtenu rc=%d %s %s" % (libelle, rc, classer(rc, out), court(out)))
+    # inscription d'état en échec : le fichier d'état est un DOSSIER (jamais suivi, jamais remplacé) ; la décision ne change pas
+    lab_e = fabriquer_lab(ctx, "g4p-12-etat-en-echec")
+    os.makedirs(os.path.join(lab_e, ".planning", "g4p-etat.log"))
+    cache_e = dossier_neuf(ctx, "cache-g4p-12-echec")
+    rc, out, err = jouer_handback(ctx, d, lab_e, "producteur-bash", RAPPORT_SANS_PREUVE, cache=cache_e)
+    if classer(rc, out) != "deny" or err:
+        fautes.append("état en échec, hand-back : deny attendu (décision inchangée) — obtenu %s %s" % (classer(rc, out), court(out)))
+    rc, out, err = jouer_stop(ctx, d, lab_e, "producteur-bash", RAPPORT_SANS_PREUVE, cache=cache_e)
+    if rc != 0 or classer(rc, out) != "block" or err:
+        fautes.append("état en échec, arrêt : block attendu (décision inchangée) — obtenu rc=%d %s %s" % (rc, classer(rc, out), court(out)))
+    if not raisons_journal(cache_e, "erreur-etat-g4p") or not os.path.isdir(os.path.join(lab_e, ".planning", "g4p-etat.log")):
+        fautes.append("état en échec : une ligne erreur-etat-g4p et le dossier intact attendus — obtenu %s" % raisons_journal(cache_e, "erreur-etat-g4p"))
+    return (not fautes), ("; ".join(fautes[:4]) if fautes else
+                          "hand-back de A refusé et inscrit juge-handback, arrêt de A ensuite muet (aucune ligne plafond, aucune entrée bloque) ; stop_hook_active true sans entrée : "
+                          "passage tracé ; absent, null, false : block ; état en échec : deny puis block, une ligne d'erreur d'état")
+
+
 # =================================================================================================
 # P461-D-03 / P461-D-03a (46.1-07) : lab du cwd OU du projet de session pour SubagentHandback et SubagentStop (R-G4P-10)
 # =================================================================================================
@@ -1326,6 +1380,8 @@ def controle_cang_g4p(ctx, script):
             fautes.append("le cas %s n'est pas (une seule fois) dans CANARIS" % cas)
     if "canary-producteur" not in texte or "tools: Read, Bash" not in texte:
         fautes.append("la définition du producteur synthétique doté de Bash (canary-producteur) n'est pas dans DEFINITIONS_CANARY")
+    if '"canary-agent"' in texte:
+        fautes.append("le canary porte encore un agent_id constant (canary-agent) : un hand-back puis un arrêt du même agent_id ne se jugent plus l'un l'autre (P461-D-04)")
     if fautes:
         return False, "; ".join(fautes)
     dossier = _dossier(ctx, script)
@@ -1409,7 +1465,8 @@ def sec_stop(ctx):
             ("R-G4P-08", controle_g4p_08, "lab dev : octet vide"),
             ("R-G4P-09", controle_g4p_09, "P461-D-02 : jugé dès l'ambiguïté, union des portées, incomplétude, exclusions, absence"),
             ("R-G4P-10", controle_g4p_10, "P461-D-03 : lab du cwd OU du projet pour SubagentHandback et SubagentStop"),
-            ("R-G4P-11", controle_g4p_11, "P461-D-04 : un seul blocage par agent_id, passage tracé")):
+            ("R-G4P-11", controle_g4p_11, "P461-D-04 : un seul blocage par agent_id, passage tracé"),
+            ("R-G4P-12", controle_g4p_12, "P461-D-04 : jamais rejugé après hand-back, stop_hook_active lu")):
         bon, detail = original_de(ctx, ident, ctrl)
         ok(ident + " " + titre + " : " + detail) if bon else ko(ident, titre, "conforme", detail)
     bon, detail = original_de(ctx, "R-G4P-14", controle_g4p_14)
@@ -1457,6 +1514,12 @@ def sec_mutants_stop(ctx):
     tuer(ctx, "G4P-COMPTEUR", "# g4p-compteur", "if False:  # g4p-compteur", "R-G4P-11", controle_g4p_11)
     tuer(ctx, "G4P-ETAT-ECRITURE", "# g4p-etat-ecriture", "pass  # g4p-etat-ecriture", "R-G4P-11", controle_g4p_11)
     tuer(ctx, "G4P-PLAFOND-TRACE", "# g4p-plafond-trace", "pass  # g4p-plafond-trace", "R-G4P-11", controle_g4p_11)
+    tuer(ctx, "G4P-HANDBACK-INSCRIT", "# g4p-handback-inscrit", "if False:  # g4p-handback-inscrit", "R-G4P-12", controle_g4p_12)
+    tuer(ctx, "G4P-HANDBACK-CONSULTE", "# g4p-handback-consulte", "if False:  # g4p-handback-consulte", "R-G4P-12", controle_g4p_12)
+    tuer(ctx, "G4P-STOP-ACTIF", "# g4p-stop-actif", "actif = False  # g4p-stop-actif", "R-G4P-12", controle_g4p_12)
+    # absent ou null lu comme `true` : seul `false` reste un premier passage
+    tuer(ctx, "G4P-STOP-ACTIF-NUL", "# g4p-stop-actif",
+         'actif = contexte["payload"].get("stop_hook_active") is not False  # g4p-stop-actif', "R-G4P-12", controle_g4p_12)
     tuer(ctx, "G4P-CODE2", "                sortie_blocage_subagent(raisons)", "sortie_blocage_subagent(raisons); os._exit(2)", "R-G4P-04", controle_g4p_04)
     # Adhésion forcée vraie : la sortie silencieuse d'un lab non adhérent retirée (la commande rejouée n'a pas son pré-filtre, `cmd_np`)
     tuer(ctx, "G4P-ADHESION", "sys.exit(0)  # non-adherent", "pass", "R-G4P-08", controle_g4p_08)
