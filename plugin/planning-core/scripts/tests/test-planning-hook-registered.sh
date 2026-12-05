@@ -1358,7 +1358,11 @@ def sec_mutants(ctx):
         ("EXT-5", 'for K in file_path notebook_path; do', 'for K in zz_file zz_note; do', "A14", "C", {}),
         ("EXT-6", '| head -n 1); [ -n "$_m" ]', '| tail -n 1); [ -n "$_m" ]', "E12", "C", {}),
         ("EXT-7", "-q -E '\"planning_version\"[[:space:]]*:[[:space:]]*\"cycles-v1\"'", "-q -F 'cycles-v1'", "A06", "C", {}),
-        ("EXT-8", 'else vf_tight "$(pwd -P)" && D=0; fi; fi\n[ "$D" -eq 0 ]', 'else :; fi; fi\n[ "$D" -eq 0 ]', "E24b", "C", {}),
+        # EXT-8 (E24b) — motif : `else vf_tight "$(pwd -P)" && D=0; fi; fi` (la fin de la condition « aucune clé de chemin : lab du cwd du payload, à défaut celui du
+        # processus »). Re-ciblé par 46.1-fix-6 : la commande de 46.1-10 (e9e447d2) a inséré, entre cette fin et `[ "$D" -eq 0 ]`, la ligne du projet de session
+        # de SubagentStop ; l'ancien motif, qui exigeait `\n[ "$D" -eq 0 ]`, ne se trouvait plus (occurrences=0). Le motif n'a plus de voisin : la mutation
+        # (la branche `else` ne pose plus `D=0`) est la même, un texte inséré après ne le déplace plus.
+        ("EXT-8", 'else vf_tight "$(pwd -P)" && D=0; fi; fi', 'else :; fi; fi', "E24b", "C", {}),
         ("EXT-9", 'then P=$V/$P; else', 'then :; else', "E30", "C", {}),
         ("EXT-10", '..) _r=${_r%/*}; [ -n "$_r" ] || _r=/ ;;', '..) ;;', "A16", "C", {}),
         ("EXT-11", 'if [ -d "$_n" ] && _y=$(cd', 'if false && _y=$(cd', "A18", "C", {}),
