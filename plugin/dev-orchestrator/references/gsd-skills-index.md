@@ -1,5 +1,5 @@
 # GSD Skills Index (auto-généré — NE PAS ÉDITER)
-> Généré le 2026-11-13T08:52:16+01:00 par build-gsd-index.sh depuis @opengsd/gsd-core@1.21.0
+> Généré le 2026-12-05T19:45:22+01:00 par build-gsd-index.sh depuis @opengsd/gsd-core@1.24.0
 
 | Skill | Description |
 |-------|-------------|
