@@ -4,6 +4,7 @@
 #   C4 dossier de plugin/ sans module.json : nœud infra générique + enfant tests (sans liste de noms)
 #   C2 lab neutre : architecture brute · C3 aucun assemblage n'appelle `claude` (faux binaire consignant tout appel)
 #   C5 accord de « fichier de code » dans le résumé d'un dossier : 1 fichier, 2 fichiers (UIFN-06, 70-01)
+#   C8 dépôt imbriqué ignoré par la racine : lu par sa liste git, découpé en cartes de dépôt, de dossier et d'espace de travail
 # Labs jetables dans mktemp, isolation git, HOME jetable. Exit 0 si tout passe, 1 sinon.
 
 set -uo pipefail
@@ -17,7 +18,7 @@ assert_eq() { if [ "$2" = "$3" ]; then echo "  ✅ PASS — $1"; PASS=$((PASS+1)
 assert_gt() { if [ "${2:-0}" -gt "$3" ] 2>/dev/null; then echo "  ✅ PASS — $1 ($2 > $3)"; PASS=$((PASS+1)); else echo "  ❌ FAIL — $1 ($2 ≤ $3)"; FAIL=$((FAIL+1)); fi; }
 
 cat > "$AUX/donnees.mjs" <<'JS'
-// donnees.mjs <sortie> <page> <expression sur j> : lit la zone de données par vf-cockpit-embed.mjs
+// donnees.mjs <dossier de scripts du module> <page> <expression sur j> : lit la zone de données par vf-cockpit-embed.mjs du module
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -48,7 +49,7 @@ mklab() { # mklab <dossier> modules|neutre
   git -C "$L" init -q && git -C "$L" add -A && git -C "$L" -c user.email=t@t -c user.name=t commit -q -m init
 }
 assembler() { PATH="$WORK/fake:$PATH" node "$SCRIPTS/vf-cockpit-build.mjs" "$1" --quiet > "$WORK/build.out" 2>&1; echo $?; }
-donnee() { node "$AUX/donnees.mjs" "$1/.vibeflow/cockpit" "$1/.vibeflow/cockpit/index.html" "$2"; }
+donnee() { node "$AUX/donnees.mjs" "$SCRIPTS" "$1/.vibeflow/cockpit/index.html" "$2"; }
 
 echo "=== C1 — lab à modules : extracteur VibeFlow ==="
 LM="$WORK/modules"; mklab "$LM" modules
@@ -105,7 +106,89 @@ printf -- '- [x] **Phase 1: %s** - premier jet\n' "$TITRE" > "$LT/.planning/ROAD
 printf -- '---\nfiles_modified: [src/util.js]\n---\n<objective>Faire le socle</objective>\n' > "$LT/.planning/phases/01-x/01-01-PLAN.md"
 git -C "$LT" add -A && git -C "$LT" -c user.email=t@t -c user.name=t commit -q -m titre
 assert_eq "C6.2 — l'assemblage rend 0" "$(assembler "$LT")" "0"
-assert_eq "C6.3 — le titre du travail récent est entier (jamais coupé à 60 caractères)" "$(node -e 'const t=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).tasks;console.log(t.length+"|"+(t[0]||{}).title)' "$LT/.vibeflow/cockpit/recent-work.json")" "1|Phase 1 · $TITRE"
+RWA="recent"; RW="$RWA-work"; RWW="Recent"; RWW="$RWW work"; OUTLT="$LT/.vibeflow/cockpit"
+assert_eq "C6.3 — aucun $RW.json n'est écrit (la couche « travail récent » est retirée, 75-09a ; ACTV-12)" "$([ -e "$OUTLT/$RW.json" ] && echo présent || echo absent)" "absent"
+assert_eq "Q2.1 — le titre entier de la phase reste entier (jamais coupé à 60 caractères) sur le nœud de phase de la page Projet" "$(node "$AUX/donnees.mjs" "$SCRIPTS" "$OUTLT/project.html" '(j.nodes.find(n=>n.kind==="phase")||{}).label')" "Phase 1 · $TITRE"
+echo "=== Q1 — un $RW.json hérité est supprimé au prochain assemblage ==="
+printf '{"updatedAt":"2026-01-01T00:00:00Z","tasks":[{"title":"hérité","items":[{"ref":"src/util.js"}]}]}\n' > "$OUTLT/$RW.json"
+assert_eq "Q1.1 — le réassemblage rend 0" "$(assembler "$LT")" "0"
+assert_eq "Q1.2 — le fichier hérité est supprimé" "$([ -e "$OUTLT/$RW.json" ] && echo présent || echo absent)" "absent"
+assert_eq "Q1.3 — aucune clé « recent » dans les données du graphe : aucune carte n'est surlignée" "$(donnee "$LT" "typeof j.$RWA")" "undefined"
+LQ="$WORK/recent-lien"; mklab "$LQ"  neutre
+assert_eq "Q1.4 — témoin : l'assemblage de départ rend 0" "$(assembler "$LQ")" "0"
+echo "dehors" > "$WORK/dehors-q1.txt"; rm -f "$LQ/.vibeflow/cockpit/$RW.json"; ln -s "$WORK/dehors-q1.txt" "$LQ/.vibeflow/cockpit/$RW.json"
+assert_eq "Q1.5 — un lien symbolique sur $RW.json est refusé (code 4) avant toute suppression : sa cible est intacte" "$(assembler "$LQ"):$(cat "$WORK/dehors-q1.txt")" "4:dehors"
+MOT="$SCRIPTS/../skills/cockpit-moteur"
+assert_eq "Q4.1 — le moteur ne lit plus $RW.json et n'écrit plus sa ligne de rapport" "$(grep -c -E "$RW|RECENT WORK" "$MOT/scripts/build.mjs")" "0"
+echo "=== Q2b — une carte prévue pour un plan non fait ==="
+LP="$WORK/prevue"; mklab "$LP" neutre
+printf -- '- [ ] **Phase 1: Socle** - à faire\n' > "$LP/.planning/ROADMAP.md"; rm -f "$LP/.planning/phases/01-x/01-01-SUMMARY.md"
+printf -- '---\nfiles_modified: [src/neuf.js]\n---\n<objective>Faire le socle</objective>\n' > "$LP/.planning/phases/01-x/01-01-PLAN.md"
+git -C "$LP" add -A && git -C "$LP" -c user.email=t@t -c user.name=t commit -q -m prevue
+assert_eq "Q2b.0 — l'assemblage rend 0" "$(assembler "$LP")" "0"
+assert_eq "Q2b.1 — un plan non fait dont files_modified vise un fichier absent donne une carte st:prevu" "$(donnee "$LP" 'j.files.filter(f=>f.p==="src/neuf.js"&&f.st==="prevu").length')" "1"
+echo "=== Q5 — le script de marquage est retiré, plus aucun appelant ==="
+RMJ="recent"; RMJ="$RMJ.mjs"
+assert_eq "Q5.1 — scripts/$RMJ n'existe plus" "$([ -e "$MOT/scripts/$RMJ" ] && echo présent || echo absent)" "absent"
+assert_eq "Q5.2 — refus-ni-recommandation : refresh.mjs ne guide plus vers lui ni vers l'étape « Mark $RW »" "$(grep -c -E "$RMJ|Mark $RWA|$RW" "$MOT/scripts/refresh.mjs")" "0"
+assert_eq "Q5.3 — aucun appelant du script dans le module (hors CHANGELOG et trace du retrait de VENDORED.txt)" "$(grep -rIl "$RMJ" "$SCRIPTS/.." --exclude=CHANGELOG.md --exclude=VENDORED.txt | wc -l | tr -d ' ')" "0"
+echo "=== Q6 — l'export ne porte plus la partie du travail récent ==="
+assert_eq "Q6.1 — graph-query.js ne porte plus recentWork" "$(grep -c "${RWA}Work" "$MOT/assets/graph-query.js")" "0"
+assert_eq "Q6.2 — 60-export.js ne porte plus la partie d'export du travail récent" "$(grep -c -E "$RWW|id: '$RWA'" "$MOT/assets/ui/60-export.js")" "0"
+echo "=== Q7 — inventaire : les fichiers de 75-09a ne portent plus que les exceptions nommées ==="
+assert_eq "Q7.1 — aucune des formes de la couche dans l'assemblage, le moteur, refresh, graph-query et l'export" "$(grep -c -E "$RW|25-$RWA|${RWA}Tip|graph\.$RWA|$RWW|btn-$RWA" "$SCRIPTS/vf-cockpit-build.mjs" "$MOT/scripts/build.mjs" "$MOT/scripts/refresh.mjs" "$MOT/assets/graph-query.js" "$MOT/assets/ui/60-export.js" | awk -F: '{n+=$NF} END {print n+0}')" "0"
+
+echo "=== C7 — résumés de fichiers : ni « > » initial, ni HTML brut, texte sans accents marqué « extrait brut » (PU-G-067, PU-G-068) ==="
+LR="$WORK/resumes"; mklab "$LR" modules; mkdir -p "$LR/plugin/a/references"
+printf '# Titre\n\n> Une citation de tête qui sert de résumé à ce fichier de référence.\n> Sa seconde ligne continue la citation.\n' > "$LR/plugin/a/references/citation.md"
+printf '<picture>\n  <source media="(prefers-color-scheme: dark)" srcset="logo-dark.svg">\n  <img alt="logo" src="logo.svg">\n</picture>\n\nLe texte lisible du fichier commence ici, après le balisage.\n' > "$LR/plugin/a/references/balise.md"
+printf '# Titre\n\nLancer <lab> puis lire <chemin> avant de continuer le travail demandé.\n' > "$LR/plugin/a/references/prose.md"
+printf '# Titre\n\nUne regle auto-scopee est une convention chargee sur certains fichiers, a chaque etape.\n' > "$LR/plugin/a/references/sans-accent.md"
+printf '# Title\n\nThis reference is complete and different from the other one in every detail.\n' > "$LR/plugin/a/references/anglais.md"
+git -C "$LR" add -A && git -C "$LR" -c user.email=t@t -c user.name=t commit -q -m resumes
+assert_eq "C7.0 — l'assemblage rend 0" "$(assembler "$LR")" "0"
+desc() { donnee "$LR" "(j.files.find(f=>f.p==='plugin/a/references/$1')||{}).d"; }
+assert_eq "C7.1 — citation : le « > » initial est retiré, première phrase entière" "$(desc citation.md)" "Une citation de tête qui sert de résumé à ce fichier de référence."
+assert_eq "C7.2 — HTML brut : le résumé est le premier texte lisible, sans balise" "$(desc balise.md)" "Le texte lisible du fichier commence ici, après le balisage."
+assert_eq "C7.3 — un « <lab> » de la prose reste intact (liste fermée de balises)" "$(desc prose.md)" "Lancer <lab> puis lire <chemin> avant de continuer le travail demandé."
+assert_eq "C7.4 — texte sans accents : conservé tel quel, marqué « extrait brut »" "$(desc sans-accent.md)" "Une regle auto-scopee est une convention chargee sur certains fichiers, a chaque etape. (extrait brut)"
+assert_eq "C7.5 — texte anglais sans accents : jamais marqué (mots français seulement)" "$(desc anglais.md)" "This reference is complete and different from the other one in every detail."
+assert_eq "C7.6 — aucun résumé de l'index ne commence par « > » ou « < »" "$(donnee "$LR" 'j.files.filter(f=>f.d&&/^[<>]/.test(f.d)).length')" "0"
+
+echo "=== C8 — dépôt imbriqué que la racine ignore (discover() du moteur) : lu, découpé par espaces de travail ==="
+LI="$WORK/imbrique"; mklab "$LI" neutre
+printf 'app/\n' > "$LI/.gitignore"; git -C "$LI" add -A && git -C "$LI" -c user.email=t@t -c user.name=t commit -q -m ignore
+A="$LI/app"; mkdir -p "$A/apps/mobile/src" "$A/apps/web/src" "$A/packages/core/src" "$A/supabase/functions" "$A/build" "$A/.claude/worktrees/wt"
+for w in apps/mobile apps/web packages/core; do echo '{}' > "$A/$w/package.json"; printf 'export const x = 1;\n' > "$A/$w/src/i.ts"; done
+printf 'export const f = 1;\n' > "$A/supabase/functions/f.ts"; printf 'export const r = 1;\n' > "$A/racine.ts"
+printf 'SECRET=1\n' > "$A/.env"; printf 'export const s = 1;\n' > "$A/ignore.ts"; printf '.env\nignore.ts\n' > "$A/.gitignore"
+printf 'export const w = 1;\n' > "$A/.claude/worktrees/wt/copie.ts"; git -C "$A/.claude/worktrees/wt" init -q
+git -C "$A" init -q && git -C "$A" add -A && git -C "$A" -c user.email=t@t -c user.name=t commit -q -m app
+# un dépôt sous app/ dont le .git désigne un dossier git hors du lab : jamais lu (gitSortant)
+D="$WORK/dehors"; mkdir -p "$D"; printf 'export const d = 1;\n' > "$D/dehors.ts"; git -C "$D" init -q && git -C "$D" add -A && git -C "$D" -c user.email=t@t -c user.name=t commit -q -m d
+mkdir -p "$A/ext"; printf 'gitdir: %s/.git\n' "$D" > "$A/ext/.git"; printf 'export const e = 1;\n' > "$A/ext/e.ts"
+# un core.fsmonitor exécutable posé dans la config d'app : l'environnement durci du moteur ne le lance jamais
+TEMOIN="$WORK/fsmonitor.lance"; printf '#!/bin/sh\ntouch "%s"\n' "$TEMOIN" > "$WORK/fsm.sh"; chmod +x "$WORK/fsm.sh"; git -C "$A" config core.fsmonitor "$WORK/fsm.sh"
+assert_eq "C8.0 — l'assemblage rend 0" "$(assembler "$LI")" "0"
+assert_eq "C8.0b — le fsmonitor d'app n'a pas été lancé par l'assemblage" "$([ -e "$TEMOIN" ] && echo lance || echo jamais)" "jamais"
+git -C "$A" ls-files > /dev/null 2>&1
+assert_eq "C8.0c — témoin : le même fsmonitor est bien lancé par un git ordinaire" "$([ -e "$TEMOIN" ] && echo lance || echo jamais)" "lance"
+git -C "$A" config --unset core.fsmonitor
+SC="$LI/.vibeflow/cockpit/.cache/scan.json"; AR="$LI/.vibeflow/cockpit/architecture.json"
+jq_() { node -e 'const j=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));console.log(new Function("j","return ("+process.argv[2]+")")(j))' "$1" "$2"; }
+assert_eq "C8.1 — deux dépôts lus, la racine puis app (le worktree sous .claude/ n'en est pas un)" "$(jq_ "$SC" 'j.repos.map(r=>r.path).join(",")')" ".,app"
+assert_eq "C8.2 — les fichiers d'app portent son chemin et son dépôt" "$(jq_ "$SC" 'j.files.filter(f=>f.path==="app/apps/web/src/i.ts"&&f.repo==="app").length')" "1"
+assert_eq "C8.3 — ce que app ignore reste hors de la carte (.env, ignore.ts)" "$(jq_ "$SC" 'j.files.filter(f=>/^app\/(\.env|ignore\.ts)$/.test(f.path)).length')" "0"
+assert_eq "C8.4 — aucun fichier compté deux fois, aucune entrée « app/ » de la racine" "$(jq_ "$SC" 'j.files.length-new Set(j.files.map(f=>f.path)).size+j.files.filter(f=>f.path.endsWith("/")).length')" "0"
+assert_eq "C8.4b — le dépôt dont le .git sort du lab n'est pas lu (ni dépôt, ni fichier de dehors, ni entrée « ext/ »)" "$(jq_ "$SC" 'j.repos.filter(r=>r.path==="app/ext").length+j.files.filter(f=>/dehors|^app\/ext/.test(f.path)).length')" "0"
+assert_eq "C8.5 — aucun dossier sous un dépôt signalé comme écarté (build/, .claude/)" "$(jq_ "$SC" 'j.skipped.filter(s=>s.path.startsWith("app/")).length')" "0"
+assert_eq "C8.6 — une carte par espace de travail, sous son conteneur, sous le dépôt" "$(jq_ "$AR" 'j.nodes.filter(n=>n.parent).map(n=>n.id+"<"+n.parent).sort().join(" ")')" "d-app-apps-mobile<d-app-apps d-app-apps-web<d-app-apps d-app-apps<r-app d-app-packages<r-app d-app-supabase<r-app"
+assert_eq "C8.7 — pas de carte « dossier app » de premier niveau en double du dépôt" "$(jq_ "$AR" 'j.nodes.filter(n=>n.id==="d-app").length')" "0"
+assert_eq "C8.8 — un seul espace (packages/core) ne fait pas de carte d'espace" "$(jq_ "$AR" 'j.nodes.filter(n=>n.id==="d-app-packages-core").length')" "0"
+LC="$WORK/cote"; mkdir -p "$LC/.planning/phases/01-x"; printf -- '- [ ] **Phase 1: Socle** - premier jet\n' > "$LC/.planning/ROADMAP.md"
+for r in front back; do mkdir -p "$LC/$r/apps/a" "$LC/$r/apps/b"; for w in a b; do echo '{}' > "$LC/$r/apps/$w/package.json"; printf 'export const v = 1;\n' > "$LC/$r/apps/$w/i.ts"; done
+  git -C "$LC/$r" init -q && git -C "$LC/$r" add -A && git -C "$LC/$r" -c user.email=t@t -c user.name=t commit -q -m init; done
+assert_eq "C8.9 — dépôts côte à côte sous un dossier sans git : une carte de dossier chacun, inchangé" "$(assembler "$LC")|$(jq_ "$LC/.vibeflow/cockpit/architecture.json" 'j.nodes.map(n=>n.id+(n.parent?"<"+n.parent:"")).join(",")')" "0|d-back,d-front"
 
 echo "=== C3 — aucun appel à claude pendant l'assemblage ==="
 assert_eq "C3.1 — le faux claude n'a été appelé par aucun assemblage (C1, C2 et le témoin)" "$([ -s "$VF_FAKE_LOG" ] && wc -l < "$VF_FAKE_LOG" | tr -d ' ' || echo 0)" "0"
