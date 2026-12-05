@@ -198,14 +198,18 @@ await executer(chrome, async (s) => {
       const e = await stabiliser(l, { pas: 150, max: 4000 });
       if (!(e && e.ouvert && !e.anim && (e.opa === '' || e.opa === '1'))) throw new Error('page non posée avant Échap : ' + JSON.stringify(e));
     };
-    const cas = async (nom, w, h, tactile, ferme) => {
+    const cas = async (nom, w, h, tactile, ferme, blocage = 0) => {
       await charger('project.html', w, h, tactile); await carte(2); await empile('A'); await empile('B'); await lien(1);
       await attendrePosee();
       // la précondition de focus se pose et se vérifie AU MOMENT du geste (un re-rendu pendant l'attente peut l'avoir fait perdre)
       await s.ev("document.querySelector('#panel .vf-retour').focus()");
       const foc = await s.ev("document.activeElement && document.activeElement.className");
       if (foc !== 'vf-retour') throw new Error('focus absent du bouton Retour avant Échap : ' + JSON.stringify(foc));
-      const avant = await etat(); await touche('Escape');
+      const avant = await etat();
+      // témoin permanent du marqueur d'Échap (et non d'un seuil d'horloge) : un écouteur de capture posé APRÈS celui du Retour bloque le fil `blocage` ms,
+      // entre l'horodatage/le marqueur d'Échap et le rappel de l'observateur de la feuille ; la pile doit survivre
+      if (blocage) await s.ev(`window.addEventListener('keydown', (e) => { if (e.key === 'Escape') { const t = Date.now(); while (Date.now() - t < ${blocage}); } }, true)`);
+      await touche('Escape');
       if (ferme) {
         const f = await attendreValeur(etat, (e) => e && e.ouvert === false, { max: 5000 });
         if (!(f && f.ouvert === false)) throw new Error('Échap : la feuille ne s\'est pas fermée en 5 s');
@@ -216,6 +220,7 @@ await executer(chrome, async (s) => {
     await sec('pr26a', async () => { await cas('pr26a', 1440, 900, false, false); });
     await sec('pr26b', async () => { await cas('pr26b', 390, 844, true, true); });
     await sec('pr26c', async () => { await cas('pr26c', 800, 900, false, true); });
+    await sec('pr26e', async () => { await cas('pr26e', 390, 844, true, true, 400); });
   }
 
   if (mode === 'pr2c') {

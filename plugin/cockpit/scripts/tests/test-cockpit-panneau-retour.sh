@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # test-cockpit-panneau-retour.sh — pile Retour du panneau de Projet (80-08, FORM-08, P80-C76-3, P80-C76-5, P80-D-33), un vrai Chrome, sans réseau.
 #   PR1 un lien du panneau empile, Retour ramène la sélection d'avant sans réempiler (pilote : chrome-panneau-retour.mjs, mode pr1)
-#   PR2 entrées génériques, borne de 32, vidages, Échap (panneau latéral, feuille de détail), contraste, absence hors de Projet, zone basse
+#   PR2 entrées génériques, borne de 32, vidages, Échap (panneau latéral, feuille de détail, PR2.6e : fil bloqué 400 ms après l'Échap), contraste, absence hors de Projet, zone basse
 #   Mutants (copie du module dans $WORK, jamais le module) : M-REEMPILE, M-HTML, M-BORNE, M-GLOBALE, M-DEHORS, M-NULL,
 #   M-COUPE, M-ENTREE, M-VIDE.  PR_SCRIPTS = dossier de scripts à bâtir.
 # Sans navigateur : SUITE SAUTÉE (exit 0, message explicite), jamais un vert à vide.
@@ -90,6 +90,8 @@ for CLE in b c; do
   assert_eq "PR2.6$CLE — feuille de détail ($GAB) : Échap ferme la feuille, la pile reste (après le délai de vidage)" \
     "$(E3 "[j.pr26$CLE.avant, j.pr26$CLE.apres.ouvert, j.pr26$CLE.apres.taille]")" '[[true,2],false,2]'
 done
+assert_eq "PR2.6e — feuille de détail (390 px tactile), fil principal BLOQUÉ 400 ms après l'Échap : la feuille se ferme et la pile reste à 2 (marqueur d'Échap, pas un seuil d'horloge)" \
+  "$(E3 '[j.pr26e.avant, j.pr26e.apres.ouvert, j.pr26e.apres.taille]')" '[[true,2],false,2]'
 assert_eq "PR2.6d — témoin : aucune section du pilote n'a échoué" "$(E3 'Object.keys(j.erreurs).join()')" ""
 R5="$(mesurer chrome-panneau-retour.mjs pr2d)"; sonde "$R5"; E5() { E "$1" "$R5"; }
 AC='{"sel":"n:ph-2","cont":"root","taille":0,"foc":"vp-carte","meme":false}'; DE='{"sel":"n:ph-2","cont":"root","taille":0,"foc":"vf-retour","meme":true}'
