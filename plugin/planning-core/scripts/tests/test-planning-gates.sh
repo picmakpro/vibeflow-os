@@ -5412,7 +5412,7 @@ LIMITES_REFERENCE = (
     ("am", ("N4-03", "dérogation", "fail-closed")),
     ("an", ("N4-05", "lstat", "readlink", "OSError")),
     ("ao", ("cwd", "new_cwd")),
-    ("ap", ("SubagentHandback", "juges", "G4′ est ouvert")),
+    ("ap", ("SubagentHandback", "juges", "G4′ est ouvert", "panne-du-coeur")),
     ("aq", ("inconnu",)),
     ("ar", ("CLOTURE.md", "SUMMARY.md", "Bash", "limite (g)", "N-5", "indéterminé", "46.1-02", "A5", "suppression-git")),
     ("as", ("G3", "PLAN.md", "illisible", "G1")),
@@ -5439,11 +5439,14 @@ LIMITES_REFERENCE = (
     ("bp", ("SUMMARY.md", "VERDICT.md", "G4", "343", "F-5", "périmé", "P461-D-01", "CLOTURE.md", "lien dur", "course")),
     ("bq", ("2.1.288", "settings.json", "#63148")),
     ("br", ("#60490", "code 2", "P46-D-10")),
-    ("bs", ("G4′", "A2", "A3", "A4", "P1", "préalables à tout armement")),
+    ("bs", ("G4′", "A2", "A3", "A4", "P1", "levés", "46.1-12")),
     ("bt", ("N-2", "ecrit:", "PLAN.md", "G3")),
     ("bv", ("P461-D-02a", "--agents", "rechargement à chaud", "P461-D-08")),
     ("bw", ("P461-D-03a", "settings.local.json", "#99012", "P461-D-08")),
     ("bx", ("verifier-releve.sh", "auto-déclaré", "--lab", "revue de PR")),
+    ("by", ("P461-D-04a", "g4p-etat.log", "#89555")),
+    ("bz", ("P461-D-08", "stop_hook_active", "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP", "2.1.292", "deny répété")),
+    ("ca", ("P461-MGR-D-04", "JSON compact", "vf_pre", "\"hook_event_name\": \"SubagentStop\"")),
 )
 PLAGE_LIMITES = "(%s) à (%s)" % (LIMITES_REFERENCE[0][0], LIMITES_REFERENCE[-1][0])
 
