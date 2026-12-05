@@ -1157,7 +1157,7 @@ au mode `SubagentStop` : sa constante vaut `observe`.
 | ROLE | 4 | armed | armé : fermé (deny) ; observe : journalise | ROLE-juge, ROLE-worker-Agent, ROLE-worker-Task | 45-REJEU-ETAPE-4 |
 | G3 | 5 | armed | armé : fermé (deny) ; observe : journalise | G3-livrable-absent | 46-REJEU-ETAPE-5 |
 | G4 | 5 | observe | armé : fermé (deny) ; observe : journalise | G4-sans-verdict | 46.1-REJEU-ETAPE-5b |
-| G4P | 6 | observe | armé : fermé (deny en PreToolUse, block en SubagentStop) ; observe : journalise | G4P-handback, G4P-stop | 46-REJEU-ETAPE-6 |
+| G4P | 6 | observe | armé : fermé (deny en PreToolUse, block en SubagentStop) ; observe : journalise | G4P-handback, G4P-stop, G4P-sequence | 46-REJEU-ETAPE-6 |
 | G2 | - | avertit | ouvert : n'avertit pas, ne refuse jamais | aucun | aucun |
 
 **État d'armement livré, tel que mesuré (v2.12.0).**
@@ -1329,7 +1329,7 @@ nominative `G4P` sur le chemin `agents/<agent_type>`, à usage unique (`deroger-
 Message : `[planning-core] G4P : rapport de <agent_type> sans sortie de commande brute — rejouez la commande qui prouve le travail
 et collez-la avec sa sortie dans un bloc (première ligne « $ <commande> », puis la sortie) ; dérogation nominative : deroger-gate.sh
 --gate=G4P --chemin=agents/<agent_type>`. Le gate « bloque le silence, pas la falsification » (limite (au)). Cas de canary :
-`G4P-handback` et `G4P-stop`, rejoués sur un producteur synthétique doté de `Bash` (`canary-producteur`). Limites : (au), (av), (aw).
+`G4P-handback`, `G4P-stop` et `G4P-sequence`, rejoués sur un producteur synthétique doté de `Bash` (`canary-producteur`). Limites : (au), (av), (aw).
 
 **État du compteur** (46.1-09 et 46.1-16 ; P461-D-04, P461-D-04a). Le repli `SubagentStop` tient son propre compteur, un seul blocage par couple
 (`session_id`, `agent_id`), car le plafond natif de huit continuations repart à zéro à chaque outil. L'état est `.planning/g4p-etat.log`, une ligne par fait
@@ -1544,7 +1544,7 @@ journal jetable) tant que le gate est `observe`, refus de gate dès qu'il est `a
 minimale déclarée et vérifiée cas par cas (P45-D-20) : script absent, `python3` absent, `Task` et
 `Agent`, fil principal, agent `plugin:`. Il rend visible la limite (i). Les cas de G4′ (`G4P-handback`, `G4P-stop`, Phase 46)
 rejouent le rapport sans sortie brute d'un producteur synthétique doté de `Bash` ; l'attendu armé d'un cas `SubagentStop` est
-l'objet `decision: "block"` en code 0, celui d'un cas `SubagentHandback` un `deny`. Le cas `D1-trace` (Phase 46, 46-07) est d'une autre catégorie : D1 ne
+l'objet `decision: "block"` en code 0, celui d'un cas `SubagentHandback` un `deny`. Le cas `G4P-sequence` (46.1-10, P461-D-04b) rejoue, dans le même lab synthétique, la séquence du compteur : premier arrêt d'un agent bloqué, second arrêt du MÊME `agent_id` passé avec UNE ligne `contournement-plafond` de plus au journal d'observation, hand-back d'un autre `agent_id` refusé puis son arrêt passé sans ligne ; sur un hook dont le compteur est neutralisé, le canary le signale (code 0, une ligne qui nomme `G4P-sequence`) ; tant que G4′ est en observation, le cas rend son observation comme les autres. Le cas `D1-trace` (Phase 46, 46-07) est d'une autre catégorie : D1 ne
 s'arme pas, son attendu est une trace (une ligne `contournement` de plus au journal du lab synthétique, stdout vide), et sa défaillance est signalée comme celle d'un gate. Limite : (bi).
 
 ### Le rejeu (GATE-13)

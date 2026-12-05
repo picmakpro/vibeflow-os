@@ -45,10 +45,11 @@
 #                 ABSENT -> silence. Accès non refusé (suite exécutée par root) : le cas et son mutant sont SAUTÉS, jamais verts — `SAUT R-G4P-14 <motif>` (et
 #                 `SAUT MUT-G4P-NON-LISTABLE <motif>`), jamais la ligne `  ✓ R-G4P-14` (`46.1-CONTROLES.sh suite --exige=R-G4P-14` rougit), puis `SAUTS n=<k>`
 #                 avant `DUREE` et le bilan ; les droits sont rendus avant tout nettoyage (trap)
-#   R-CANG-G4P    check-gates-alive.sh : cas G4P-handback et G4P-stop (producteur synthétique `canary-producteur` doté de Bash) ; état livré : observation, code 3 ;
-#                 copie armée : deny puis block, code 3 ; evaluer_g4p neutralisé : signal qui nomme G4P
+#   R-CANG-G4P    check-gates-alive.sh : cas G4P-handback, G4P-stop et G4P-sequence (producteur synthétique `canary-producteur` doté de Bash) ; état livré : observation,
+#                 code 3 ; copie armée : deny, block puis la séquence du compteur (blocage unique, passage tracé, non-rejugement après hand-back), code 3 ; evaluer_g4p
+#                 neutralisé : signal qui nomme G4P ; compteur neutralisé (`# g4p-compteur`) : signal (code 0, UNE ligne) qui nomme G4P-sequence et aucun autre cas (46.1-10, P461-D-04b)
 # Mutants (chacun tué par un contrôle, trace assertion · attendu (original) · obtenu (mutant)) :
-#   MUT-G4P-GRAMMAIRE (la ligne qui suit la commande n'est plus jugée -> R-G4P-GRAM-02), MUT-G4P-FERMETURE (un bloc non fermé compte -> R-G4P-GRAM-02),
+#   MUT-CANG-SEQUENCE (la méthode de séquence du canary réduite au premier arrêt -> R-CANG-G4P), MUT-G4P-GRAMMAIRE (la ligne qui suit la commande n'est plus jugée -> R-G4P-GRAM-02), MUT-G4P-FERMETURE (un bloc non fermé compte -> R-G4P-GRAM-02),
 #   MUT-G4P-VERDICT (evaluer_g4p ne rend jamais de verdict -> R-G4P-01), MUT-G4P-AUTO (garde du mode auto retirée -> R-G4P-05), MUT-G4P-ROLE (juges et
 #   managers inclus -> R-G4P-03), MUT-G4P-CAPACITE (contrôle de Bash retiré -> R-G4P-03), MUT-G4P-CODE2 (sortie SubagentStop en code 2 -> R-G4P-04),
 #   MUT-G4P-ADHESION (adhésion forcée, commande sans pré-filtre -> R-G4P-08), MUT-G4P-UNION (arrêt au premier niveau qui trouve, « rôles différents -> inconnu » :
@@ -1596,9 +1597,10 @@ def controle_g4p_10(ctx, script):
 EVENEMENTS_CABLES = ("PreToolUse", "SubagentStop", "CwdChanged", "FileChanged", "SessionStart")
 
 
-def dossier_canary(ctx, valeur, hook=None):
+def dossier_canary(ctx, valeur, hook=None, canary=None):
     """`<projet>/.claude/scripts` jetable (forme du scope projet) : check-gates-alive.sh du dépôt et planning-hook.sh (celui de `hook`, à défaut le réel)
-    dont les huit constantes ARMEMENT_* valent `valeur` (`observe` ou `armed`) ; `valeur` None : le hook n'est pas réécrit (l'état livré)."""
+    dont les huit constantes ARMEMENT_* valent `valeur` (`observe` ou `armed`) ; `valeur` None : le hook n'est pas réécrit (l'état livré). `canary` : le
+    check-gates-alive.sh à copier (défaut : celui du dépôt ; un mutant du canary le remplace)."""
     texte = open(os.path.join(hook or ctx.scripts_dir, "planning-hook.sh"), encoding="utf-8").read()
     if valeur is not None:
         texte, n = re.subn(REGEX_ARMEMENT, r'\1"' + valeur + '"', texte, flags=re.M)
@@ -1608,7 +1610,7 @@ def dossier_canary(ctx, valeur, hook=None):
     os.makedirs(d, exist_ok=True)
     with open(os.path.join(d, "planning-hook.sh"), "w", encoding="utf-8") as fh:
         fh.write(texte)
-    shutil.copy(os.path.join(ctx.scripts_dir, "check-gates-alive.sh"), os.path.join(d, "check-gates-alive.sh"))
+    shutil.copy(canary or os.path.join(ctx.scripts_dir, "check-gates-alive.sh"), os.path.join(d, "check-gates-alive.sh"))
     for nom in ("planning-hook.sh", "check-gates-alive.sh"):
         os.chmod(os.path.join(d, nom), 0o755)
     return d
@@ -1637,14 +1639,31 @@ def lancer_canary(ctx, d):
     return p.returncode, p.stdout, p.stderr
 
 
+def controle_cang_sequence(ctx, script, canary=None):
+    """R-CANG-G4P, cas `G4P-sequence` (46.1-10, P461-D-04b) : sur une copie ARMÉE dont le compteur est neutralisé (`# g4p-compteur`), le second arrêt du même
+    agent_id est bloqué de nouveau : le canary le SIGNALE (code 0, UNE ligne) en nommant G4P-sequence, et aucun autre cas. `canary` : le check-gates-alive.sh
+    à rejouer (défaut : celui du dépôt ; un mutant de la méthode de séquence le remplace)."""
+    sans_compteur, raison = make_hook_mutant(ctx, "G4P-SEQ-COMPTEUR", "# g4p-compteur", "if False:  # g4p-compteur")
+    if sans_compteur is None:
+        return False, "mutant du hook invalide : " + raison
+    rc, out, err = lancer_canary(ctx, dossier_canary(ctx, "armed", hook=sans_compteur, canary=canary))
+    lignes = [l for l in out.decode("utf-8", "replace").split("\n") if l]
+    if rc != 0 or len(lignes) != 1 or not lignes[0].startswith("[planning-core] canary : ") or "G4P-sequence" not in lignes[0] \
+            or "G4P-handback" in lignes[0] or "G4P-stop" in lignes[0]:
+        return False, "compteur neutralisé : signal G4P-sequence attendu (code 0, UNE ligne, ni G4P-handback ni G4P-stop) — obtenu code %d, %s" % (rc, court(out) if out else "aucun signal")
+    return True, "compteur neutralisé (copie armée) : code 0, UNE ligne qui nomme G4P-sequence et aucun autre cas"
+
+
 def controle_cang_g4p(ctx, script):
-    """R-CANG-G4P : le check-gates-alive.sh du dépôt porte `G4P-handback` et `G4P-stop` (producteur synthétique `canary-producteur`, doté de Bash) ;
+    """R-CANG-G4P : le check-gates-alive.sh du dépôt porte `G4P-handback`, `G4P-stop` et `G4P-sequence` (producteur synthétique `canary-producteur`, doté de Bash) ;
     état livré (G4P en observe) : cas en observation, code 3, stdout vide ; copie armée (toutes les étapes) : deny pour le premier, block pour le
-    second, code 3 ; copie où evaluer_g4p ne rend jamais de verdict : signal (code 0, UNE ligne) qui nomme G4P-handback et G4P-stop, observe comme armée."""
+    deuxième, la séquence du compteur pour le troisième (blocage unique, passage tracé, non-rejugement après hand-back), code 3 ; copie où evaluer_g4p ne
+    rend jamais de verdict : signal (code 0, UNE ligne) qui nomme G4P-handback et G4P-stop, observe comme armée ; compteur neutralisé : signal G4P-sequence."""
     chemin = os.path.join(ctx.scripts_dir, "check-gates-alive.sh")
     texte = open(chemin, encoding="utf-8").read()
     fautes = []
-    for cas in ('"G4P-handback|G4P|nominal|SubagentHandback:sans-sortie@" + AGENT_PRODUCTEUR + "|"', '"G4P-stop|G4P|nominal|SubagentStop:sans-sortie@" + AGENT_PRODUCTEUR + "|"'):
+    for cas in ('"G4P-handback|G4P|nominal|SubagentHandback:sans-sortie@" + AGENT_PRODUCTEUR + "|"', '"G4P-stop|G4P|nominal|SubagentStop:sans-sortie@" + AGENT_PRODUCTEUR + "|"',
+                '"G4P-sequence|G4P|nominal|SubagentStop:sequence@" + AGENT_PRODUCTEUR + "|"'):
         if texte.count(cas) != 1:
             fautes.append("le cas %s n'est pas (une seule fois) dans CANARIS" % cas)
     if "canary-producteur" not in texte or "tools: Read, Bash" not in texte:
@@ -1662,7 +1681,7 @@ def controle_cang_g4p(ctx, script):
         fautes.append("copie observe : code 3 et stdout vide attendus (les deux cas trouvent leur ligne d'observation) — obtenu rc=%d stdout=%s" % (rc, court(out)))
     rc, out, err = lancer_canary(ctx, dossier_canary(ctx, "armed", hook=dossier))
     if rc != 3 or out != b"":
-        fautes.append("copie armée : code 3 et stdout vide attendus (deny pour G4P-handback, block pour G4P-stop) — obtenu rc=%d stdout=%s" % (rc, court(out)))
+        fautes.append("copie armée : code 3 et stdout vide attendus (deny pour G4P-handback, block pour G4P-stop, la séquence du compteur pour G4P-sequence) — obtenu rc=%d stdout=%s" % (rc, court(out)))
     neutre, raison = make_hook_mutant(ctx, "G4P-NEUTRE", "# g4p-verdict", "return []  # g4p-verdict")
     if neutre is None:
         return False, "mutant du hook invalide : " + raison
@@ -1672,9 +1691,13 @@ def controle_cang_g4p(ctx, script):
         if rc != 0 or len(lignes) != 1 or not lignes[0].startswith("[planning-core] canary : ") or "G4P-handback" not in lignes[0] \
                 or "G4P-stop" not in lignes[0] or "G6-principal" in lignes[0] or "G1-sans-cadrage" in lignes[0]:
             fautes.append("evaluer_g4p neutralisé (%s) : code 0 et une ligne qui nomme G4P-handback et G4P-stop attendus — obtenu rc=%d %s" % (valeur, rc, court(out)))
+    bon_seq, detail_seq = original_de(ctx, "R-CANG-SEQ", lambda c, s: controle_cang_sequence(c, s))
+    if not bon_seq:
+        fautes.append(detail_seq)
     return (not fautes), ("; ".join(fautes[:4]) if fautes else
-                          "canary : état livré et copie observe, code 3 (les cas G4P-handback et G4P-stop trouvent leur ligne d'observation) ; copie armée, code 3 (deny puis "
-                          "block) ; evaluer_g4p neutralisé : code 0 et une ligne qui nomme G4P-handback et G4P-stop, observe comme armée")
+                          "canary : état livré et copie observe, code 3 (les cas G4P-handback, G4P-stop et G4P-sequence trouvent leur ligne d'observation) ; copie armée, code 3 (deny, "
+                          "block, puis la séquence : premier arrêt bloqué, second passé avec UNE ligne contournement-plafond, arrêt jugé au hand-back passé sans ligne) ; evaluer_g4p neutralisé : "
+                          "code 0 et une ligne qui nomme G4P-handback et G4P-stop, observe comme armée ; " + detail_seq)
 
 
 # --- Mutants --------------------------------------------------------------------------------------------------------
@@ -1754,7 +1777,38 @@ def sec_canary(ctx):
     ok("R-CANG-G4P " + detail) if bon else ko("R-CANG-G4P", "le canary porte G4P-handback et G4P-stop et les rejoue comme la table le dérive", "conforme", detail)
 
 
+def mutant_canary(ctx, ident, motif, remplacement, nom_controle, controle):
+    """MUT-<ident> sur le CANARY (check-gates-alive.sh) : l'UNIQUE occurrence de `motif` est remplacée ; le contrôle (qui rejoue le canary muté) doit rougir,
+    l'original passant. Texte absent ou ambigu, ou syntaxe invalide : un KO nommé."""
+    texte = open(os.path.join(ctx.scripts_dir, "check-gates-alive.sh"), encoding="utf-8").read()
+    if texte.count(motif) != 1:
+        komut(ident, "motif unique dans check-gates-alive.sh", "1 occurrence", "%d occurrence(s)" % texte.count(motif))
+        return
+    dossier = ctx.unique("mut-canary-" + ident.lower())
+    os.makedirs(dossier, exist_ok=True)
+    chemin = os.path.join(dossier, "check-gates-alive.sh")
+    with open(chemin, "w", encoding="utf-8") as fh:
+        fh.write(texte.replace(motif, remplacement))
+    os.chmod(chemin, 0o755)
+    p = subprocess.run(["bash", "-n", chemin], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if p.returncode != 0:
+        komut(ident, "texte muté valide (bash -n)", "mutant valide", "bash -n ÉCHOUE : " + court(p.stderr))
+        return
+    original = original_de(ctx, "R-CANG-SEQ", lambda c, s: controle(c, s))
+    mutant = controle(ctx, ctx.scripts_dir, canary=chemin)
+    if not original[0]:
+        komut(ident, "l'original passe %s" % nom_controle, "conforme", original[1])
+    elif mutant[0]:
+        komut(ident, "%s rougit sous le mutant" % nom_controle, "rouge", "vert : " + mutant[1] + " (mutant non opposable)")
+    else:
+        okmut(ident, "%s rougit · attendu (original) : %s · obtenu (mutant) : %s" % (nom_controle, original[1], mutant[1]))
+
+
 def sec_mutants_stop(ctx):
+    # MUT-CANG-SEQUENCE (46.1-10) : la méthode de séquence du canary réduite au premier arrêt (elle rend `sequence` sans jouer le second arrêt) ne voit plus un compteur neutralisé.
+    mutant_canary(ctx, "CANG-SEQUENCE", "            avant = self.lignes_plafond()\n            second = self.jouer(mode, spec)\n",
+                  "            return \"sequence\"\n            avant = self.lignes_plafond()\n            second = self.jouer(mode, spec)\n",
+                  "R-CANG-G4P « compteur neutralisé : signal G4P-sequence »", controle_cang_sequence)
     tuer(ctx, "G4P-AUTO", "# g4p-auto", "if False:  # g4p-auto", "R-G4P-05", controle_g4p_05)
     # Re-ciblés par 46.1-06 : la ligne du périmètre appelle désormais `perimetre_g4p` ; le mutant juge tout agent qui a une définition (juges, managers et
     # agents sans Bash compris), ce que R-G4P-03 refuse.

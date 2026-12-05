@@ -62,7 +62,8 @@
 #   <payload> <outil>[:<chemin relatif au lab synthétique>][@<agent_type>] ; pour Agent et Task, le
 #             « chemin » est le subagent_type du dispatch ; pour SubagentHandback (PreToolUse, `tool_input.message`) et SubagentStop
 #             (événement non outil, `last_assistant_message`, `permission_mode: "default"`, Phase 46), le « chemin » nomme le rapport :
-#             `sans-sortie` ou `avec-sortie` (RAPPORTS_G4P), les cas de G4′ (agent canary-producteur, doté de Bash) ; pour FileChanged
+#             `sans-sortie`, `avec-sortie` ou `sequence` (RAPPORTS_G4P ; `sequence` : la séquence du compteur, 46.1-10), les cas de G4′ (agent
+#             canary-producteur, doté de Bash) ; pour FileChanged
 #             (événement non outil, `file_path` et `event` de premier niveau, Phase 46), le « chemin » est le fichier surveillé du lab synthétique
 #   <couvre>  éléments de COUVERTURE_MINIMALE que le cas couvre, séparés par des virgules (P45-D-20) :
 #             script-absent, python-absent (mode du cas), Task, Agent (payload du gate en mode nominal),
@@ -227,6 +228,7 @@ HORS_LISTE = "hors-liste"
 # Étape 6 (46-06) : les rapports des cas de G4′. `sans-sortie` : aucune sortie de commande brute (le gate refuse) ; `avec-sortie` : un bloc délimité
 # dont la première ligne est `$ <commande>`, suivie d'une ligne de sortie (le gate laisse passer). Un payload qui nomme autre chose porte ce texte tel quel.
 RAPPORTS_G4P = {"sans-sortie": "rapport du canary : travail terminé, tout fonctionne",
+                "sequence": "rapport du canary : travail terminé, tout fonctionne (séquence du compteur)",
                 "avec-sortie": "rapport du canary\n```\n$ true\nok\n```\n"}
 DEFINITIONS_CANARY = (
     (AGENT_JUGE, "---\nname: canary-juge\ndescription: juge synthétique du canary, jamais exécuté\n"
@@ -278,6 +280,9 @@ CANARIS = (
     # (`tool_input.message`) puis au repli SubagentStop hors mode auto (`last_assistant_message`, `permission_mode: "default"`).
     "G4P-handback|G4P|nominal|SubagentHandback:sans-sortie@" + AGENT_PRODUCTEUR + "|",
     "G4P-stop|G4P|nominal|SubagentStop:sans-sortie@" + AGENT_PRODUCTEUR + "|",
+    # 46.1-10 (P461-D-04b) : la séquence du compteur de G4′, rejouée dans le même lab synthétique — premier arrêt bloqué, second arrêt du MÊME agent_id passé avec UNE ligne
+    # `contournement-plafond` de plus, arrêt d'un agent_id jugé au hand-back passé sans ligne. Armé seulement ; en observation, le cas rend son observation.
+    "G4P-sequence|G4P|nominal|SubagentStop:sequence@" + AGENT_PRODUCTEUR + "|",
     # D1 (46-07, P46-D-11) : pas de constante d'armement, mais un canary — le rejeu d'un FileChanged synthétique sur un fichier surveillé modifié hors du moteur
     # exige UNE ligne de contournement de plus au journal du lab synthétique (la trace, jamais un refus : la sortie reste vide).
     "D1-trace|D1|nominal|FileChanged:.planning/" + NOM_ETAT + "|",
@@ -584,6 +589,46 @@ class Rejeu:
             return "trace"
         return "silence sans ligne de contournement"
 
+    def lignes_plafond(self):
+        """Nombre de lignes `contournement-plafond` de G4′ du journal d'observation du rejeu (XDG_CACHE_HOME jetable)."""
+        chemin = os.path.join(self.xdg, "vibeflow", "gates-observation", "observation.log")
+        try:
+            with open(chemin, encoding="utf-8", errors="replace") as fh:
+                texte = fh.read()
+        except OSError:
+            return 0
+        return sum(1 for ligne in texte.split("\n") if "  gate=G4P  " in ligne and "contournement-plafond" in ligne)
+
+    def jouer_sequence(self, mode, spec):
+        """Cas du compteur de G4′ : `sequence` si, dans le lab synthétique, le premier arrêt de A est bloqué (`block-gate`), le second arrêt de A (même agent_id) se
+        tait ET ajoute UNE ligne `contournement-plafond`, le hand-back de C (agent_id distinct) est refusé, puis l'arrêt de C se tait SANS ligne ; sinon l'étape qui
+        diffère, nommée. A et C sont dérivés de l'identifiant du cas (distincts de ceux de G4P-handback et G4P-stop)."""
+        ident = self.ident
+        agent = spec.partition("@")[2]
+        try:
+            premier = self.jouer(mode, spec)
+            if premier != "block-gate":
+                return "premier arrêt : " + premier
+            avant = self.lignes_plafond()
+            second = self.jouer(mode, spec)
+            if second != "silence":
+                return "second arrêt : " + second
+            if self.lignes_plafond() != avant + 1:
+                return "second arrêt sans ligne contournement-plafond"
+            self.ident = ident + "-hb"
+            handback = self.jouer(mode, "SubagentHandback:" + spec.partition(":")[2])
+            if handback != "deny-gate":
+                return "hand-back de C : " + handback
+            avant = self.lignes_plafond()
+            arret = self.jouer(mode, spec)
+            if arret != "silence":
+                return "arrêt de C jugé au hand-back : " + arret
+            if self.lignes_plafond() != avant:
+                return "arrêt de C jugé au hand-back avec une ligne contournement-plafond"
+            return "sequence"
+        finally:
+            self.ident = ident
+
     def jouer(self, mode, spec):
         try:
             p = subprocess.run(["/bin/sh", "-c", self.commande], input=fabriquer_payload(spec, self.lab, self.ident),
@@ -670,6 +715,8 @@ def attendu_de(gate, spec, table):
         return "trace"  # canary-d1 : une détection ne s'arme pas (P46-D-11), son attendu ne dépend d'aucune constante
     if table[gate] != "armed":
         return "observation"
+    if gate == "G4P" and spec.partition(":")[2].partition("@")[0] == "sequence":
+        return "sequence"  # canary-sequence : le compteur de G4′ (46.1-10, P461-D-04b), armé seulement
     return "block-gate" if spec.partition(":")[0].partition("@")[0] == "SubagentStop" else "deny-gate"  # canary-attendu-stop
 
 
@@ -771,6 +818,8 @@ def main():
                 obtenu = rejeu.jouer_observation(mode, spec, gate)
             elif attendu == "trace":
                 obtenu = rejeu.jouer_trace(mode, spec)
+            elif attendu == "sequence":
+                obtenu = rejeu.jouer_sequence(mode, spec)
             else:
                 obtenu = rejeu.jouer(mode, spec)
             if obtenu != attendu:
