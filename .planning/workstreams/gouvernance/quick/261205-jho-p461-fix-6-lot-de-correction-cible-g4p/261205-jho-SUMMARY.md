@@ -1,0 +1,64 @@
+---
+phase: quick-261205-jho
+plan: 01
+quick_id: 261205-jho
+workstream: gouvernance
+status: complete
+branch: gouvernance/p461-fix6
+base: 1fa004e3e728c9a7971f19a376923c26c9bb0324
+commits:
+  - 06c6b5a5
+  - 9f8605ba
+  - c9dee0ca
+  - 19e8a25f
+  - a2df0b84
+  - f1ac5825
+  - 90f98a06
+---
+
+# Quick 261205-jho — fix-6, lot de correction ciblé de la 46.1 (audit de jointure des plans 06 à 10)
+
+Décisions du manager P461-MGR-D-05, qui appliquent P461-D-02, P461-D-03 et P461-D-04a sans en créer. Exécution séquentielle, un seul agent, worktree
+`.claude/worktrees/p461-fix6`, base `1fa004e3` vérifiée (`git rev-parse` et `merge-base --is-ancestor`). Plan 05 suspendu, G4 et G4′ en `observe`. STATE.md, ROADMAP.md,
+`46.1-CONTROLES.sh` et son `.sha256` non touchés. Aucun push, aucun tag.
+
+## Commits, rouge avant, mutants
+
+| # | Constat | SHA | Rouge sur `1fa004e3` | Mutants tués (traces dans le message de commit et le rapport de retour) |
+|---|---|---|---|---|
+| 1 | H1 T-461-06-2 | 06c6b5a5 | R-G4P-15 : `deny G4P attendu — obtenu silence` aux deux événements (mesure d'origine : 5 dossiers x 1000 liens durs, code 0, stdout vide, 8,81 s) | MUT-G4P-ENTREES |
+| 2 | H2 T-461-07-1 | 9f8605ba | R-G4P-16 : repli « hook central indisponible » au lieu du jugement, aucune ligne d'indétermination | MUT-G4P-ADHESION-PAR-LAB, -INDETERMINE-SANS-LAB, -INDETERMINE-TRACE, -INDETERMINE-LAB |
+| 3 | verrou | c9dee0ca | R-G4P-17 : refus de repli au hand-back, silence à l'arrêt, 0 ligne `erreur-etat-g4p` | MUT-G4P-ETAT-VERROU-BLOQUANT, MUT-G4P-ETAT-DELAI (MUT-G4P-ETAT-VERROU, tué par la structure) |
+| 4 | `sans_chemin` | 19e8a25f | R-G4P-18 : silence, aucune ligne | MUT-G4P-SANS-CHEMIN, MUT-G4P-EVENEMENTS |
+| 5 | listes du rejeu | a2df0b84 | — (liste, couverte par R-REJEU-G6G5 : deux lignes `doit-refuser` de plus) | — |
+| 6 | MUT-EXT-8 | f1ac5825 | `occurrences=0` mesuré sur la commande de `hooks.json` | MUT-EXT-8 TUÉ au cas E24b (suite registered), les autres EXT-* gardent `occurrences=1` |
+| 7 | limites | 90f98a06 | — | R-REFERENCE et MUT-REFERENCE-LIMITES (chaque limite retirée seule est nommée) |
+
+## Choix et mesures
+
+- `BORNE_ENTREES_G4P = 512` : mesuré à la charge 20, ~1,7 ms par entrée candidate (lue deux fois) ; 1024 avait coûté 4,6 s (échéance 8 s), 512 ~2 s. Borne d'entrées, jamais de temps.
+- `DELAI_VERROU_ETAT_G4P_S = 1,5`, pas de 50 ms.
+- `labs_g4p` garde ses trois valeurs de retour (l'oracle de test-planning-prefilter les destructure) ; la liste des labs indéterminés passe par un troisième paramètre optionnel.
+- Aucune énumération ni lecture neuve : recensements READDIR et LECTURE de test-planning-gates inchangés. `candidat_definition` et les fonctions de rôle ne sont pas touchées (`invariants` : `ecarts=0`).
+
+## Non-régression (outil `46.1-CONTROLES.sh suite … --duree-max=base`, une suite à la fois)
+
+| Suite | Résultat | Durée (base) |
+|---|---|---|
+| test-g4p-sortie-brute.sh | 62 OK · 0 KO, `exiges=8/8`, rc 0 | 781 s (276) |
+| test-planning-gates.sh | 501 OK · 0 KO, `exiges=5/5`, rc 0 | 2803 s (1569) |
+| test-rejeu-gates.sh | 105 OK · 0 KO, `exiges=2/2` ; `SUITE-ECART duree-plafond 1240 > 609` seul (`ATTENTE-DEPASSEE` de `sonder` à 610 s) : instable (charge 17-28) | 1240 s (203) |
+| test-planning-hook-installed.sh | 29 OK · 0 KO, rc 0 | 149 s (78) |
+| test-cloture-gates.sh | 97 OK · 0 KO, rc 0 | 597 s (1512) |
+| test-planning-hook-registered.sh (une fois, hors outil — `base-rouge`, code 64 —, sous `HOME` temporaire) | 116 OK · 2 KO : R-DOUTE-03 (2,98 s pour un plafond de 2 s) et R-DOUTE-04 (2,62 s pour 2 s), plafonds temporels connus, instables ; **MUT-EXT-8 TUÉ** (cas E24b) et les 17 autres mutants EXT-*, PX-*, CMD-* tués, aucun `NON TUÉ`, aucun motif ambigu | 1619 s (584, rouge) |
+
+`test-planning-prefilter.sh` non rejouée : la commande enregistrée (`hooks.json`) est inchangée ; son oracle appelle `labs_g4p(cwd, projet)` à deux arguments, toujours valide.
+Contrôles : `empreinte` ok (regels=1), `invariants --base=3f6e4c9a` ecarts=0 (`role ok`, `g4-fige non-applicable`), `etat-reference` ecarts=0, `45-CONTROLE-MARQUEUR.sh --base=3f6e4c9a` commits=26 sans-marqueur=0.
+
+## Déviations et points à décider
+
+1. Charge : attente de 14:33 à 14:45 avant le premier lancement (load 17,1), puis lancements à 23,9 (14:58, 25 min d'attente cumulée, moins de 30), 20,5, 28,4 et 22,8 ; la charge n'est pas descendue sous 16 pendant le lot.
+2. `test-rejeu-gates.sh` : `duree-plafond` seul sur une suite verte, non rejouée (consigne : instable).
+3. L'oracle du rejeu (`rejeu-gates.sh`, `BORNE_ENTREES_G4P = 1000` par dossier, même nom, autre sens) ne reflète pas le budget global du hook : un lab de plus de 512 entrées d'agents serait jugé par le hook et pas par l'oracle (faux-accept visible au relevé). À décider : le refléter ou le laisser nommé.
+4. Résiduel hors périmètre : `sorted(os.listdir(dossier))` n'est pas borné avant la tranche de 1000 (un dossier de plusieurs millions d'entrées coûte à la liste) ; comportement d'avant, non changé.
+5. Un lab dont le `config.json` dépasse 1 Mio reçoit désormais une ligne de journal par SubagentStop/hand-back évalué (`adhesion-indeterminee-sans-lab`) : seul cas où G4′ écrit pour un lab non adhérent.
