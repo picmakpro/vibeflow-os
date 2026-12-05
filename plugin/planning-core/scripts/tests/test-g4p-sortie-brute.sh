@@ -48,6 +48,8 @@
 #   R-G4P-15      T-461-06-2 (46.1-fix-6) : budget GLOBAL d'entrées examinées (`BORNE_ENTREES_G4P`) — 800 liens durs d'une définition juge sous quatre sous-dossiers, ou le lab et le
 #                 compte de 300 entrées chacun (sous la borne chacun, au-dessus ensemble : le budget est global et décompte les entrées non candidates) -> JUGÉS aux deux
 #                 événements ; leurs jumeaux (200 liens, deux portées de 100 entrées) -> silence
+#   R-G4P-16      T-461-07-1 (46.1-fix-6) : config.json de plus de 1 Mio dans le lab du cwd, projet de session adhérent -> jugé dans le projet (UNE ligne `adhesion-indeterminee`) ; aucun
+#                 autre lab adhérent -> le comportement d'avant (silence de SubagentStop, repli de SubagentHandback) TRACÉ (`adhesion-indeterminee-sans-lab`, aucun jugement) ; jumeau : aucune ligne
 #   R-CANG-G4P    check-gates-alive.sh : cas G4P-handback, G4P-stop et G4P-sequence (producteur synthétique `canary-producteur` doté de Bash) ; état livré : observation,
 #                 code 3 ; copie armée : deny, block puis la séquence du compteur (blocage unique, passage tracé, non-rejugement après hand-back), code 3 ; evaluer_g4p
 #                 neutralisé : signal qui nomme G4P ; compteur neutralisé (`# g4p-compteur`) : signal (code 0, UNE ligne) qui nomme G4P-sequence et aucun autre cas (46.1-10, P461-D-04b)
@@ -61,6 +63,7 @@
 #   MUT-G4P-RECURSIF (pas de descente dans les sous-dossiers -> R-G4P-09 « leurre en sous-dossier »), MUT-G4P-TOUS-EXCLUS (exclusion dès UN candidat juge ou manager
 #   -> R-G4P-09 « leurre »), MUT-G4P-AUCUNE (aucun candidat : jugé -> R-G4P-09 « 0 définition »),
 #   MUT-G4P-ENTREES (`# g4p-entrees` -> R-G4P-15), MUT-G4P-ADHESION-PAR-LAB (`# g4p-adhesion-par-lab` : l'exception d'adhésion n'est plus attrapée par lab) et MUT-G4P-INDETERMINE-SANS-LAB /
+#   -TRACE / -LAB (les trois traces et la sortie du cas sans lab -> R-G4P-16), MUT-G4P-ETAT-VERROU-BLOQUANT (LOCK_EX seul) et MUT-G4P-ETAT-DELAI (la reprise ne s'arrête plus -> R-G4P-17),
 #   MUT-G4P-PROJET (`# a3-projet-lu` : l'argument 5 ignoré -> R-G4P-10 « noyau »), MUT-G4P-LAB-JUGEMENT (`# a3-lab-jugement` : le projet avant le cwd -> R-G4P-10 « deux
 #   labs adhérents »), MUT-G4P-PROJET-ABSOLU (`# a3-projet-absolu` toujours vrai -> R-G4P-10 « relatif »), MUT-G4P-UNION-LABS (`# a3-union-labs` : seul le lab de jugement
 #   fournit des agents -> R-G4P-10 « agent du seul lab du projet »), MUT-G4P-CWD-PROCESSUS (`# a3-cwd-payload` : repli sur le cwd du processus -> R-G4P-10 « payload sans cwd »).
@@ -1631,6 +1634,69 @@ def controle_g4p_15(ctx, script):
                           "silence : les jumeaux (200 liens, deux portées de 100 entrées)")
 
 
+def gonfler_config(lab, adherent=True):
+    """`.planning/config.json` de plus de BORNE_LECTURE_FICHIER octets (1,1 Mio) : l'adhésion du lab est INDÉTERMINÉE (elle ne se lit pas)."""
+    valeur = "cycles-v1" if adherent else "2.0"
+    with open(os.path.join(lab, ".planning", "config.json"), "w", encoding="utf-8") as fh:
+        fh.write('{"planning_version": "%s", "remplissage": "%s"}' % (valeur, "x" * (1100 * 1024)))
+
+
+def lignes_g4p(cache, jeton):
+    """([(lab=, ligne)] des lignes gate=G4P du journal dont la raison contient `jeton`, [(lab=, ligne)] de celles qui ne le contiennent pas)."""
+    sortie = []
+    for l in lignes_journal(cache):
+        if "  gate=G4P  " not in l:
+            continue
+        champ = [c for c in l.split("  ") if c.startswith("lab=")]
+        sortie.append((os.path.realpath(urllib.parse.unquote(champ[0][4:])) if champ else None, l))
+    return [(lab, l) for lab, l in sortie if jeton in l], [(lab, l) for lab, l in sortie if jeton not in l]
+
+
+def controle_g4p_16(ctx, script):
+    """R-G4P-16 (T-461-07-1, 46.1-fix-6) : l'indétermination de l'adhésion (config.json de plus de 1 Mio) est tranchée PAR LAB. Le lab du cwd est gonflé, le
+    projet de session est adhérent : G4′ juge le rapport dans le projet, aux deux événements (copie armée : deny puis block ; copie observe : le jugement dans
+    le lab du projet et UNE ligne `adhesion-indeterminee`). Le lab du cwd est gonflé, aucun autre lab n'est adhérent : le comportement d'avant tient (SubagentStop
+    se tait, SubagentHandback tombe sur la couche de repli : refus « hook central indisponible ») mais il est TRACÉ — une ligne `adhesion-indeterminee-sans-lab`
+    au journal, et aucun jugement. Le jumeau : le même projet adhérent avec un lab du cwd petit — aucune ligne d'indétermination."""
+    d, o = ctx.copie_forcee(_dossier(ctx, script), "armed"), ctx.copie_forcee(_dossier(ctx, script), "observe")
+    fautes = []
+    gros, projet, dev = fabriquer_lab(ctx, "g4p-16-gros"), fabriquer_lab(ctx, "g4p-16-projet"), fabriquer_lab(ctx, "g4p-16-dev", adherent=False)
+    gonfler_config(gros)
+    petit = fabriquer_lab(ctx, "g4p-16-petit")
+    for evenement in ("SubagentHandback", "SubagentStop"):
+        rc, out, err = jouer_a3(ctx, d, evenement, gros, projet, "producteur-bash")
+        faute = _attendu_juge(evenement, rc, out, err)
+        if faute:
+            fautes.append("cwd indéterminé, projet adhérent, %s : %s" % (evenement, faute))
+        cache = dossier_neuf(ctx, "cache-g4p-16-a")
+        rc, out, err = jouer_a3(ctx, o, evenement, gros, projet, "producteur-bash", cache=cache)
+        indet, autres = lignes_g4p(cache, "adhesion-indeterminee")
+        if rc != 0 or out != b"" or err or len(indet) != 1 or "adhesion-indeterminee-sans-lab" in indet[0][1] or len(autres) != 1 or autres[0][0] != os.path.realpath(projet):
+            fautes.append("cwd indéterminé, projet adhérent, %s (observe) : UNE ligne adhesion-indeterminee et le jugement dans le lab du projet attendus — obtenu rc=%d %s" % (
+                evenement, rc, [l for _lab, l in indet + autres]))
+        cache = dossier_neuf(ctx, "cache-g4p-16-jumeau")
+        rc, out, err = jouer_a3(ctx, o, evenement, petit, projet, "producteur-bash", cache=cache)
+        indet, autres = lignes_g4p(cache, "adhesion-indeterminee")
+        if rc != 0 or out != b"" or err or indet or len(autres) != 1:
+            fautes.append("jumeau (cwd petit adhérent), %s (observe) : aucune ligne adhesion-indeterminee attendue — obtenu rc=%d %s" % (evenement, rc, [l for _lab, l in indet + autres]))
+        # aucun autre lab adhérent : le comportement d'avant, tracé
+        for copie, nom in ((d, "armée"), (o, "observe")):
+            cache = dossier_neuf(ctx, "cache-g4p-16-sans-lab")
+            rc, out, err = jouer_a3(ctx, copie, evenement, gros, dev, "producteur-bash", cache=cache)
+            indet, autres = lignes_g4p(cache, "adhesion-indeterminee-sans-lab")
+            if evenement == "SubagentStop":
+                if rc != 0 or out != b"" or err:
+                    fautes.append("cwd indéterminé, projet dev, SubagentStop (%s) : silence attendu — obtenu %s %s" % (nom, classer(rc, out), court(out)))
+            elif classer(rc, out) != "deny" or "hook central indisponible" not in raison_de(out):
+                fautes.append("cwd indéterminé, projet dev, SubagentHandback (%s) : le repli d'avant (deny « hook central indisponible ») attendu — obtenu %s %s" % (nom, classer(rc, out), court(out)))
+            if len(indet) != 1 or indet[0][0] != os.path.realpath(gros) or autres:
+                fautes.append("cwd indéterminé, projet dev, %s (%s) : UNE ligne adhesion-indeterminee-sans-lab (lab du cwd) et aucun jugement attendus — obtenu %s" % (
+                    evenement, nom, [l for _lab, l in indet + autres]))
+    return (not fautes), ("; ".join(fautes[:4]) if fautes else
+                          "cwd indéterminé (config.json de 1,1 Mio) + projet adhérent : jugé dans le projet aux deux événements, UNE ligne adhesion-indeterminee ; sans autre lab adhérent : "
+                          "silence de SubagentStop, repli de SubagentHandback, UNE ligne adhesion-indeterminee-sans-lab, aucun jugement ; jumeau (cwd petit) : aucune ligne d'indétermination")
+
+
 # Canary de session : cas G4P-handback et G4P-stop (R-CANG-G4P)
 # =================================================================================================
 EVENEMENTS_CABLES = ("PreToolUse", "SubagentStop", "CwdChanged", "FileChanged", "SessionStart")
@@ -1797,6 +1863,7 @@ def sec_stop(ctx):
             ("R-G4P-09", controle_g4p_09, "P461-D-02 : jugé dès l'ambiguïté, union des portées, incomplétude, exclusions, absence"),
             ("R-G4P-10", controle_g4p_10, "P461-D-03 : lab du cwd OU du projet pour SubagentHandback et SubagentStop"),
             ("R-G4P-15", controle_g4p_15, "T-461-06-2 : budget global d'entrées, index incomplet jugé"),
+            ("R-G4P-16", controle_g4p_16, "T-461-07-1 : adhésion indéterminée tranchée par lab, tracée"),
             ("R-G4P-11", controle_g4p_11, "P461-D-04 : un seul blocage par agent_id, passage tracé"),
             ("R-G4P-12", controle_g4p_12, "P461-D-04 : jamais rejugé après hand-back, stop_hook_active lu"),
             ("R-G4P-13", controle_g4p_13, "P461-D-04a : état borné, sous verrou, jamais suivi")):
@@ -1889,6 +1956,10 @@ def sec_mutants_stop(ctx):
     tuer(ctx, "G4P-ETAT-EVICTION", "# g4p-etat-eviction", "pass  # g4p-etat-eviction", "R-G4P-13", controle_g4p_13)
     tuer(ctx, "G4P-ETAT-VERROU", "# g4p-etat-verrou", "pass  # g4p-etat-verrou", "R-G4P-13", controle_g4p_13)
     tuer(ctx, "G4P-ENTREES", "# g4p-entrees", "if False:  # g4p-entrees", "R-G4P-15", controle_g4p_15)
+    tuer(ctx, "G4P-ADHESION-PAR-LAB", "# g4p-adhesion-par-lab", "except ZeroDivisionError:  # g4p-adhesion-par-lab", "R-G4P-16", controle_g4p_16)
+    tuer(ctx, "G4P-INDETERMINE-SANS-LAB", "# g4p-indetermine-sans-lab", "if False:  # g4p-indetermine-sans-lab", "R-G4P-16", controle_g4p_16)
+    tuer(ctx, "G4P-INDETERMINE-TRACE", "# g4p-indetermine-trace", "if False:  # g4p-indetermine-trace", "R-G4P-16", controle_g4p_16)
+    tuer(ctx, "G4P-INDETERMINE-LAB", "# g4p-indetermine-lab", "if False:  # g4p-indetermine-lab", "R-G4P-16", controle_g4p_16)
     tuer(ctx, "G4P-ETAT-LECTURE", "# g4p-etat-lecture", "if False:  # g4p-etat-lecture", "R-G4P-13", controle_g4p_13)
     tuer(ctx, "G4P-CODE2", "                sortie_blocage_subagent(raisons)", "sortie_blocage_subagent(raisons); os._exit(2)", "R-G4P-04", controle_g4p_04)
     # Adhésion forcée vraie : la sortie silencieuse d'un lab non adhérent retirée (la commande rejouée n'a pas son pré-filtre, `cmd_np`)

@@ -2682,6 +2682,11 @@ def evaluer_role(contexte):
 RAISON_G4P = ("rapport de %s sans sortie de commande brute — rejouez la commande qui prouve le travail et collez-la avec sa sortie dans un bloc "
               "(première ligne « $ <commande> », puis la sortie) ; dérogation nominative : deroger-gate.sh --gate=G4P --chemin=agents/%s")
 OUTIL_HANDBACK = "SubagentHandback"
+# 46.1-fix-6 (T-461-07-1) : un config.json de plus de BORNE_LECTURE_FICHIER octets rend l'adhésion de CE lab indéterminée ; G4′ la tranche par lab. Un lab
+# indéterminé et un autre qui juge : une ligne d'observation, le jugement a lieu ; aucun lab adhérent : comportement d'avant (silence de SubagentStop,
+# code 3 de PreToolUse), une ligne d'observation.
+RAISON_INDETERMINEE_G4P = "adhesion-indeterminee : config.json hors borne dans un lab candidat, l'autre lab est examine"
+RAISON_INDETERMINEE_G4P_SANS_LAB = "adhesion-indeterminee-sans-lab : config.json hors borne, aucun lab adherent, G4P se tait"
 
 
 def _delimiteur_ouvrant(texte):
@@ -2893,6 +2898,8 @@ def evaluer_g4p(contexte):
         return []
     if contexte.get("repli"):  # a3-observation-repli : l'argument 5 est vide, absent ou non absolu, le lab du cwd seul est jugé (P461-D-03a)
         observer(Verdict("REPLI-LAB", None, "CLAUDE_PROJECT_DIR absent, vide ou non absolu : lab du cwd seul (P461-D-03a)"), contexte)
+    if contexte.get("indeterminees"):  # g4p-indetermine-lab : un lab candidat a un config.json hors borne, l'autre juge (46.1-fix-6, T-461-07-1)
+        observer(Verdict("G4P", None, RAISON_INDETERMINEE_G4P), contexte)
     signaux = []
     candidats, incomplet = candidats_g4p(agent_type, contexte.get("racines_agents") or [contexte["racine"]], contexte.get("arg_home"), signaux)
     for signal in signaux:
@@ -3843,20 +3850,40 @@ def cwd_du_payload(brut):
     return brut if len(brut) <= BORNE_VALEUR else None
 
 
-def labs_g4p(cwd_brut, arg_projet):
+def _adhesion_g4p(racine, indeterminees):
+    """Vrai si le lab de `racine` est adhérent. Une adhésion INDÉTERMINÉE (config.json au-delà de BORNE_LECTURE_FICHIER, `AdhesionIndeterminee`) est tranchée
+    PAR LAB (46.1-fix-6, T-461-07-1) : le lab compte pour non adhérent et sa racine entre dans `indeterminees` (liste de l'appelant, sans doublon), sans
+    jamais interrompre l'examen de l'autre lab — un config.json gonflé dans le lab du cwd ne tait plus G4′ quand le projet de session est adhérent."""
+    if racine is None:
+        return False
+    try:
+        return verifier_adhesion(os.path.join(racine, ".planning"))["adherente"]
+    except AdhesionIndeterminee:  # g4p-adhesion-par-lab
+        if racine not in indeterminees:
+            indeterminees.append(racine)
+        return False
+
+
+def labs_g4p(cwd_brut, arg_projet, indeterminees=None):
     """(racine de jugement ou None, racines des agents, repli) pour SubagentHandback et SubagentStop (46.1-07, P461-D-03, P461-D-03a, P461-D-02a).
     Deux labs candidats : celui du cwd du payload (jamais le cwd du processus) et celui du projet de session (l'argument 5 du cœur, chaîne absolue
     non vide sous la borne de longueur). Le lab de jugement est celui du cwd s'il est adhérent, sinon celui du projet s'il l'est, sinon None
     (silence) ; la racine des agents réunit les racines existantes des DEUX labs, adhérents ou non, dédoublonnées. `repli` vaut vrai quand l'argument
-    est vide, absent ou non absolu : le lab du cwd seul est alors jugé et G4′ le trace (`REPLI-LAB`)."""
+    est vide, absent ou non absolu : le lab du cwd seul est alors jugé et G4′ le trace (`REPLI-LAB`). 46.1-fix-6 : l'indétermination de l'adhésion d'un lab
+    (config.json hors borne) est attrapée PAR LAB (`_adhesion_g4p`) et ses racines sont rendues dans `indeterminees` (liste optionnelle de l'appelant) ; le
+    projet est toujours examiné. Si AUCUN lab n'est adhérent et qu'au moins un reste indéterminé, `AdhesionIndeterminee` est levée comme avant (la couche
+    de repli tranche pour PreToolUse, SubagentStop se tait) — `main` TRACE ce cas."""
+    indeterminees = [] if indeterminees is None else indeterminees
     projet_lu = arg_projet if isinstance(arg_projet, str) else ""  # a3-projet-lu
     projet_absolu = projet_lu.startswith("/") and len(projet_lu) <= BORNE_VALEUR  # a3-projet-absolu
     cwd_payload = cwd_du_payload(cwd_brut)
     racine_cwd = racine_lab(cwd_payload) if cwd_payload is not None else None  # a3-cwd-payload
     racine_projet = racine_lab(projet_lu) if projet_absolu else None
-    adherent_cwd = racine_cwd is not None and verifier_adhesion(os.path.join(racine_cwd, ".planning"))["adherente"]
-    adherent_projet = racine_projet is not None and verifier_adhesion(os.path.join(racine_projet, ".planning"))["adherente"]
+    adherent_cwd = _adhesion_g4p(racine_cwd, indeterminees)
+    adherent_projet = _adhesion_g4p(racine_projet, indeterminees)
     jugement = (racine_cwd if adherent_cwd else (racine_projet if adherent_projet else None))  # a3-lab-jugement
+    if jugement is None and indeterminees:  # g4p-indetermine-sans-lab
+        raise AdhesionIndeterminee("aucun lab adhérent et au moins un lab d'adhésion indéterminée (config.json hors borne)")
     agents = [racine for racine in dict.fromkeys((racine_cwd, racine_projet)) if racine is not None]  # a3-union-labs
     return jugement, agents, not projet_absolu  # a3-repli
 
@@ -3890,6 +3917,7 @@ def main():
     except BaseException:
         sys.exit(3)  # phase-a-sortie
     evenement = evenement_de(payload)  # evt-lecture
+    indeterminees_g4p = []  # labs de G4′ dont l'adhésion est indéterminée (config.json hors borne), rangés par `labs_g4p` (46.1-fix-6)
     if evenement not in EVENEMENTS_CONNUS:
         sys.exit(0)  # evt-inconnu : un événement que le hook ne connaît pas sort en silence (limite (aq))
     try:
@@ -3905,8 +3933,8 @@ def main():
         if sans_chemin:
             # Aucun chemin écrit : deux labs candidats, celui du cwd du payload et celui du projet de session (argument 5) ; le cwd du processus n'en est jamais un.
             depart = None
-            racine, racines_agents, repli = labs_g4p(cwd_brut, sys.argv[5] if len(sys.argv) > 5 else "")
-            extra_g4p = {"racines_agents": racines_agents, "repli": repli}
+            racine, racines_agents, repli = labs_g4p(cwd_brut, sys.argv[5] if len(sys.argv) > 5 else "", indeterminees_g4p)
+            extra_g4p = {"racines_agents": racines_agents, "repli": repli, "indeterminees": indeterminees_g4p}
             variantes = []
         else:
             depart = depart_evenement(payload, evenement, cwd, ecrit)  # racine-depart evt-depart
@@ -3918,6 +3946,10 @@ def main():
             if racine_forme is not None and verifier_adhesion(os.path.join(racine_forme, ".planning"))["adherente"]:
                 autres.append((forme, racine_forme))
     except AdhesionIndeterminee:  # adhesion-inconnue
+        if indeterminees_g4p:  # g4p-indetermine-trace : aucun lab adhérent, au moins un lab indéterminé (G4′) — comportement inchangé, mais TRACÉ (46.1-fix-6)
+            observer(Verdict("G4P", None, RAISON_INDETERMINEE_G4P_SANS_LAB),
+                     {"arg_xdg": sys.argv[2] if len(sys.argv) > 2 else "", "arg_home": sys.argv[3] if len(sys.argv) > 3 else "",
+                      "racine": indeterminees_g4p[0], "outil": payload.get("tool_name") or evenement})
         sys.exit(3 if evenement == EVT_PRETOOLUSE else 0)
     except BaseException as exc_doute:  # phase-a-doute
         if evenement != EVT_PRETOOLUSE:  # evt-doute-pretooluse : la décision dans le doute ne vaut que pour PreToolUse
