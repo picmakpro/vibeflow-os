@@ -114,8 +114,13 @@ assert_eq "PR2.10c — témoin : aucune section du pilote n'a échoué" "$(E4 'O
 echo "=== PR5 — idiome A51 : deux allers-retours Projet / Code, extension réévaluée (80-a51) ==="
 . "$HERE_T/a51-commun.sh"
 build_serve "$LAB"
-a51_mesurer "$WORK/a51-pr.json" "http://127.0.0.1:$PORT/project.html?vue=couloirs" projet code "42-vf-panneau-retour.js" ".vf-retour-barre {" ".vf-retour-barre"
+# la barre se pose au premier rendu du panneau, quelques centaines de ms APRÈS l'ouverture de la porte (mesuré : 200 à 500 ms, plus sous charge) ;
+# deux relevés égaux ne suffisent donc pas à l'arrivée : l'amorce attend (8 s au plus) la barre avant chaque relevé, l'attendu reste « une barre »
+AMORCE_BARRE="for (let i = 0; i < 80 && !document.querySelector('.vf-retour-barre'); i++) await new Promise((r) => setTimeout(r, 100));"
+a51_mesurer "$WORK/a51-pr.json" "http://127.0.0.1:$PORT/project.html?vue=couloirs" projet code "42-vf-panneau-retour.js" ".vf-retour-barre {" ".vf-retour-barre" "$AMORCE_BARRE"
 vf_hyg_stop "$SRV"
+assert_eq "PR5.0 — témoin : une seule barre du Retour à chaque arrivée sur Projet (première, deuxième, troisième) — jamais zéro" \
+  "$(node -e 'const j=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); console.log([j.a1,j.a2,j.a3,j.rejeu].map((x)=>x.noeuds[".vf-retour-barre"]).join())' "$WORK/a51-pr.json" 2>&1)" "1,1,1,1"
 assert_eq "PR5.1 — deux allers-retours Projet / Code : écouteurs, observateurs, feuille et globale VF_PANNEAU comme à la première arrivée ; rien du Retour sur Code" \
   "$(a51_verdict "$WORK/a51-pr.json" retours --absent-ailleurs)" "ok"
 assert_eq "PR5.2 — le fichier réévalué deux fois (même cle) : un seul branchement actif, une seule feuille" "$(a51_verdict "$WORK/a51-pr.json" rejeu)" "ok"
