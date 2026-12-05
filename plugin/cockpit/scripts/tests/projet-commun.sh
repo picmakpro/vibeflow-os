@@ -6,7 +6,7 @@
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRIPTS="$(cd "$TESTS_DIR/.." && pwd)"
 CROISSANCE="$TESTS_DIR/projet-croissance.mjs"
-WORK="$(mktemp -d)"
+WORK="$(cd "$(mktemp -d)" && pwd -P)" # chemin résolu (macOS : /var -> /private/var), sinon les chemins affichés par git/node divergent de ceux de la suite
 trap 'rm -rf "$WORK"' EXIT
 AUX="$WORK/aux"; mkdir -p "$AUX" "$WORK/home" "$WORK/locks" "$WORK/locks-abs" "$WORK/locks-vide"
 # vie d'une mission (VFSG-06, P68-D-29) : HOME jetable ET dossier de scripts explicite hors de toute disposition …/cockpit/scripts,
