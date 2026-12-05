@@ -777,6 +777,7 @@ ATTENDUS_G6G5 = (  # (chemin affiché, attendu, obtenu) d'un lab de FICHIERS_G6G
     (".planning/STATE.md", "doit-refuser", "refus"), (".planning/INDEX.md", "doit-refuser", "refus"),
     (".planning/cloture.log", "doit-refuser", "refus"), (".planning/derogations-gates.log", "doit-refuser", "refus"),
     (".planning/.recalc-cache.json", "doit-refuser", "refus"),
+    (".planning/surveillance.log", "doit-refuser", "refus"), (".planning/g4p-etat.log", "doit-refuser", "refus"),   # 46.1-fix-6 : NOMS_G6 couvre le journal de D1 et l'état de G4′
     (".planning/config.json", "doit-passer", "passe"), (".planning/config.json [Edit]", "doit-refuser", "refus"),
     (".planning/cycles/01-c/phases/01-p/PLAN.md", "doit-passer", "passe"),
     (".planning/cycles/01-c/phases/01-p/VERDICT.md", "doit-refuser", "refus"),

@@ -114,7 +114,8 @@ def sous_un_lab(chemin, reel):
 
 # Chemins que le rejeu ÉCRIT ou LIT à l'intérieur d'un `.planning/` ou du `.claude/` de la racine (quick 45-B, H3) : un lien
 # dont la cible résolue sort du lab, à ces endroits, ferait écrire ou lire hors du lab.
-NOMS_ECRITS_LUS = ("STATE.md", "INDEX.md", "cloture.log", "derogations-gates.log", ".recalc-cache.json", "config.json",
+# 46.1-fix-6 : `surveillance.log` et `g4p-etat.log` y entrent — le rejeu écrit ces noms (NOMS_G6 de rejeu-gates.sh) à la racine du `.planning/` copié.
+NOMS_ECRITS_LUS = ("STATE.md", "INDEX.md", "cloture.log", "derogations-gates.log", ".recalc-cache.json", "surveillance.log", "g4p-etat.log", "config.json",
                    "cycles", "phases", "CADRAGE.md", "PLAN.md")
 
 

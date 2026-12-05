@@ -408,8 +408,9 @@ def construire_reecriture(lab, ctx):
 
 
 # Noms que G6 protège à la racine du dossier de planning (le même périmètre que le hook : fichiers
-# générés, journal de dérogation, cache du recalcul) ; le contrôle de l'adhésion porte sur config.json.
-NOMS_G6 = ("STATE.md", "INDEX.md", "cloture.log", "derogations-gates.log", ".recalc-cache.json")
+# générés, journal de dérogation, cache du recalcul, et — 46.1-fix-6 — le journal de D1 `surveillance.log` (genre `d1`, 46-07) et l'état du
+# compteur de G4′ `g4p-etat.log` (genre `g4p`, 46.1-09), que `PROTEGES_G6` du hook protège depuis leurs plans) ; le contrôle de l'adhésion porte sur config.json.
+NOMS_G6 = ("STATE.md", "INDEX.md", "cloture.log", "derogations-gates.log", ".recalc-cache.json", "surveillance.log", "g4p-etat.log")
 # Q-G6 = (b) (Willy, AskUserQuestion session principale, 2026-10-01) : les scripts du hook posés par l'installeur sous `.claude/scripts/`
 # de la RACINE d'un lab adhérent sont protégés par G6 ; le relevé les joue quand le lab copié les porte (fichier régulier) — un lab
 # qui n'a pas installé le hook en scope projet n'en a aucun à garder. Les réglages `.claude/settings*.json` ne le sont pas (limite (y)).
