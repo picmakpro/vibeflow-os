@@ -2754,9 +2754,16 @@ def agent_a_bash(texte):
 # P461-D-02, P461-D-02a, P461-D-02b : les candidats de G4′ sont l'UNION de toutes les portées que le hook connaît, sans s'arrêter au premier niveau
 # qui trouve ; la décision de périmètre est propre à G4′ et laisse intacte la résolution du hook par rôle (`resoudre_agent`, jamais appelée ici).
 # Bornes propres de la descente : au plus BORNE_DOSSIERS_G4P dossiers parcourus (toutes portées confondues) et BORNE_OCTETS_G4P octets de définitions
-# candidates cumulés (plafond de lecture d'une définition compris) ; au-delà, l'index est INCOMPLET et G4′ juge.
+# candidates cumulés (plafond de lecture d'une définition compris) ; au-delà, l'index est INCOMPLET et G4′ juge. 46.1-fix-6 (T-461-06-2) : BORNE_ENTREES_G4P
+# est le budget GLOBAL des entrées examinées (toutes portées, tous dossiers, TOUTE entrée listée — `.md` candidate ou non, dossier, autre fichier) :
+# un worker qui peuple ses dossiers d'agents de liens durs (20 dossiers × 1000 entrées) faisait dépasser l'échéance de ECHEANCE_COEUR_S au cœur (code 73,
+# SubagentStop devenu silencieux) parce que ni la borne de dossiers (256) ni celle d'octets (8 Mio, des définitions de quelques dizaines d'octets chacune)
+# ne se déclenchaient avant. Mesuré sur ce poste (charge 20) : ~1,7 ms par entrée candidate, lue deux fois (au décompte, puis par `definitions_dossier`), soit ~2 s
+# pour 512 entrées, sous l'échéance (1024 avait coûté 4,6 s à cette charge) ; un lab réel en compte quelques dizaines (le compte, une centaine). Une borne d'ENTRÉES, jamais de temps : une décision qui dépendrait de l'horloge
+# changerait avec la charge de la machine.
 BORNE_DOSSIERS_G4P = 256
 BORNE_OCTETS_G4P = BORNE_OCTETS_INDEX
+BORNE_ENTREES_G4P = 512
 
 
 def _lister_g4p(dossier, racine_de_portee):
@@ -2783,7 +2790,8 @@ def _lister_g4p(dossier, racine_de_portee):
 def _collecter_g4p(racine_de_portee, cible, signaux, etat, recursif):
     """[(rôle, chemin)] des définitions de nom `cible` d'UNE portée : la racine puis, si `recursif`, tous ses sous-dossiers (lien jamais suivi), chaque
     dossier listé par `_lister_g4p` AVANT d'être confié à `definitions_dossier` (inchangée : elle rend {} sur toute OSError, absent et illisible
-    confondus). `etat` ({"dossiers", "octets", "incomplet"}) est partagé par toutes les portées d'un appel."""
+    confondus). `etat` ({"dossiers", "octets", "entrees", "incomplet"}) est partagé par toutes les portées d'un appel : `entrees` compte TOUTE entrée
+    listée, et au-delà de BORNE_ENTREES_G4P la descente s'arrête AVANT de confier le dossier courant à `definitions_dossier` (46.1-fix-6)."""
     trouves, pile = [], [(racine_de_portee, True)]
     while pile:
         dossier, est_racine = pile.pop()
@@ -2799,14 +2807,18 @@ def _collecter_g4p(racine_de_portee, cible, signaux, etat, recursif):
             continue
         if lecture == "tronque":
             etat["incomplet"] = True
-        sous = []
+        sous, epuise = [], False
         for nom, mode, taille in entrees:
+            etat["entrees"] += 1
+            if etat["entrees"] > BORNE_ENTREES_G4P:  # g4p-entrees
+                epuise = True
+                break
             chemin = os.path.join(dossier, nom)
             if stat.S_ISDIR(mode):
                 sous.append(chemin)
             elif stat.S_ISREG(mode) and nom.endswith(".md") and not nom.startswith(".") and candidat_definition(chemin, nom, cible):
                 etat["octets"] += min(taille, BORNE_LECTURE_DEFINITION + 1)
-        if etat["octets"] > BORNE_OCTETS_G4P:
+        if epuise or etat["octets"] > BORNE_OCTETS_G4P:
             etat["incomplet"] = True
             break
         hors_index = []
@@ -2825,7 +2837,7 @@ def candidats_g4p(agent_type, racines, home, signaux):
     entrées au-delà de la borne, budget d'octets). Hors d'atteinte, limite nommée (P461-D-02a, P461-D-08) : définitions passées par `--agents`,
     règle « le plus proche du répertoire de travail », rechargement à chaud, dossier rendu illisible entre sa liste et sa lecture."""
     cible = normaliser(agent_type)
-    etat = {"dossiers": 0, "octets": 0, "incomplet": False}
+    etat = {"dossiers": 0, "octets": 0, "entrees": 0, "incomplet": False}
     portees = [(os.path.join(racine, ".claude", "agents"), cible, True) for racine in racines]
     if isinstance(home, str) and home.startswith("/"):
         portees.append((os.path.join(home, ".claude", "agents"), cible, True))

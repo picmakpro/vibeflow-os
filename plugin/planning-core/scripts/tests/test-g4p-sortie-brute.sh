@@ -45,6 +45,9 @@
 #                 ABSENT -> silence. Accès non refusé (suite exécutée par root) : le cas et son mutant sont SAUTÉS, jamais verts — `SAUT R-G4P-14 <motif>` (et
 #                 `SAUT MUT-G4P-NON-LISTABLE <motif>`), jamais la ligne `  ✓ R-G4P-14` (`46.1-CONTROLES.sh suite --exige=R-G4P-14` rougit), puis `SAUTS n=<k>`
 #                 avant `DUREE` et le bilan ; les droits sont rendus avant tout nettoyage (trap)
+#   R-G4P-15      T-461-06-2 (46.1-fix-6) : budget GLOBAL d'entrées examinées (`BORNE_ENTREES_G4P`) — 800 liens durs d'une définition juge sous quatre sous-dossiers, ou le lab et le
+#                 compte de 300 entrées chacun (sous la borne chacun, au-dessus ensemble : le budget est global et décompte les entrées non candidates) -> JUGÉS aux deux
+#                 événements ; leurs jumeaux (200 liens, deux portées de 100 entrées) -> silence
 #   R-CANG-G4P    check-gates-alive.sh : cas G4P-handback, G4P-stop et G4P-sequence (producteur synthétique `canary-producteur` doté de Bash) ; état livré : observation,
 #                 code 3 ; copie armée : deny, block puis la séquence du compteur (blocage unique, passage tracé, non-rejugement après hand-back), code 3 ; evaluer_g4p
 #                 neutralisé : signal qui nomme G4P ; compteur neutralisé (`# g4p-compteur`) : signal (code 0, UNE ligne) qui nomme G4P-sequence et aucun autre cas (46.1-10, P461-D-04b)
@@ -57,6 +60,7 @@
 #   rend une portée vide -> R-G4P-14 « racine du lab non listable »), MUT-G4P-ILLISIBLE (`# g4p-illisible` neutralisé -> R-G4P-09 « définition illisible »),
 #   MUT-G4P-RECURSIF (pas de descente dans les sous-dossiers -> R-G4P-09 « leurre en sous-dossier »), MUT-G4P-TOUS-EXCLUS (exclusion dès UN candidat juge ou manager
 #   -> R-G4P-09 « leurre »), MUT-G4P-AUCUNE (aucun candidat : jugé -> R-G4P-09 « 0 définition »),
+#   MUT-G4P-ENTREES (`# g4p-entrees` -> R-G4P-15), MUT-G4P-ADHESION-PAR-LAB (`# g4p-adhesion-par-lab` : l'exception d'adhésion n'est plus attrapée par lab) et MUT-G4P-INDETERMINE-SANS-LAB /
 #   MUT-G4P-PROJET (`# a3-projet-lu` : l'argument 5 ignoré -> R-G4P-10 « noyau »), MUT-G4P-LAB-JUGEMENT (`# a3-lab-jugement` : le projet avant le cwd -> R-G4P-10 « deux
 #   labs adhérents »), MUT-G4P-PROJET-ABSOLU (`# a3-projet-absolu` toujours vrai -> R-G4P-10 « relatif »), MUT-G4P-UNION-LABS (`# a3-union-labs` : seul le lab de jugement
 #   fournit des agents -> R-G4P-10 « agent du seul lab du projet »), MUT-G4P-CWD-PROCESSUS (`# a3-cwd-payload` : repli sur le cwd du processus -> R-G4P-10 « payload sans cwd »).
@@ -1592,6 +1596,41 @@ def controle_g4p_10(ctx, script):
 
 
 # =================================================================================================
+# 46.1-fix-6 (audit de jointure des plans 06 à 10) : budget global d'entrées, adhésion indéterminée par lab, verrou borné, chemin ignoré (R-G4P-15 à R-G4P-18)
+# =================================================================================================
+def lier(source, dossier, n):
+    """`n` liens durs de `source` sous `dossier` (`f<i>.md`) : des entrées `.md` toutes candidates (leur contenu porte le nom visé), peu coûteuses à créer."""
+    os.makedirs(dossier, exist_ok=True)
+    for i in range(n):
+        os.link(source, os.path.join(dossier, "f%04d.md" % i))
+
+
+def controle_g4p_15(ctx, script):
+    """R-G4P-15 (T-461-06-2, 46.1-fix-6) : un budget GLOBAL d'entrées examinées (BORNE_ENTREES_G4P) rend l'index incomplet — donc jugé (P461-D-02) —
+    bien avant l'échéance du cœur. Copie armée, rapport sans sortie brute, aux DEUX événements. JUGÉS : un dossier d'agents dont des sous-dossiers
+    portent 800 liens durs d'une définition juge (le juge seul se tait ; les liens la gonflent) ; deux portées (le lab et le compte) de 300 entrées
+    chacune, sous la borne chacune mais au-dessus d'elle ensemble (le budget est global, pas par dossier ni par portée, et décompte les entrées qui ne
+    sont PAS des candidates). SILENCE (jumeaux : le même juge, l'index complet) : 200 liens durs, deux portées de 100 entrées."""
+    d = ctx.copie_forcee(_dossier(ctx, script), "armed")
+    fautes = []
+    for nom, par_dossier, attendu in (("dense", 200, "juge"), ("jumeau-dense", 50, "silence")):
+        lab = fabriquer_lab(ctx, "g4p-15-" + nom, agents={"ent-juge": agent_juge("ent")})
+        source = os.path.join(lab, ".claude", "agents", "ent-juge.md")
+        for k in range(4):
+            lier(source, os.path.join(lab, ".claude", "agents", "d%d" % k), par_dossier)
+        cas_g4p(ctx, d, fautes, "%s (4 sous-dossiers de %d liens durs d'une définition juge)" % (nom, par_dossier), lab, "ent", attendu)
+    for nom, n, attendu in (("global", 300, "juge"), ("jumeau-global", 100, "silence")):
+        lab = fabriquer_lab(ctx, "g4p-15-" + nom, agents={"ent-juge": agent_juge("ent")})
+        compte = dossier_neuf(ctx, "home-g4p-15-" + nom)
+        for portee in (os.path.join(lab, ".claude", "agents"), os.path.join(compte, ".claude", "agents")):
+            for i in range(n - 1):
+                ecrire(os.path.join(portee, "autre%04d.md" % i), "---\nname: autre%04d\n---\nCorps.\n" % i)
+        cas_g4p(ctx, d, fautes, "%s (le lab et le compte : %d entrées chacun, aucune candidate de plus)" % (nom, n), lab, "ent", attendu, home=compte)
+    return (not fautes), ("; ".join(fautes[:4]) if fautes else
+                          "jugés aux deux événements : 800 liens durs d'une définition juge sous quatre sous-dossiers ; le lab et le compte de 300 entrées chacun (budget global) ; "
+                          "silence : les jumeaux (200 liens, deux portées de 100 entrées)")
+
+
 # Canary de session : cas G4P-handback et G4P-stop (R-CANG-G4P)
 # =================================================================================================
 EVENEMENTS_CABLES = ("PreToolUse", "SubagentStop", "CwdChanged", "FileChanged", "SessionStart")
@@ -1757,6 +1796,7 @@ def sec_stop(ctx):
             ("R-G4P-08", controle_g4p_08, "lab dev : octet vide"),
             ("R-G4P-09", controle_g4p_09, "P461-D-02 : jugé dès l'ambiguïté, union des portées, incomplétude, exclusions, absence"),
             ("R-G4P-10", controle_g4p_10, "P461-D-03 : lab du cwd OU du projet pour SubagentHandback et SubagentStop"),
+            ("R-G4P-15", controle_g4p_15, "T-461-06-2 : budget global d'entrées, index incomplet jugé"),
             ("R-G4P-11", controle_g4p_11, "P461-D-04 : un seul blocage par agent_id, passage tracé"),
             ("R-G4P-12", controle_g4p_12, "P461-D-04 : jamais rejugé après hand-back, stop_hook_active lu"),
             ("R-G4P-13", controle_g4p_13, "P461-D-04a : état borné, sous verrou, jamais suivi")):
@@ -1848,6 +1888,7 @@ def sec_mutants_stop(ctx):
     tuer(ctx, "G4P-ETAT-BORNE", "# g4p-etat-borne", "if False:  # g4p-etat-borne", "R-G4P-13", controle_g4p_13)
     tuer(ctx, "G4P-ETAT-EVICTION", "# g4p-etat-eviction", "pass  # g4p-etat-eviction", "R-G4P-13", controle_g4p_13)
     tuer(ctx, "G4P-ETAT-VERROU", "# g4p-etat-verrou", "pass  # g4p-etat-verrou", "R-G4P-13", controle_g4p_13)
+    tuer(ctx, "G4P-ENTREES", "# g4p-entrees", "if False:  # g4p-entrees", "R-G4P-15", controle_g4p_15)
     tuer(ctx, "G4P-ETAT-LECTURE", "# g4p-etat-lecture", "if False:  # g4p-etat-lecture", "R-G4P-13", controle_g4p_13)
     tuer(ctx, "G4P-CODE2", "                sortie_blocage_subagent(raisons)", "sortie_blocage_subagent(raisons); os._exit(2)", "R-G4P-04", controle_g4p_04)
     # Adhésion forcée vraie : la sortie silencieuse d'un lab non adhérent retirée (la commande rejouée n'a pas son pré-filtre, `cmd_np`)
