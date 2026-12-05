@@ -10,7 +10,7 @@
   const BORNE = 32, DELAI = 3000, COUPE = 24, NOM = 'vf-retour';
   const panneau = document.getElementById('panel');
   if (!panneau) return;
-  let pile = [], vivant = false, geste = 0, explicite = 0, enRetour = 0, precedent = null, ferme = false, echap = 0, pose = [];
+  let pile = [], vivant = false, geste = 0, explicite = 0, enRetour = 0, precedent = null, ferme = false, echap = false, pose = [];
 
   const style = document.createElement('style');
   style.textContent = `
@@ -85,18 +85,18 @@
   };
   const init = () => {
     if (vivant) return undefined;
-    vivant = true; pile = []; geste = explicite = echap = enRetour = 0; precedent = null; ferme = document.body.classList.contains('no-panel');
+    vivant = true; pile = []; geste = explicite = enRetour = 0; echap = false; precedent = null; ferme = document.body.classList.contains('no-panel');
     window.VF_PANNEAU = Object.freeze({ retour, empiler, taille: () => pile.length });
     document.head.append(style);
     const sur = (cible, ev, f, opt) => { cible.addEventListener(ev, f, opt); pose.push(() => cible.removeEventListener(ev, f, opt)); };
     sur(panneau, 'click', (ev) => { if (ev.target.closest && ev.target.closest('.' + NOM)) return; geste = Date.now() + DELAI; enRetour = 0; }, true);
     const dehors = (ev) => { if (!panneau.contains(ev.target)) { geste = 0; explicite = 0; enRetour = 0; } };
     sur(document, 'pointerdown', dehors, true); sur(document, 'keydown', dehors, true);
-    sur(window, 'keydown', (ev) => { if (ev.key === 'Escape') echap = Date.now(); }, true);
+    sur(window, 'keydown', (ev) => { if (ev.key === 'Escape') { echap = true; setTimeout(() => { echap = false; }, 0); } }, true); // marqueur, pas un seuil de temps : l'observateur (microtask du même keydown) le lit avant la remise à faux, quel que soit le blocage du fil
     sur(document, 'vf:onglet', vider);
     const obs = new MutationObserver(() => { // panneau fermé (touche p, bouton, croix) : vidé ; Échap de la feuille : la pile reste
       const f = document.body.classList.contains('no-panel'); if (f === ferme) return; ferme = f;
-      if (!f || Date.now() - echap < 300) return;
+      if (!f || echap) return;
       setTimeout(() => { if (vivant && document.body.classList.contains('no-panel')) vider(); }, 400); // un go() referme et rouvre la feuille : on attend
     });
     obs.observe(document.body, { attributes: true, attributeFilter: ['class'] }); pose.push(() => obs.disconnect());
