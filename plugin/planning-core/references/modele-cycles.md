@@ -265,7 +265,8 @@ Phase 41.1) : la correction à la source évite qu'une future consommatrice de c
   .recalc-cache.json    (généré)
   derogations-gates.log (journal de dérogation des gates, ajout seul — Phase 45, P45-D-13)
   surveillance.log      (journal de D1, ajout seul, jamais surveillé — Phase 46, P46-D-07a)
-  .gitignore            (une ligne, `surveillance.log` : posé par le hook central au SessionStart d'un lab adhérent, jamais écrasé — fix-46-c, Q-B)
+  g4p-etat.log          (état du compteur de G4′, réécrit sous verrou, borné, jamais surveillé — Phase 46.1, P461-D-04a)
+  .gitignore            (deux lignes, `surveillance.log` et `g4p-etat.log` : posé par le hook central au SessionStart d'un lab adhérent, jamais écrasé — fix-46-c, Q-B ; Phase 46.1, P461-D-04a)
   _archive/socle-v2/    (STATE.md et INDEX.md du socle v2, archivés à la migration — annexe)
   cycles/01-<sujet>/
     CYCLE.md
@@ -298,8 +299,9 @@ P46-D-06a ; jamais « Hors modèle », jamais dérivé comme une unité de cycle
 fichiers `PROJECT.md`, `REQUIREMENTS.md`, `config.json`, `INDEX.md`, `STATE.md`, `cloture.log`,
 `.recalc-cache.json`, `derogations-gates.log` (journal de dérogation des gates, Phase 45 : F7a, P45-D-13 —
 Willy, AskUserQuestion session principale, 2026-09-30 ; jamais « Hors modèle »), `surveillance.log` (journal de D1,
-Phase 46, P46-D-07a ; jamais « Hors modèle »), `.gitignore` (une seule ligne, `surveillance.log`, posé par le hook central au `SessionStart`
-d'un lab adhérent — fix-46-c, Q-B ; arbitrage Willy, AskUserQuestion session principale, 2026-10-06 ; jamais « Hors modèle », ni protégé par G6). `baux/` et `missions/`
+Phase 46, P46-D-07a ; jamais « Hors modèle »), `g4p-etat.log` (état du compteur de G4′, Phase 46.1, P461-D-04a ; jamais « Hors modèle », protégé par G6),
+`.gitignore` (deux lignes, `surveillance.log` et `g4p-etat.log`, posé par le hook central au `SessionStart` d'un lab adhérent — fix-46-c, Q-B ; arbitrage
+Willy, AskUserQuestion session principale, 2026-10-06 ; Phase 46.1, P461-D-04a ; jamais « Hors modèle », ni protégé par G6). `baux/` et `missions/`
 ne sont pas parcourus par le recalcul en Phase 44.
 
 ## Emplacements annexes et hors modèle
@@ -1171,7 +1173,7 @@ au mode `SubagentStop` : sa constante vaut `observe`.
 
 Cinq listes que R-REFERENCE compare au code, chacune sur une seule ligne :
 
-- **Noms protégés par G6** : `STATE.md`, `INDEX.md`, `cloture.log`, `.recalc-cache.json`, `derogations-gates.log`, `surveillance.log`, `config.json`.
+- **Noms protégés par G6** : `STATE.md`, `INDEX.md`, `cloture.log`, `.recalc-cache.json`, `derogations-gates.log`, `surveillance.log`, `g4p-etat.log`, `config.json`.
 - **Scripts du hook protégés par G6** : `planning-hook.sh`, `check-gates-alive.sh`.
 - **Journal de dérogation** : `derogations-gates.log`.
 - **Marqueurs de projet de code (G7)** : `package.json`, `go.mod`, `Cargo.toml`, `pyproject.toml`, `pom.xml`, `build.gradle`, `build.gradle.kts`, `composer.json`, `Gemfile`, `tsconfig.json`, `Package.swift`, `*.xcodeproj`.
@@ -1328,6 +1330,14 @@ Message : `[planning-core] G4P : rapport de <agent_type> sans sortie de commande
 et collez-la avec sa sortie dans un bloc (première ligne « $ <commande> », puis la sortie) ; dérogation nominative : deroger-gate.sh
 --gate=G4P --chemin=agents/<agent_type>`. Le gate « bloque le silence, pas la falsification » (limite (au)). Cas de canary :
 `G4P-handback` et `G4P-stop`, rejoués sur un producteur synthétique doté de `Bash` (`canary-producteur`). Limites : (au), (av), (aw).
+
+**État du compteur** (46.1-09 et 46.1-16 ; P461-D-04, P461-D-04a). Le repli `SubagentStop` tient son propre compteur, un seul blocage par couple
+(`session_id`, `agent_id`), car le plafond natif de huit continuations repart à zéro à chaque outil. L'état est `.planning/g4p-etat.log`, une ligne par fait
+(`bloque` ou `juge-handback`), écrit par le hook seul : protégé par G6 contre les outils d'écriture, connu du recalcul (jamais « Hors modèle »), ignoré par git
+(`.planning/.gitignore`), jamais surveillé par D1. Lecture, décision et remplacement se font sous UN verrou exclusif (`flock` sur le `config.json` voisin, jamais
+remplacé) ; le remplacement est atomique et ne passe jamais à travers un lien ; l'état est borné à 256 entrées (les plus anciennes évincées, ligne d'observation
+`eviction-etat-g4p`) et lu sur 65536 octets au plus (au-delà : lu comme vide, puis remplacé). Une erreur d'état ne change jamais la décision : elle est tracée
+(`erreur-etat-g4p`).
 
 ### D1 — écritures surveillées (Phase 46)
 

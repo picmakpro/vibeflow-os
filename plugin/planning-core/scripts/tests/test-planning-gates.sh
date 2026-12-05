@@ -19,7 +19,8 @@
 #   R-G5-01..06     G5 : Write, Edit, NotebookEdit de VERDICT.md sous .planning/ d'un lab adhérent, quel que
 #                   soit le rôle ; en observe une ligne de journal sans contenu, en armed un deny (45-04)
 #   R-G6-01..05     G6 : Write, Edit, NotebookEdit d'un fichier généré, enfant direct du dossier de planning d'un lab
-#                   adhérent, quel que soit le rôle ; compartiments et plans du modèle non visés ; dérogation (45-05)
+#                   adhérent, quel que soit le rôle ; compartiments et plans du modèle non visés ; dérogation (45-05) ; 46.1-16 : l'état du compteur de
+#                   G4′ (`g4p-etat.log`) est protégé comme eux (R-G6-02, son jumeau `g4p-etat.log.autre` non, R-G6-03 ; MUT-G6-ETAT-G4P)
 #   R-G6-06..09     Q-G6 = (b) (Willy, AskUserQuestion session principale, 2026-10-01) : G6 protège aussi les scripts du hook posés sous
 #                   `<lab>/.claude/scripts/` d'un lab adhérent (planning-hook.sh et check-gates-alive.sh : Write, Edit, NotebookEdit, casse,
 #                   liens dur et symbolique, alias, `..`, relatif, création) ; les réglages `.claude/settings*.json` ne le sont pas (limite (y)) ;
@@ -1677,7 +1678,7 @@ def controle_derog_08(ctx, script):
 
 
 # --- 45-05 : G6 (fichiers générés) et canary des gates de l'étape 1 ---------------------------------------
-PROTEGES_BANC = (".planning/STATE.md", ".planning/INDEX.md", ".planning/cloture.log", ".planning/derogations-gates.log")
+PROTEGES_BANC = (".planning/STATE.md", ".planning/INDEX.md", ".planning/cloture.log", ".planning/derogations-gates.log", ".planning/g4p-etat.log")  # 46.1-16 : l'état de G4′
 
 
 def _g6(ctx, dossier_hook, outil, rel, agent=None, lab="g6-adherent", extra_env=None, entree=None):
@@ -1706,7 +1707,8 @@ def controle_g6_02(ctx, script):
     d = ctx.copie_forcee(_dossier(ctx, script), "armed")
     fautes, n = [], 0
     for rel in PROTEGES_BANC:
-        attendu_cmd = "deroger-gate.sh" if rel.endswith("derogations-gates.log") else "recalc-planning.sh"
+        # l'état de G4′ (46.1-16, P461-D-04a) n'est posé par aucune commande : le refus le nomme comme état de G4′ ; les autres disent par quelle commande les poser
+        attendu_cmd = "deroger-gate.sh" if rel.endswith("derogations-gates.log") else ("G4′" if rel.endswith("g4p-etat.log") else "recalc-planning.sh")
         for outil in ("Write", "Edit"):
             for agent in (None, "agent-inconnu"):
                 rc, out, err = _g6(ctx, d, outil, rel, agent=agent)
@@ -1718,7 +1720,7 @@ def controle_g6_02(ctx, script):
                 raison = json.loads(out.decode("utf-8"))["hookSpecificOutput"]["permissionDecisionReason"]
                 if not raison.startswith("[planning-core] G6 :") or attendu_cmd not in raison:
                     fautes.append("%s %s agent=%s : raison %s" % (outil, rel, agent, raison))
-    return (not fautes), ("; ".join(fautes) if fautes else "%d refus G6 (4 fichiers, Write et Edit, fil principal et agent inconnu), le motif nomme recalc-planning.sh ou deroger-gate.sh" % n)
+    return (not fautes), ("; ".join(fautes) if fautes else "%d refus G6 (5 fichiers, Write et Edit, fil principal et agent inconnu), le motif nomme recalc-planning.sh, deroger-gate.sh ou, pour l'état du compteur, G4′" % n)
 
 
 def controle_g6_03(ctx, script):
@@ -1726,7 +1728,7 @@ def controle_g6_03(ctx, script):
     d = ctx.copie_forcee(_dossier(ctx, script), "armed")
     fautes = []
     for rel in (".planning/workstreams/x/STATE.md", ".planning/compartments/x/STATE.md",
-                ".planning/cycles/01-c/phases/01-p/PLAN.md", ".planning/notes.md", ".planning/STATE.md.bak"):
+                ".planning/cycles/01-c/phases/01-p/PLAN.md", ".planning/notes.md", ".planning/STATE.md.bak", ".planning/g4p-etat.log.autre"):
         rc, out, err = _g6(ctx, d, "Write", rel)
         if classer(rc, out) not in ("silence", "avertit") or err or b"G6" in out:
             fautes.append("%s -> %s %s" % (rel, classer(rc, out), court(out)))
@@ -3981,6 +3983,8 @@ def sec_mutants(ctx):
         ("G6-SCRIPT-ADHESION", "sys.exit(0)  # non-adherent", "pass", "R-G6-07", controle_g6_07),
         ("G6-SCRIPT-DEROG", "# g6-scripts", "SCRIPTS_HOOK_G6 = ()  # g6-scripts", "R-G6-09", controle_g6_09),
         ("G6-NOMS", "# g6-noms", 'GENERES_PAR_RECALC = ("STATE.md", "INDEX.md")  # g6-noms', "R-G6-02", controle_g6_02),
+        # 46.1-16 (P461-D-04a) : l'état du compteur de G4′ retiré des noms protégés (la ligne devient un doublon de l'entrée de D1) -> Write de `.planning/g4p-etat.log` passe
+        ("G6-ETAT-G4P", "# g6-etat-g4p", '(NOM_SURVEILLANCE.casefold(), (NOM_SURVEILLANCE, "d1")),  # g6-etat-g4p', "R-G6-02", controle_g6_02),
         ("CANG-OBS", "# canary-observation", "if True:  # canary-observation", "R-CANG-03", controle_cang_03,
          "check-gates-alive.sh", "PY_CHECK_GATES_ALIVE_EOF"),
         # 45-05 : identité, F6, F7b

@@ -1355,6 +1355,7 @@ def observer(verdict, contexte):
 # dérogation, sans erreur (T-45-35).
 NOM_JOURNAL_DEROGATIONS = "derogations-gates.log"
 NOM_SURVEILLANCE = "surveillance.log"  # journal de D1 (46-07, P46-D-07a) : inscrit par le moteur, protégé par G6, jamais surveillé
+NOM_ETAT_G4P = "g4p-etat.log"  # état du compteur de G4′ (46.1-09, P461-D-04a ; 46.1-16) : écrit par le hook seul, protégé par G6, jamais surveillé, ignoré par git
 LIGNE_DEROGATION_RE = re.compile(r"^(\S+)  (derogation|consommee)  id=([0-9]+)  gate=(\S+)  chemin=(\S+)(?:  (.*))?$")
 
 
@@ -1561,6 +1562,7 @@ NOM_CONFIG = "config.json"
 PROTEGES_G6 = dict([(nom.casefold(), (nom, "recalc")) for nom in GENERES_PAR_RECALC]
                    + [(NOM_JOURNAL_DEROGATIONS.casefold(), (NOM_JOURNAL_DEROGATIONS, "derog")),
                       (NOM_SURVEILLANCE.casefold(), (NOM_SURVEILLANCE, "d1")),
+                      (NOM_ETAT_G4P.casefold(), (NOM_ETAT_G4P, "g4p")),  # g6-etat-g4p
                       (NOM_CONFIG.casefold(), (NOM_CONFIG, "adhesion"))])
 RAISON_ADHESION = ("config.json : changer ou retirer l'adhésion cycles-v1 désarmerait les gates (P45-D-01) ; "
                    "une écriture par outil doit garder planning_version = cycles-v1")
@@ -1579,6 +1581,9 @@ def raison_g6(nom, genre):
                 "inscrivez la dérogation par deroger-gate.sh" % nom)
     if genre == "d1":
         return "%s est inscrit par le moteur (D1) : l'écriture par outil est refusée ; ce journal ne se rédige pas" % nom
+    if genre == "g4p":
+        return ("%s est l'état du compteur de G4′ (un seul blocage par agent), inscrit par le hook seul : l'écriture par outil est refusée ; "
+                "cet état ne se rédige pas" % nom)
     return ("%s est un fichier généré par recalc-planning.sh — l'écriture par outil est refusée ; "
             "recalculez par recalc-planning.sh" % nom)
 
@@ -3536,7 +3541,6 @@ def juges_diagnostic(racine):
 # décision et remplacement se font sous UN verrou exclusif pris sur le `config.json` voisin (stable, jamais remplacé : le verrou d'un fichier qu'on
 # remplace ne verrouille plus rien), ouvert sans suivre de lien ; l'écriture est un remplacement atomique (temporaire `O_EXCL`, 0600, `os.replace`).
 # Lecture bornée en octets, état borné en entrées (les plus anciennes évincées, tracées). Aucune erreur d'état ne change la décision : elle est tracée.
-NOM_ETAT_G4P = "g4p-etat.log"
 BORNE_ENTREES_ETAT_G4P = 256
 BORNE_LECTURE_ETAT_G4P = 65536
 LIGNE_ETAT_G4P_RE = re.compile(r"^(\S+)  session=(\S+)  agent=(\S+)  etat=(bloque|juge-handback)$")
@@ -3690,13 +3694,17 @@ def mode_subagent_stop(contexte):
 BORNE_GITIGNORE_PLANNING = 65536  # lecture bornée du .planning/.gitignore existant
 LIGNE_GITIGNORE_PLANNING = "surveillance.log"
 FORMES_GITIGNORE_PLANNING = ("surveillance.log", "/surveillance.log")  # d'autres écritures de la même ligne : déjà ignoré
+LIGNE_GITIGNORE_ETAT_G4P = "g4p-etat.log"
+FORMES_GITIGNORE_ETAT_G4P = ("g4p-etat.log", "/g4p-etat.log")
+LIGNES_GITIGNORE_PLANNING = ((LIGNE_GITIGNORE_PLANNING, FORMES_GITIGNORE_PLANNING), (LIGNE_GITIGNORE_ETAT_G4P, FORMES_GITIGNORE_ETAT_G4P))  # gitignore-etat-g4p
 
 
 def poser_gitignore_planning(racine):
     """Q-B (fix-46-c ; arbitrage Willy, AskUserQuestion session principale, 2026-10-06, « (1) .planning/.gitignore ») : pose `<racine>/.planning/.gitignore`
-    avec UNE ligne, `surveillance.log` (le journal de D1 ne doit jamais être committé), au SessionStart d'un lab ADHÉRENT (le seul appelant, `mode_session_start`,
-    n'est atteint qu'après adhésion, jamais en refus). Idempotent : un `.gitignore` qui porte déjà la ligne n'est pas touché ; un `.gitignore` existant sans
-    la ligne la reçoit en dernier, son contenu reste tel quel (jamais écrasé) ; écriture ATOMIQUE (fichier temporaire du même dossier, `O_EXCL`, `os.replace`).
+    avec DEUX lignes, `surveillance.log` (le journal de D1 ne doit jamais être committé) et `g4p-etat.log` (l'état du compteur de G4′, 46.1-16, P461-D-04a),
+    au SessionStart d'un lab ADHÉRENT (le seul appelant, `mode_session_start`, n'est atteint qu'après adhésion, jamais en refus). Idempotent : un `.gitignore`
+    qui porte déjà les deux lignes n'est pas touché ; un `.gitignore` existant auquel il en manque reçoit les lignes manquantes en dernier, son contenu reste tel
+    quel (jamais écrasé) ; écriture ATOMIQUE (fichier temporaire du même dossier, `O_EXCL`, `os.replace`).
     Un `.planning` en lien, un `.gitignore` qui n'est pas un fichier régulier (lien, dossier), de plus de BORNE_GITIGNORE_PLANNING octets ou illisible :
     rien (la lecture est bornée, jamais suivie). Fail-silencieux : aucune exception ne remonte."""
     temporaire = None
@@ -3705,7 +3713,7 @@ def poser_gitignore_planning(racine):
         if os.path.islink(planning) or not os.path.isdir(planning):
             return
         chemin = os.path.join(planning, ".gitignore")
-        existant, droits = b"", 0o644
+        existant, droits, presentes = b"", 0o644, set()
         if os.path.lexists(chemin):
             etat = os.lstat(chemin)
             if not stat.S_ISREG(etat.st_mode):
@@ -3715,9 +3723,11 @@ def poser_gitignore_planning(racine):
                 existant = fh.read(BORNE_GITIGNORE_PLANNING + 1)
             if len(existant) > BORNE_GITIGNORE_PLANNING:
                 return
-            if any(ligne.strip() in FORMES_GITIGNORE_PLANNING for ligne in existant.decode("utf-8", "replace").splitlines()):  # gitignore-idempotent
+            presentes = {ligne.strip() for ligne in existant.decode("utf-8", "replace").splitlines()}
+            if all(any(forme in presentes for forme in formes) for _ligne, formes in LIGNES_GITIGNORE_PLANNING):  # gitignore-idempotent
                 return
-        contenu = existant + (b"\n" if existant and not existant.endswith(b"\n") else b"") + (LIGNE_GITIGNORE_PLANNING + "\n").encode("utf-8")
+        manquantes = [ligne for ligne, formes in LIGNES_GITIGNORE_PLANNING if not any(forme in presentes for forme in formes)]  # gitignore-lignes-manquantes
+        contenu = existant + (b"\n" if existant and not existant.endswith(b"\n") else b"") + "".join(ligne + "\n" for ligne in manquantes).encode("utf-8")
         temporaire = os.path.join(planning, ".gitignore.%d.tmp" % os.getpid())
         descripteur = os.open(temporaire, os.O_WRONLY | os.O_CREAT | os.O_EXCL | SANS_SUIVI_DE_LIEN, droits)
         with os.fdopen(descripteur, "wb") as fh:

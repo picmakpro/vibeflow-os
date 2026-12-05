@@ -13,8 +13,8 @@
 #   R-D1-03  lab dev et ce dépôt : SessionStart, CwdChanged, FileChanged -> stdout d'octet vide, code 0, aucun fichier créé (empreinte de l'arbre identique)
 #   R-D1-04  références posées au SessionStart, STATE.md réécrit hors moteur, FileChanged -> une ligne `contournement` (source=seance) puis une `reference` ;
 #            un FileChanged sans changement de contenu et une première observation : aucun contournement
-#   R-D1-05  copie G6 : Write et Edit de `surveillance.log` -> deny de G6 ; le recalcul ne range pas le journal « Hors modèle » (jumeau négatif : un nom
-#            voisin y figure) ; FileChanged sur un fichier non surveillé (config.json hors du dossier de planning, un livrable, le journal) -> aucune ligne
+#   R-D1-05  copie G6 : Write et Edit de `surveillance.log` -> deny de G6 ; le recalcul ne range pas le journal ni l'état de G4′ (`g4p-etat.log`, 46.1-16) « Hors modèle »
+#            (jumeaux négatifs : un nom voisin y figure) ; FileChanged sur un fichier non surveillé (config.json hors du dossier de planning, un livrable, le journal) -> aucune ligne
 #   R-D1-06  recalc-planning.sh (écriture) : une ligne `moteur` (par=recalc-planning.sh, sha256 du fichier écrit) pour STATE.md et INDEX.md, FileChanged expliqué ;
 #            `--read-only` : aucune ligne ; jumeau : STATE.md réécrit à la main ensuite -> contournement
 #   R-D1-07  poser-verdict.sh, deroger-gate.sh et la consommation d'une dérogation par le hook : une ligne `moteur` chacun, FileChanged expliqué
@@ -40,8 +40,8 @@
 #            un SessionStart sur 128 chemins lit chaque fichier une fois (mesure structurelle)
 #   R-D1-19  (A6, P46 lot B, b3) journal réduit au silence par Bash (lien vers /dev/null, chmod 000, `chflags uchg`, absent alors que l'état précédent existe : reprise ou cache du
 #            recalcul) : signal D1 au SessionStart, rien d'écrit ; jumeaux : première séance sans journal, journal sain, séance suivante (pas de répétition)
-#   R-D1-20  (Q-B, fix-46-c) `.planning/.gitignore` (une ligne `surveillance.log`) posé au SessionStart d'un lab adhérent : idempotent, existant préservé, hors adhésion rien,
-#            lien et dossier jamais suivis, aucun temporaire
+#   R-D1-20  (Q-B, fix-46-c ; 46.1-16) `.planning/.gitignore` (deux lignes : `surveillance.log`, `g4p-etat.log`) posé au SessionStart d'un lab adhérent : idempotent (chaque ligne),
+#            existant préservé (les lignes manquantes ajoutées en dernier), hors adhésion rien, lien et dossier jamais suivis, aucun temporaire
 #   R-D1-21  (N-5, 46.1-02, P461-D-05) un SUMMARY.md posé hors séance dans une unité qui sort de la liste surveillée (SUMMARY.md présent) est tracé `contournement`
 #            (source=reconciliation) et signalé au SessionStart, la liste `watchPaths` rendue restant celle de R-D1-01 ; jumeaux : ligne `moteur` de même sha -> rien ; plafond
 #            d'octets abaissé -> chemin écarté, ligne `borne`, aucun contournement ; unité au nom de disque NFD -> clé NFC
@@ -60,7 +60,7 @@
 #   (A5) R-D1-16 (S3) compte désormais aussi la première observation du PLAN.md de la phase neuve (attendu changé par A5)
 #   Le cas de canary R-CANG-D1 vit dans la section `cang` de test-planning-gates.sh.
 # Mutants (chacun tué par un contrôle, trace assertion · attendu (original) · obtenu (mutant)) :
-#   MUT-D1-ADHESION (adhésion ignorée, commande sans pré-filtre -> R-D1-03), MUT-D1-DOSSIER (le dossier de l'unité dans la liste -> R-D1-01), MUT-D1-GITIGNORE-APPEL / -IDEMPOTENT / -ATOMIQUE (Q-B -> R-D1-20), MUT-D1-GITIGNORE-MODELE (`.gitignore` retiré des noms du modèle du recalcul -> R-D1-05), MUT-D1-JAMAIS-UN-DOSSIER (filtre « absent ou fichier régulier » retiré -> R-D1-01, N-1),
+#   MUT-D1-ADHESION (adhésion ignorée, commande sans pré-filtre -> R-D1-03), MUT-D1-DOSSIER (le dossier de l'unité dans la liste -> R-D1-01), MUT-D1-GITIGNORE-APPEL / -IDEMPOTENT / -ATOMIQUE (Q-B -> R-D1-20), MUT-D1-GITIGNORE-MODELE (`.gitignore` retiré des noms du modèle du recalcul -> R-D1-05), MUT-D1-GITIGNORE-ETAT (la seconde ligne, `g4p-etat.log`, non posée -> R-D1-20), MUT-RECALC-ETAT-G4P (`g4p-etat.log` retiré des noms du modèle du recalcul -> R-D1-05), MUT-D1-JAMAIS-UN-DOSSIER (filtre « absent ou fichier régulier » retiré -> R-D1-01, N-1),
 #   MUT-D1-BORNE (borne retirée -> R-D1-02), MUT-D1-TRACE (aucune ligne de contournement -> R-D1-04), MUT-D1-MOTEUR (ligne moteur du recalcul retirée ->
 #   R-D1-06), MUT-D1-INTENTION (ligne d'intention retirée -> R-D1-08), MUT-D1-INTENTION-REUTILISEE (une intention explique plusieurs changements ->
 #   R-D1-08), MUT-D1-AST (une copie divergente -> R-D1-09), MUT-D1-RECONCILIATION (réconciliation retirée -> R-D1-10), MUT-D1-SIGNAL-REPETE (ligne `signal`
@@ -432,10 +432,14 @@ def attendus_surveilles(lab, unites_ouvertes):
     return res
 
 
+DEUX_LIGNES = b"surveillance.log\ng4p-etat.log\n"   # le `.planning/.gitignore` posé par le hook (46.1-16, P461-D-04a)
+
+
 def controle_d1_20(ctx, script):
-    """(Q-B, fix-46-c) `.planning/.gitignore` posé au SessionStart d'un lab ADHÉRENT : une seule ligne `surveillance.log`, avant toute ligne du journal ; un second
-    SessionStart ne le touche pas (même octets, même inode) ; un `.gitignore` existant sans la ligne la reçoit en dernier, ses lignes restent (avec ou sans
-    saut de ligne final) ; un `.gitignore` qui porte déjà la ligne est laissé tel quel (octets identiques) ; un lab non adhérent n'en reçoit pas ; un `.gitignore`
+    """(Q-B, fix-46-c ; 46.1-16, P461-D-04a) `.planning/.gitignore` posé au SessionStart d'un lab ADHÉRENT : DEUX lignes, `surveillance.log` puis `g4p-etat.log` (l'état du
+    compteur de G4′), avant toute ligne du journal ; un second SessionStart ne le touche pas (même octets, même inode) ; un `.gitignore` existant auquel il manque une
+    ligne ou les deux reçoit les manquantes en dernier, ses lignes restent (avec ou sans saut de ligne final), chacune idempotente (aucun doublon au second SessionStart) ;
+    un `.gitignore` qui porte déjà les deux lignes (forme `/nom` comprise) est laissé tel quel (octets identiques) ; un lab non adhérent n'en reçoit pas ; un `.gitignore`
     en lien ou en dossier n'est jamais suivi ni modifié ; aucun fichier temporaire ne reste."""
     d = ctx.copie_forcee(_dossier(ctx, script), "observe")
     fautes = []
@@ -455,27 +459,42 @@ def controle_d1_20(ctx, script):
 
     lab = fabriquer_lab(ctx, "d1-20-neuf")
     rc, out, err = session(lab)
-    if rc != 0 or err or not os.path.isfile(gi(lab)) or lu(gi(lab)) != b"surveillance.log\n":
-        fautes.append("lab adhérent sans .gitignore : UNE ligne `surveillance.log` attendue — obtenu rc=%d %r" % (rc, lu(gi(lab))[:80] if os.path.isfile(gi(lab)) else None))
+    if rc != 0 or err or not os.path.isfile(gi(lab)) or lu(gi(lab)) != DEUX_LIGNES:
+        fautes.append("lab adhérent sans .gitignore : deux lignes `surveillance.log` et `g4p-etat.log` attendues — obtenu rc=%d %r (%d ligne(s))"
+                      % (rc, lu(gi(lab))[:80] if os.path.isfile(gi(lab)) else None, len(lu(gi(lab)).splitlines()) if os.path.isfile(gi(lab)) else 0))
     ino = os.stat(gi(lab)).st_ino if os.path.isfile(gi(lab)) else None
     session(lab)
-    if not os.path.isfile(gi(lab)) or lu(gi(lab)) != b"surveillance.log\n" or os.stat(gi(lab)).st_ino != ino:
-        fautes.append("second SessionStart : le .gitignore doit rester le même fichier, une seule ligne")
+    if not os.path.isfile(gi(lab)) or lu(gi(lab)) != DEUX_LIGNES or os.stat(gi(lab)).st_ino != ino:
+        fautes.append("second SessionStart : le .gitignore doit rester le même fichier, deux lignes, aucun doublon")
     if restes(lab):
         fautes.append("fichier temporaire laissé : %s" % restes(lab))
-    # existant sans la ligne, sans saut de ligne final
+    # existant sans aucune des deux lignes, sans saut de ligne final : les deux reçues en dernier, aucun doublon au second SessionStart
     lab = fabriquer_lab(ctx, "d1-20-existant")
     ecrire(gi(lab), "node_modules\n*.tmp")
     session(lab)
-    if lu(gi(lab)) != b"node_modules\n*.tmp\nsurveillance.log\n":
-        fautes.append(".gitignore existant : lignes conservées et `surveillance.log` ajoutée en dernier attendues — obtenu %r" % lu(gi(lab))[:120])
-    # déjà présent (forme `/surveillance.log` comprise) : octets inchangés
-    for nom, contenu in (("present", "a\nsurveillance.log\nb\n"), ("present-racine", "/surveillance.log")):
+    if lu(gi(lab)) != b"node_modules\n*.tmp\nsurveillance.log\ng4p-etat.log\n":
+        fautes.append(".gitignore existant : lignes conservées et `surveillance.log`, `g4p-etat.log` ajoutées en dernier attendues — obtenu %r" % lu(gi(lab))[:120])
+    session(lab)
+    if lu(gi(lab)) != b"node_modules\n*.tmp\nsurveillance.log\ng4p-etat.log\n":
+        fautes.append(".gitignore existant, second SessionStart : aucun doublon attendu — obtenu %r" % lu(gi(lab))[:120])
+    # une seule des deux lignes déjà présente (forme `/nom` comprise) : seule la manquante est ajoutée, en dernier
+    for nom, contenu, attendu in (("seule-surveillance", "a\nsurveillance.log\nb\n", "a\nsurveillance.log\nb\ng4p-etat.log\n"),
+                                  ("seule-surveillance-racine", "/surveillance.log", "/surveillance.log\ng4p-etat.log\n"),
+                                  ("seul-etat", "g4p-etat.log\n", "g4p-etat.log\nsurveillance.log\n"),
+                                  ("seul-etat-racine", "x\n/g4p-etat.log", "x\n/g4p-etat.log\nsurveillance.log\n")):
+        lab = fabriquer_lab(ctx, "d1-20-" + nom)
+        ecrire(gi(lab), contenu)
+        session(lab)
+        session(lab)
+        if lu(gi(lab)) != attendu.encode("utf-8"):
+            fautes.append(".gitignore à une seule des deux lignes (%s) : la manquante ajoutée une fois, en dernier — obtenu %r" % (nom, lu(gi(lab))[:80]))
+    # déjà présentes toutes les deux (forme `/nom` comprise) : octets inchangés
+    for nom, contenu in (("presentes", "a\nsurveillance.log\nb\ng4p-etat.log\n"), ("presentes-racine", "/surveillance.log\n/g4p-etat.log")):
         lab = fabriquer_lab(ctx, "d1-20-" + nom)
         ecrire(gi(lab), contenu)
         session(lab)
         if lu(gi(lab)) != contenu.encode("utf-8"):
-            fautes.append(".gitignore qui porte déjà la ligne (%s) : laissé tel quel attendu — obtenu %r" % (nom, lu(gi(lab))[:80]))
+            fautes.append(".gitignore qui porte déjà les deux lignes (%s) : laissé tel quel attendu — obtenu %r" % (nom, lu(gi(lab))[:80]))
     # lab non adhérent : aucun fichier
     lab = fabriquer_lab(ctx, "d1-20-dev", adherent=False)
     session(lab)
@@ -495,8 +514,8 @@ def controle_d1_20(ctx, script):
     if not os.path.isdir(gi(lab)) or os.listdir(gi(lab)):
         fautes.append(".gitignore en dossier : inchangé attendu")
     return (not fautes), ("; ".join(fautes[:3]) if fautes else
-                          ".planning/.gitignore : posé une fois (`surveillance.log`), idempotent, existant préservé (ligne ajoutée en dernier), déjà présent laissé tel quel, "
-                          "hors adhésion rien, lien et dossier jamais suivis, aucun temporaire")
+                          ".planning/.gitignore : posé une fois (deux lignes, `surveillance.log` et `g4p-etat.log`), idempotent, existant préservé (lignes manquantes ajoutées en dernier, "
+                          "une seule si l'autre est déjà là), déjà présentes laissées telles quelles, hors adhésion rien, lien et dossier jamais suivis, aucun temporaire")
 
 
 def temoin(ctx, dossier):
@@ -720,6 +739,8 @@ def controle_d1_05(ctx, script):
     ecrire(os.path.join(lab_r, ".planning", "surveillance.log.autre"), "autre\n")
     ecrire(os.path.join(lab_r, ".planning", ".gitignore"), "surveillance.log\n")  # Q-B : posé par le hook, emplacement du modèle
     ecrire(os.path.join(lab_r, ".planning", ".gitignore.bak"), "jumeau\n")
+    ecrire(os.path.join(lab_r, ".planning", "g4p-etat.log"), "2026-12-01T00:00:00Z  session=s  agent=a  etat=bloque\n")   # 46.1-16 : l'état du compteur de G4′ est un emplacement du modèle
+    ecrire(os.path.join(lab_r, ".planning", "g4p-etat.log.autre"), "autre\n")
     p = subprocess.run(["bash", recalc, "--planning=" + os.path.join(lab_r, ".planning")], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                        env=ctx.env({"GSD_HOME": ctx.gsd}), cwd=lab_r, timeout=240)
     index = os.path.join(lab_r, ".planning", "INDEX.md")
@@ -730,6 +751,8 @@ def controle_d1_05(ctx, script):
         fautes.append("INDEX.md : surveillance.log absent de « Hors modèle » et son jumeau surveillance.log.autre présent attendus — obtenu %s" % court(texte, 400))
     elif "`.gitignore`" in texte or "`.gitignore.bak`" not in texte:
         fautes.append("INDEX.md : .gitignore absent de « Hors modèle » et son jumeau .gitignore.bak présent attendus — obtenu %s" % court(texte, 400))
+    elif "`g4p-etat.log`" in texte or "`g4p-etat.log.autre`" not in texte:
+        fautes.append("INDEX.md : g4p-etat.log (connu du recalcul) absent de « Hors modèle » et son jumeau g4p-etat.log.autre présent attendus — obtenu %s" % court(texte, 400))
     # FileChanged hors liste : aucune ligne
     d = ctx.copie_forcee(_dossier(ctx, script), "observe")
     lab_f = fabriquer_lab(ctx, "d1-05-hors-liste")
@@ -744,7 +767,7 @@ def controle_d1_05(ctx, script):
         if rc != 0 or out != b"" or err or lignes_journal(lab_f):
             fautes.append("FileChanged sur %s : aucune ligne, stdout vide attendus — obtenu rc=%d out=%s %d ligne(s)" % (nom, rc, court(out), len(lignes_journal(lab_f))))
     return (not fautes), ("; ".join(fautes[:3]) if fautes else
-                          "copie G6 : Write et Edit de surveillance.log -> deny G6 (journal et D1 nommés) ; recalcul : journal absent de « Hors modèle », jumeau présent ; "
+                          "copie G6 : Write et Edit de surveillance.log -> deny G6 (journal et D1 nommés) ; recalcul : journal, .gitignore et état de G4′ (g4p-etat.log) absents de « Hors modèle », jumeaux présents ; "
                           "FileChanged sur config.json hors planning, livrable, fichier hors liste et journal : aucune ligne")
 
 
@@ -2087,8 +2110,8 @@ def sec_base(ctx):
     rendre("R-D1-02", "borne de 128 chemins et trace de la troncature", controle_d1_02, ctx)
     rendre("R-D1-03", "hors adhésion : octet vide, aucun fichier créé", controle_d1_03, ctx)
     rendre("R-D1-04", "une écriture que rien n'explique, vue par FileChanged, est tracée", controle_d1_04, ctx)
-    rendre("R-D1-05", "journal protégé par G6, connu du recalcul, jamais surveillé", controle_d1_05, ctx)
-    rendre("R-D1-20", "Q-B : .planning/.gitignore posé au SessionStart d'un lab adhérent, idempotent", controle_d1_20, ctx)
+    rendre("R-D1-05", "journal protégé par G6, connu du recalcul, jamais surveillé ; état de G4′ connu du recalcul", controle_d1_05, ctx)
+    rendre("R-D1-20", "Q-B : .planning/.gitignore (deux lignes, journal de D1 et état de G4′) posé au SessionStart d'un lab adhérent, idempotent", controle_d1_20, ctx)
 
 
 def sec_mutants_base(ctx):
@@ -2101,6 +2124,8 @@ def sec_mutants_base(ctx):
     tuer(ctx, "D1-TRACE", "# d1-contournement", 'return ["reference"]  # d1-contournement', "R-D1-04", controle_d1_04)
     # Q-B : l'appel retiré, l'idempotence retirée (la ligne s'ajoute à chaque séance), l'écriture atomique remplacée par une écriture en place (le temporaire reste)
     tuer(ctx, "D1-GITIGNORE-APPEL", "# gitignore-appel", "pass  # gitignore-appel", "R-D1-20", controle_d1_20)
+    # 46.1-16 (P461-D-04a) : la seconde ligne (l'état de G4′) non posée -> R-D1-20 « deux lignes » / « une »
+    tuer(ctx, "D1-GITIGNORE-ETAT", "# gitignore-etat-g4p", "LIGNES_GITIGNORE_PLANNING = ((LIGNE_GITIGNORE_PLANNING, FORMES_GITIGNORE_PLANNING),)  # gitignore-etat-g4p", "R-D1-20", controle_d1_20)
     tuer(ctx, "D1-GITIGNORE-IDEMPOTENT", "# gitignore-idempotent", "if False:  # gitignore-idempotent", "R-D1-20", controle_d1_20)
     tuer(ctx, "D1-GITIGNORE-ATOMIQUE", "# gitignore-atomique", "open(chemin, \"wb\").write(contenu)  # gitignore-atomique", "R-D1-20", controle_d1_20)
 
@@ -2117,6 +2142,8 @@ def sec_moteur(ctx):
 def sec_mutants_moteur(ctx):
     tuer(ctx, "D1-MOTEUR", "# d1-moteur-state", "pass  # d1-moteur-state", "R-D1-06", controle_d1_06, script="recalc-planning.sh")
     tuer(ctx, "D1-GITIGNORE-MODELE", '".gitignore",', '"gitignore-neutre",', "R-D1-05", controle_d1_05, script="recalc-planning.sh")
+    # 46.1-16 (P461-D-04a) : g4p-etat.log retiré des noms du modèle du recalcul -> R-D1-05 « connu » / « Hors modèle »
+    tuer(ctx, "RECALC-ETAT-G4P", '"g4p-etat.log",', '"g4p-etat-neutre.log",', "R-D1-05", controle_d1_05, script="recalc-planning.sh")
     tuer(ctx, "D1-INTENTION", "# d1-intention", "pass  # d1-intention", "R-D1-08", controle_d1_08)
     tuer(ctx, "D1-INTENTION-REUTILISEE", "# d1-apres", "apres = entrees  # d1-apres", "R-D1-08", controle_d1_08)
     tuer(ctx, "D1-NFC", "# nfc-d1", "composants = os.path.relpath(os.path.join(os.path.realpath(parent), nom), racine).split(os.sep)  # nfc-d1", "R-D1-15", controle_d1_15)
