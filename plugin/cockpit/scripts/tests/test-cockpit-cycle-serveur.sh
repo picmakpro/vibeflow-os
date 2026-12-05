@@ -259,7 +259,7 @@ for f in "$(dirname "$0")"/test-*.sh; do
     filet) continue ;;
   esac
   NSAUT=$((NSAUT+1))
-  sed 's#"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" ##; s#google-chrome google-chrome-stable chromium chromium-browser#navigateur-inexistant-xyz#' "$f" > "$CP/tests/zz-am7-$b"
+  sed 's#"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" ##; s#^MAC="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"#MAC=""#; s#google-chrome google-chrome-stable chromium chromium-browser#navigateur-inexistant-xyz#' "$f" > "$CP/tests/zz-am7-$b"
   cmp -s "$f" "$CP/tests/zz-am7-$b" && { BAD="$BAD $b(recherche non neutralisée)"; continue; }
   env -u CHROME_BIN -u VF_CHROME_OPTIONNEL CI=true bash "$CP/tests/zz-am7-$b" > "$WORK/am-$b.out" 2> "$WORK/am-$b.err" < /dev/null; rc=$?
   { [ "$rc" -ne 0 ] && grep -q 'AM7 aucun navigateur' "$WORK/am-$b.err"; } || BAD="$BAD $b(rc=$rc)"
