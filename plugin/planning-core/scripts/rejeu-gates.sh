@@ -1320,7 +1320,7 @@ def capacite_bash(texte):
     return "oui"
 
 
-BORNE_DOSSIERS_G4P, BORNE_ENTREES_G4P = 256, 1000  # valeurs PROPRES du rejeu (P461-D-02), comparées à celles du hook par la mesure ; le budget d'octets du hook n'a pas d'équivalent ici
+BORNE_DOSSIERS_G4P, BORNE_ENTREES_PAR_DOSSIER_G4P = 256, 1000  # valeurs PROPRES du rejeu (P461-D-02), comparées à celles du hook par la mesure ; renommée (46.1-fix-6 passe 2) : le hook a un budget GLOBAL BORNE_ENTREES_G4P = 512, un autre sens que « 1000 par dossier » ; ni ce budget global ni le budget d'octets du hook n'ont d'équivalent ici (P461-MGR-D-06 : nommé, écrit au plan 13)
 BORNE_LECTURE_G4P, BORNE_LIGNE_G4P = 1048576, 32768
 
 
@@ -1341,7 +1341,7 @@ def lire_definition_g4p(chemin):
 def definitions_g4p(dossier, lab=None):
     """([(chemin, texte ou None)], incomplet) des `*.md` RÉGULIERS (jamais caché, jamais un lien) de `dossier` et de tous ses sous-dossiers (lien jamais suivi : lstat
     par entrée). Racine absente (ENOENT ou ENOTDIR) : portée vide, jamais une indexation incomplète ; toute autre erreur de liste sur la racine, TOUTE erreur
-    sur un sous-dossier ou sur un lstat, plus de BORNE_ENTREES_G4P entrées dans un dossier, plus de BORNE_DOSSIERS_G4P dossiers : `incomplet`. `lab` (le lab copié) :
+    sur un sous-dossier ou sur un lstat, plus de BORNE_ENTREES_PAR_DOSSIER_G4P entrées dans un dossier, plus de BORNE_DOSSIERS_G4P dossiers : `incomplet`. `lab` (le lab copié) :
     la racine doit se résoudre sous la copie (garde H3)."""
     if lab is not None and os.path.lexists(dossier):
         sous_copie(lab, dossier)  # même garde que definitions_racine (H3) : la racine se résout sous la copie
@@ -1359,8 +1359,8 @@ def definitions_g4p(dossier, lab=None):
         except OSError:
             incomplet = True
             continue
-        if len(noms) > BORNE_ENTREES_G4P:
-            incomplet, noms = True, noms[:BORNE_ENTREES_G4P]
+        if len(noms) > BORNE_ENTREES_PAR_DOSSIER_G4P:
+            incomplet, noms = True, noms[:BORNE_ENTREES_PAR_DOSSIER_G4P]
         for nom in noms:
             chemin = os.path.join(courant, nom)
             try:
