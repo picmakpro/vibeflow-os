@@ -96,6 +96,7 @@ T_DEBUT="$(date +%s)"
 AIDES="$WORK/aides.py"
 cat > "$AIDES" <<'PY_AIDES_G4P_EOF'
 import ast
+import hashlib
 import json
 import os
 import re
@@ -103,6 +104,7 @@ import shutil
 import subprocess
 import sys
 import urllib.parse
+from concurrent.futures import ThreadPoolExecutor
 
 TOKEN = "{{VF_SCRIPTS}}"
 ABSENT = object()   # message absent du tool_input (jamais une chaîne)
@@ -1184,6 +1186,273 @@ def controle_g4p_12(ctx, script):
 
 
 # =================================================================================================
+# P461-D-04a (46.1-16) : bords de l'état du compteur — borne, éviction, troncature, liens, concurrence, verrou (R-G4P-13)
+# =================================================================================================
+ETAT_BORNE_ENTREES, ETAT_BORNE_OCTETS = 256, 65536   # valeurs du contrat (interface de 46.1-16) ; le hook doit les porter
+
+
+def ligne_etat(agent, etat="bloque", session="sess-test", horodatage="2026-12-01T00:00:00Z"):
+    """Une ligne d'état au format que le hook écrit."""
+    return "%s  session=%s  agent=%s  etat=%s\n" % (horodatage, session, agent, etat)
+
+
+def chemin_etat(lab):
+    return os.path.join(lab, ".planning", "g4p-etat.log")
+
+
+def poser_etat(lab, octets):
+    with open(chemin_etat(lab), "wb") as fh:
+        fh.write(octets)
+
+
+def empreinte_de(chemin):
+    """sha256 des octets du fichier (None : absent)."""
+    if not os.path.lexists(chemin):
+        return None
+    with open(chemin, "rb") as fh:
+        return hashlib.sha256(fh.read()).hexdigest()
+
+
+def agents_etat(lab):
+    """Jetons d'agent des lignes lisibles de l'état (anciennes d'abord) ; None : aucun fichier régulier."""
+    chemin = chemin_etat(lab)
+    if os.path.islink(chemin) or not os.path.isfile(chemin):
+        return None
+    octets = open(chemin, "rb").read().decode("utf-8", "replace")
+    sortie = []
+    for l in octets.split("\n"):
+        m = re.match(r"^\S+  session=\S+  agent=(\S+)  etat=(?:bloque|juge-handback)$", l)
+        if m:
+            sortie.append(m.group(1))
+    return sortie
+
+
+def etat_de_taille(octets_attendus, entree):
+    """État de EXACTEMENT `octets_attendus` octets : `entree` (ligne lisible) puis des lignes de remplissage illisibles."""
+    contenu = entree.encode("utf-8")
+    reste = octets_attendus - len(contenu)
+    contenu += (b"#" * 99 + b"\n") * (reste // 100)
+    if reste % 100:
+        contenu += b"#" * (reste % 100 - 1) + b"\n"
+    return contenu
+
+
+def constantes_etat(chemin_hook):
+    """(BORNE_ENTREES_ETAT_G4P, BORNE_LECTURE_ETAT_G4P) lues dans le texte du hook jugé."""
+    texte = open(chemin_hook, encoding="utf-8").read()
+    entrees = re.search(r"^BORNE_ENTREES_ETAT_G4P = (\d+)$", texte, flags=re.M)
+    octets = re.search(r"^BORNE_LECTURE_ETAT_G4P = (\d+)$", texte, flags=re.M)
+    return (int(entrees.group(1)) if entrees else None, int(octets.group(1)) if octets else None)
+
+
+def structure_etat(chemin_hook):
+    """Fautes de STRUCTURE (ast du cœur Python du hook jugé) : le verrou est pris avant la lecture et relâché après le remplacement, dans `etat_g4p` ;
+    `verrou_etat_g4p` pose réellement un `flock` exclusif sur le descripteur qu'il ouvre ; seule `etat_g4p` lit, remplace ou verrouille l'état."""
+    arbre = ast.parse(corps_python(open(chemin_hook, encoding="utf-8").read()))
+    fonctions = {n.name: n for n in ast.walk(arbre) if isinstance(n, ast.FunctionDef)}
+    fautes = []
+
+    def appel_de(noeud, nom):
+        return isinstance(noeud, ast.Call) and isinstance(noeud.func, ast.Name) and noeud.func.id == nom
+
+    def attribut_de(noeud, objet, attribut):
+        return isinstance(noeud, ast.Attribute) and isinstance(noeud.value, ast.Name) and noeud.value.id == objet and noeud.attr == attribut
+
+    for nom in ("verrou_etat_g4p", "lire_etat_g4p", "ecrire_etat_g4p", "etat_g4p"):
+        if nom not in fonctions:
+            return ["fonction %s absente du cœur du hook" % nom]
+    # verrou_etat_g4p : un flock LOCK_EX sur le descripteur ouvert par os.open, rendu à l'appelant
+    verrou = fonctions["verrou_etat_g4p"]
+    ouverts = [n.targets[0].id for n in ast.walk(verrou) if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name)
+               and isinstance(n.value, ast.Call) and attribut_de(n.value.func, "os", "open")]
+    flocks = [n for n in ast.walk(verrou) if isinstance(n, ast.Call) and attribut_de(n.func, "fcntl", "flock")]
+    if not flocks:
+        fautes.append("verrou : un appel fcntl.flock(<descripteur>, fcntl.LOCK_EX) dans verrou_etat_g4p attendu — obtenu aucun appel de verrou")
+    elif not any(len(n.args) == 2 and isinstance(n.args[0], ast.Name) and n.args[0].id in ouverts and attribut_de(n.args[1], "fcntl", "LOCK_EX") for n in flocks):
+        fautes.append("verrou : flock exclusif (LOCK_EX) sur le descripteur ouvert par os.open attendu — obtenu %s" % [ast.dump(n)[:80] for n in flocks])
+    if not any(isinstance(n, ast.Return) and isinstance(n.value, ast.Name) and n.value.id in ouverts for n in ast.walk(verrou)):
+        fautes.append("verrou : verrou_etat_g4p rend le descripteur verrouillé attendu — obtenu aucun retour du descripteur")
+    # etat_g4p : verrou, puis try { lecture ... remplacement } finally { fermeture du descripteur }
+    transaction = fonctions["etat_g4p"]
+    corps = transaction.body
+    prise = [i for i, n in enumerate(corps) if isinstance(n, ast.Assign) and appel_de(n.value, "verrou_etat_g4p")]
+    if len(prise) != 1:
+        fautes.append("verrou avant lecture : UNE prise de verrou au premier niveau d'etat_g4p attendue — obtenu %d" % len(prise))
+    else:
+        suite = corps[prise[0] + 1] if prise[0] + 1 < len(corps) else None
+        nom_descripteur = corps[prise[0]].targets[0].id
+        if not isinstance(suite, ast.Try):
+            fautes.append("verrou avant lecture : un try/finally juste après la prise du verrou attendu — obtenu %s" % type(suite).__name__)
+        else:
+            lectures = [n.lineno for s in suite.body for n in ast.walk(s) if appel_de(n, "lire_etat_g4p")]
+            ecritures = [n.lineno for s in suite.body for n in ast.walk(s) if appel_de(n, "ecrire_etat_g4p")]
+            fermetures = [n for s in suite.finalbody for n in ast.walk(s) if isinstance(n, ast.Call) and attribut_de(n.func, "os", "close")
+                          and len(n.args) == 1 and isinstance(n.args[0], ast.Name) and n.args[0].id == nom_descripteur]
+            if len(lectures) != 1 or len(ecritures) != 1 or lectures[0] > ecritures[0]:
+                fautes.append("lecture puis remplacement sous le même verrou : une lecture avant un remplacement dans le try attendus — obtenu lectures=%s remplacements=%s" % (lectures, ecritures))
+            if len(fermetures) != 1:
+                fautes.append("verrou relâché après le remplacement : os.close(<descripteur du verrou>) dans le finally attendu — obtenu %d" % len(fermetures))
+    # seule etat_g4p lit, remplace ou verrouille l'état
+    for nom in ("verrou_etat_g4p", "lire_etat_g4p", "ecrire_etat_g4p"):
+        appelants = sorted({f.name for f in fonctions.values() for n in ast.walk(f) if appel_de(n, nom) and f.name != nom})
+        if appelants != ["etat_g4p"]:
+            fautes.append("seule etat_g4p appelle %s — obtenu %s" % (nom, appelants))
+    return fautes
+
+
+def controle_g4p_13(ctx, script):
+    """R-G4P-13 (P461-D-04a, copie armée, rapport sans sortie brute, producteur doté de Bash) : l'état du compteur est BORNÉ, sous verrou et jamais suivi.
+    257 agents distincts -> 256 entrées au plus, les plus anciennes évincées, UNE ligne `eviction-etat-g4p` (les 255 premières entrées sont posées au format du
+    hook, les deux dernières sont de vrais arrêts) ; état tronqué au milieu d'une ligne (ou d'un caractère) : aucune exception, ligne partielle ignorée ; état de
+    plus de BORNE_LECTURE_ETAT_G4P octets : lu comme vide (jamais bloqué deux fois : le remplacement le ramène sous la borne), l'état d'exactement la borne
+    est lu ; état en lien (vers un fichier extérieur, vers rien), dossier ou tube : jamais suivi, jamais écrit à travers, aucun temporaire ; `.planning` en
+    lien : aucun état ; huit SubagentStop parallèles de huit `agent_id` : huit entrées ; STRUCTURE (ast) : verrou pris avant la lecture, relâché après le
+    remplacement, seule `etat_g4p` touche l'état."""
+    chemin_hook = os.path.join(_dossier(ctx, script), "planning-hook.sh")
+    d = ctx.copie_forcee(_dossier(ctx, script), "armed")
+    fautes = []
+    # --- structure (ast) et constantes : avant tout rejeu, elles sont la preuve du verrou (jamais une course) ---
+    if constantes_etat(chemin_hook) != (ETAT_BORNE_ENTREES, ETAT_BORNE_OCTETS):
+        fautes.append("bornes du contrat (%d entrées, %d octets) attendues — obtenu %s" % (ETAT_BORNE_ENTREES, ETAT_BORNE_OCTETS, constantes_etat(chemin_hook)))
+    fautes.extend(structure_etat(chemin_hook))
+
+    def arret(lab, agent, cache, **kw):
+        return jouer_stop(ctx, d, lab, "producteur-bash", RAPPORT_SANS_PREUVE, cache=cache, agent_id=agent, **kw)
+
+    def bloque(lab, agent, cache, libelle, **kw):
+        rc, out, err = arret(lab, agent, cache, **kw)
+        if rc != 0 or classer(rc, out) != "block" or err:
+            fautes.append("%s : block (code 0) attendu — obtenu rc=%d %s %s" % (libelle, rc, classer(rc, out), court(out)))
+
+    def passe(lab, agent, cache, libelle):
+        rc, out, err = arret(lab, agent, cache)
+        if rc != 0 or out != b"" or err:
+            fautes.append("%s : passage (stdout vide, code 0) attendu — obtenu rc=%d %s %s" % (libelle, rc, classer(rc, out), court(out)))
+
+    def sans_exception(cache, libelle):
+        trace = raisons_journal(cache, "erreur-etat-g4p")
+        if trace:
+            fautes.append("%s : aucune exception d'état attendue — obtenu %s" % (libelle, trace))
+
+    def sans_temporaire(lab, libelle):
+        restes = [n for n in os.listdir(os.path.join(lab, ".planning")) if n.startswith("g4p-etat.log.")]
+        if restes:
+            fautes.append("%s : aucun temporaire laissé attendu — obtenu %s" % (libelle, restes))
+
+    # --- 1. borne et éviction : 257 agents distincts ---
+    lab, cache = fabriquer_lab(ctx, "g4p-13-borne"), dossier_neuf(ctx, "cache-g4p-13-borne")
+    poser_etat(lab, "".join(ligne_etat("agent-g4p13-e%03d" % i) for i in range(ETAT_BORNE_ENTREES - 1)).encode("utf-8"))
+    bloque(lab, "agent-g4p13-e255", cache, "256e agent distinct")
+    if len(agents_etat(lab) or []) != ETAT_BORNE_ENTREES or raisons_journal(cache, "eviction-etat-g4p"):
+        fautes.append("256 agents : 256 entrées et aucune éviction attendues — obtenu %d entrées, éviction %s" % (len(agents_etat(lab) or []), raisons_journal(cache, "eviction-etat-g4p")))
+    bloque(lab, "agent-g4p13-e256", cache, "257e agent distinct")
+    inscrits = agents_etat(lab) or []
+    if len(inscrits) != ETAT_BORNE_ENTREES:
+        fautes.append("état borné : %d entrées au plus pour 257 agents distincts attendues — obtenu %d" % (ETAT_BORNE_ENTREES, len(inscrits)))
+    if "agent-g4p13-e000" in inscrits or inscrits[-1:] != ["agent-g4p13-e256"] or "agent-g4p13-e001" not in inscrits:
+        fautes.append("la plus ancienne entrée évincée, la plus récente gardée attendues — obtenu première %s, dernière %s" % (inscrits[:1], inscrits[-1:]))
+    evictions = raisons_journal(cache, "eviction-etat-g4p")
+    if len(evictions) != 1 or "1 entrée" not in evictions[0]:
+        fautes.append("une ligne eviction-etat-g4p (1 entrée) attendue — obtenu %d : %s" % (len(evictions), evictions))
+    sans_exception(cache, "257 agents")
+    sans_temporaire(lab, "257 agents")
+
+    # --- 2. état tronqué au milieu d'une ligne, d'un caractère, ou corrompu ---
+    lab, cache = fabriquer_lab(ctx, "g4p-13-tronque"), dossier_neuf(ctx, "cache-g4p-13-tronque")
+    poser_etat(lab, (ligne_etat("agent-g4p13-t1") + "2026-12-01T00:00:00Z  session=sess-test  agent=agent-g4p13-p1  etat=blo").encode("utf-8"))
+    bloque(lab, "agent-g4p13-n1", cache, "état tronqué au milieu d'une ligne : arrêt d'un autre agent")
+    bloque(lab, "agent-g4p13-p1", cache, "ligne partielle ignorée : premier arrêt de l'agent de la ligne coupée")
+    passe(lab, "agent-g4p13-t1", cache, "ligne complète conservée : second arrêt de l'agent de la ligne lisible")
+    if sorted(agents_etat(lab) or []) != ["agent-g4p13-n1", "agent-g4p13-p1", "agent-g4p13-t1"]:
+        fautes.append("état tronqué : les entrées t1, n1 et p1 seules attendues — obtenu %s" % agents_etat(lab))
+    sans_exception(cache, "état tronqué au milieu d'une ligne")
+    lab, cache = fabriquer_lab(ctx, "g4p-13-octets-invalides"), dossier_neuf(ctx, "cache-g4p-13-octets-invalides")
+    poser_etat(lab, ligne_etat("agent-g4p13-u1").encode("utf-8") + b"\xff\xfe\x00 corrompu\n" + b"2026-12-01T00:00:00Z  session=sess-test  agent=agent-g4p13-u2\xe2\x82")
+    bloque(lab, "agent-g4p13-n2", cache, "état tronqué au milieu d'un caractère UTF-8, octets invalides")
+    passe(lab, "agent-g4p13-u1", cache, "ligne lisible gardée malgré les octets invalides")
+    sans_exception(cache, "état tronqué au milieu d'un caractère")
+
+    # --- 3. octets : lu comme vide au-delà de la borne, lu à la borne ---
+    lab, cache = fabriquer_lab(ctx, "g4p-13-borne-exacte"), dossier_neuf(ctx, "cache-g4p-13-borne-exacte")
+    poser_etat(lab, etat_de_taille(ETAT_BORNE_OCTETS, ligne_etat("agent-g4p13-z1")))
+    passe(lab, "agent-g4p13-z1", cache, "état d'exactement %d octets (jumeau) : lu, l'entrée est comptée" % ETAT_BORNE_OCTETS)
+    for libelle, taille in (("état de %d octets" % (ETAT_BORNE_OCTETS + 1), ETAT_BORNE_OCTETS + 1), ("état de 3 Mio", 3 * 1024 * 1024)):
+        lab, cache = fabriquer_lab(ctx, "g4p-13-surdimensionne"), dossier_neuf(ctx, "cache-g4p-13-surdimensionne")
+        poser_etat(lab, etat_de_taille(taille, ligne_etat("agent-g4p13-z2")))
+        bloque(lab, "agent-g4p13-z2", cache, libelle + " : lu comme vide, l'agent est bloqué à son premier arrêt")
+        passe(lab, "agent-g4p13-z2", cache, libelle + " : jamais bloqué deux fois (le remplacement ramène l'état sous la borne)")
+        if os.path.getsize(chemin_etat(lab)) > ETAT_BORNE_OCTETS or agents_etat(lab) != ["agent-g4p13-z2"]:
+            fautes.append("%s : état ramené sous la borne avec la seule entrée de z2 attendu — obtenu %d octets, %s" % (libelle, os.path.getsize(chemin_etat(lab)), agents_etat(lab)))
+        sans_exception(cache, libelle)
+
+    # --- 4. liens, dossier, tube : jamais suivis, jamais écrits à travers ---
+    exterieur = dossier_neuf(ctx, "exterieur-g4p-13")
+    lab, cache = fabriquer_lab(ctx, "g4p-13-lien"), dossier_neuf(ctx, "cache-g4p-13-lien")
+    cible = os.path.join(exterieur, "cible.txt")
+    ecrire(cible, ligne_etat("agent-g4p13-l1"))
+    os.symlink(cible, chemin_etat(lab))
+    avant = empreinte_de(cible)
+    bloque(lab, "agent-g4p13-l1", cache, "état en lien vers un fichier extérieur portant l'entrée de l'agent : jamais lu à travers")
+    if empreinte_de(cible) != avant or os.path.islink(chemin_etat(lab)) or agents_etat(lab) != ["agent-g4p13-l1"]:
+        fautes.append("état en lien : cible intacte (empreinte avant/après), état remplacé par un fichier régulier à l'entrée de l'agent attendus — obtenu cible %s, lien %s, %s"
+                      % ("intacte" if empreinte_de(cible) == avant else "MODIFIÉE", os.path.islink(chemin_etat(lab)), agents_etat(lab)))
+    sans_exception(cache, "état en lien")
+    sans_temporaire(lab, "état en lien")
+    lab, cache = fabriquer_lab(ctx, "g4p-13-lien-pendant"), dossier_neuf(ctx, "cache-g4p-13-lien-pendant")
+    pendante = os.path.join(exterieur, "pendante.txt")
+    os.symlink(pendante, chemin_etat(lab))
+    bloque(lab, "agent-g4p13-l2", cache, "état en lien pendant (cible absente)")
+    if os.path.lexists(pendante) or agents_etat(lab) != ["agent-g4p13-l2"]:
+        fautes.append("lien pendant : rien créé à la cible, état remplacé par un fichier régulier attendus — obtenu cible %s, %s" % (os.path.lexists(pendante), agents_etat(lab)))
+    sans_exception(cache, "état en lien pendant")
+    lab, cache = fabriquer_lab(ctx, "g4p-13-dossier"), dossier_neuf(ctx, "cache-g4p-13-dossier")
+    os.makedirs(chemin_etat(lab))
+    ecrire(os.path.join(chemin_etat(lab), "intrus.txt"), "intact\n")
+    for n in (1, 2):
+        bloque(lab, "agent-g4p13-d1", cache, "état en dossier, arrêt %d du même agent" % n)
+    traces = raisons_journal(cache, "erreur-etat-g4p")
+    if len(traces) != 2 or not os.path.isdir(chemin_etat(lab)) or os.listdir(chemin_etat(lab)) != ["intrus.txt"]:
+        fautes.append("état en dossier : jamais suivi, dossier intact, UNE ligne erreur-etat-g4p par arrêt (2) attendus — obtenu %d lignes, contenu %s" % (len(traces), os.listdir(chemin_etat(lab)) if os.path.isdir(chemin_etat(lab)) else "plus un dossier"))
+    sans_temporaire(lab, "état en dossier")
+    lab, cache = fabriquer_lab(ctx, "g4p-13-tube"), dossier_neuf(ctx, "cache-g4p-13-tube")
+    os.mkfifo(chemin_etat(lab))
+    bloque(lab, "agent-g4p13-f1", cache, "état en tube : jamais ouvert (aucune attente d'un lecteur)")
+    if os.path.islink(chemin_etat(lab)) or not os.path.isfile(chemin_etat(lab)) or agents_etat(lab) != ["agent-g4p13-f1"]:
+        fautes.append("état en tube : remplacé par un fichier régulier à l'entrée de l'agent, jamais écrit dans le tube attendu — obtenu %s" % agents_etat(lab))
+    sans_exception(cache, "état en tube")
+    sans_temporaire(lab, "état en tube")
+    # .planning en lien : le vrai dossier ne reçoit ni état ni temporaire
+    reel = fabriquer_lab(ctx, "g4p-13-planning-reel")
+    lab, cache = dossier_neuf(ctx, "g4p-13-planning-lien"), dossier_neuf(ctx, "cache-g4p-13-planning-lien")
+    os.symlink(os.path.join(reel, ".planning"), os.path.join(lab, ".planning"))
+    os.symlink(os.path.join(reel, ".claude"), os.path.join(lab, ".claude"))   # les définitions d'agents : sans elles l'agent est inconnu et le hook se tait avant l'état
+    for n in (1, 2):
+        bloque(lab, "agent-g4p13-k1", cache, "`.planning` en lien, arrêt %d (décision inchangée : l'erreur d'état est tracée, jamais fatale)" % n)
+    traces = raisons_journal(cache, "erreur-etat-g4p")
+    if len(traces) < 2 or sorted(os.listdir(os.path.join(reel, ".planning"))) != ["config.json"]:
+        fautes.append("`.planning` en lien : une ligne erreur-etat-g4p par arrêt au moins (2), aucun état ni temporaire dans le dossier visé attendus — obtenu %d lignes, contenu %s"
+                      % (len(traces), sorted(os.listdir(os.path.join(reel, ".planning")))))
+
+    # --- 5. concurrence : huit arrêts parallèles de huit agent_id ---
+    lab, cache = fabriquer_lab(ctx, "g4p-13-parallele"), dossier_neuf(ctx, "cache-g4p-13-parallele")
+    agents = ["agent-g4p13-par%d" % i for i in range(8)]
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        resultats = list(pool.map(lambda a: arret(lab, a, cache), agents))
+    for agent, (rc, out, err) in zip(agents, resultats):
+        if rc != 0 or classer(rc, out) != "block" or err:
+            fautes.append("huit arrêts parallèles, %s : block attendu — obtenu rc=%d %s %s" % (agent, rc, classer(rc, out), court(out)))
+    if sorted(agents_etat(lab) or []) != sorted(agents):
+        fautes.append("huit arrêts parallèles de huit agent_id : huit entrées (aucune perdue) attendues — obtenu %s" % agents_etat(lab))
+    sans_exception(cache, "huit arrêts parallèles")
+    sans_temporaire(lab, "huit arrêts parallèles")
+    return (not fautes), ("; ".join(fautes[:4]) if fautes else
+                          "structure (ast) : verrou flock LOCK_EX pris avant la lecture, relâché après le remplacement, seule etat_g4p touche l'état ; 257 agents -> 256 entrées, la plus "
+                          "ancienne évincée, UNE ligne eviction-etat-g4p ; état tronqué (ligne, caractère, octets invalides) : aucune exception, ligne partielle ignorée ; état de "
+                          "plus de 65536 octets lu comme vide (jamais bloqué deux fois), état de 65536 octets lu ; lien, lien pendant, dossier, tube : jamais suivis ni écrits à "
+                          "travers, aucun temporaire ; `.planning` en lien : aucun état ; huit arrêts parallèles : huit entrées")
+
+
+# =================================================================================================
 # P461-D-03 / P461-D-03a (46.1-07) : lab du cwd OU du projet de session pour SubagentHandback et SubagentStop (R-G4P-10)
 # =================================================================================================
 _N_ID_A3 = [0]
@@ -1466,7 +1735,8 @@ def sec_stop(ctx):
             ("R-G4P-09", controle_g4p_09, "P461-D-02 : jugé dès l'ambiguïté, union des portées, incomplétude, exclusions, absence"),
             ("R-G4P-10", controle_g4p_10, "P461-D-03 : lab du cwd OU du projet pour SubagentHandback et SubagentStop"),
             ("R-G4P-11", controle_g4p_11, "P461-D-04 : un seul blocage par agent_id, passage tracé"),
-            ("R-G4P-12", controle_g4p_12, "P461-D-04 : jamais rejugé après hand-back, stop_hook_active lu")):
+            ("R-G4P-12", controle_g4p_12, "P461-D-04 : jamais rejugé après hand-back, stop_hook_active lu"),
+            ("R-G4P-13", controle_g4p_13, "P461-D-04a : état borné, sous verrou, jamais suivi")):
         bon, detail = original_de(ctx, ident, ctrl)
         ok(ident + " " + titre + " : " + detail) if bon else ko(ident, titre, "conforme", detail)
     bon, detail = original_de(ctx, "R-G4P-14", controle_g4p_14)
@@ -1520,6 +1790,11 @@ def sec_mutants_stop(ctx):
     # absent ou null lu comme `true` : seul `false` reste un premier passage
     tuer(ctx, "G4P-STOP-ACTIF-NUL", "# g4p-stop-actif",
          'actif = contexte["payload"].get("stop_hook_active") is not False  # g4p-stop-actif', "R-G4P-12", controle_g4p_12)
+    # P461-D-04a (46.1-16) : un mutant par garde de l'état, chacun sur la ligne de son marqueur `# g4p-etat-*` ; MUT-G4P-ETAT-VERROU meurt par la STRUCTURE (ast), jamais par une course.
+    tuer(ctx, "G4P-ETAT-BORNE", "# g4p-etat-borne", "if False:  # g4p-etat-borne", "R-G4P-13", controle_g4p_13)
+    tuer(ctx, "G4P-ETAT-EVICTION", "# g4p-etat-eviction", "pass  # g4p-etat-eviction", "R-G4P-13", controle_g4p_13)
+    tuer(ctx, "G4P-ETAT-VERROU", "# g4p-etat-verrou", "pass  # g4p-etat-verrou", "R-G4P-13", controle_g4p_13)
+    tuer(ctx, "G4P-ETAT-LECTURE", "# g4p-etat-lecture", "if False:  # g4p-etat-lecture", "R-G4P-13", controle_g4p_13)
     tuer(ctx, "G4P-CODE2", "                sortie_blocage_subagent(raisons)", "sortie_blocage_subagent(raisons); os._exit(2)", "R-G4P-04", controle_g4p_04)
     # Adhésion forcée vraie : la sortie silencieuse d'un lab non adhérent retirée (la commande rejouée n'a pas son pré-filtre, `cmd_np`)
     tuer(ctx, "G4P-ADHESION", "sys.exit(0)  # non-adherent", "pass", "R-G4P-08", controle_g4p_08)
