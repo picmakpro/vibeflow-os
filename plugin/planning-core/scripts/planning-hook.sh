@@ -2776,13 +2776,23 @@ def _lister_g4p(dossier, racine_de_portee):
     """([(nom, mode lstat, taille)] triés, état) de l'énumération PROPRE à G4′ d'un dossier : jamais un lien suivi (lstat par entrée). État `ok` ;
     `tronque` (plus de BORNE_AGENTS_PAR_DOSSIER entrées : seules les premières sont rendues) ; `absent` — ENOENT ou ENOTDIR sur la RACINE d'une portée,
     portée vide légitime, jamais une indexation incomplète ; `non-listable` — toute autre OSError sur la racine, TOUTE OSError sur un sous-dossier
-    (il vient d'être listé : même ENOENT) ou sur le lstat d'une entrée (un dossier lisible sans droit de traverser ne montre aucun fichier)."""
+    (il vient d'être listé : même ENOENT) ou sur le lstat d'une entrée (un dossier lisible sans droit de traverser ne montre aucun fichier).
+    46.1-fix-6 passe 2 : l'énumération est BORNÉE AVANT la liste complète — `os.scandir` s'arrête à BORNE_AGENTS_PAR_DOSSIER + 1 noms (le coût d'un dossier de
+    centaines de milliers d'entrées ne dépend plus de sa taille). Au-delà, l'état est `tronque` (donc l'index est incomplet, donc G4′ juge) ; les noms rendus
+    sont alors les premiers lus dans l'ordre du système de fichiers, triés, sans importance puisque la troncature suffit à juger. Sous la borne, la liste est
+    complète et triée comme avant."""
+    noms = []
     try:
-        noms = sorted(os.listdir(dossier))
+        with os.scandir(dossier) as parcours:  # g4p-enum-ouverture
+            for entree in parcours:
+                noms.append(entree.name)  # g4p-enum-lu
+                if len(noms) > BORNE_AGENTS_PAR_DOSSIER:  # g4p-enum-borne
+                    break
     except (FileNotFoundError, NotADirectoryError):
         return [], ("absent" if racine_de_portee else "non-listable")
     except OSError:
         return [], "non-listable"
+    noms.sort()
     entrees = []
     for nom in noms[:BORNE_AGENTS_PAR_DOSSIER]:
         try:
@@ -2811,8 +2821,9 @@ def _collecter_g4p(racine_de_portee, cible, signaux, etat, recursif):
         if lecture == "non-listable":
             etat["incomplet"] = True  # g4p-non-listable
             continue
-        if lecture == "tronque":
+        if lecture == "tronque":  # g4p-tronque : l'index est incomplet, donc jugé ; `definitions_dossier` (liste complète) n'est JAMAIS appelée sur ce dossier
             etat["incomplet"] = True
+            continue
         sous, epuise = [], False
         for nom, mode, taille in entrees:
             etat["entrees"] += 1

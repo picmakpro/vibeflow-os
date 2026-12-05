@@ -48,6 +48,8 @@
 #   R-G4P-15      T-461-06-2 (46.1-fix-6) : budget GLOBAL d'entrées examinées (`BORNE_ENTREES_G4P`) — 800 liens durs d'une définition juge sous quatre sous-dossiers, ou le lab et le
 #                 compte de 300 entrées chacun (sous la borne chacun, au-dessus ensemble : le budget est global et décompte les entrées non candidates) -> JUGÉS aux deux
 #                 événements ; leurs jumeaux (200 liens, deux portées de 100 entrées) -> silence
+#   R-G4P-19      46.1-fix-6 passe 2 : l'énumération d'UN dossier est bornée AVANT sa liste complète (`os.scandir` arrêté à 1001 noms ; un compte de noms lus, jamais une durée) —
+#                 1500 entrées non `.md` : jugé, 1001 noms lus au plus ; jumeau de 300 : lu en entier, silence ; R-G4P-15 gagne la frontière 511/512 (silence) et 513 (jugé)
 #   R-G4P-16      T-461-07-1 (46.1-fix-6) : config.json de plus de 1 Mio dans le lab du cwd, projet de session adhérent -> jugé dans le projet (UNE ligne `adhesion-indeterminee`) ; aucun
 #                 autre lab adhérent -> le comportement d'avant (silence de SubagentStop, repli de SubagentHandback) TRACÉ (`adhesion-indeterminee-sans-lab`, aucun jugement) ; jumeau : aucune ligne
 #   R-G4P-17      verrou de l'état tenu par un autre processus (46.1-fix-6) : deny G4P au hand-back, block G4P à l'arrêt (la décision sans état), erreur d'état TRACÉE (`erreur-etat-g4p`) ;
@@ -1639,9 +1641,16 @@ def controle_g4p_15(ctx, script):
             for i in range(n - 1):
                 ecrire(os.path.join(portee, "autre%04d.md" % i), "---\nname: autre%04d\n---\nCorps.\n" % i)
         cas_g4p(ctx, d, fautes, "%s (le lab et le compte : %d entrées chacun, aucune candidate de plus)" % (nom, n), lab, "ent", attendu, home=compte)
+    # frontière du budget (passe 2) : la racine du lab porte 2 entrées (la définition juge et le sous-dossier `d`), `d` N fillers non candidats, un compte VIDE ;
+    # le total examiné vaut 2 + N : 511 et 512 entrées sont COMPLETS (silence), 513 dépasse le budget de 512 (jugé). Un `>` changé en `>=` jugerait dès 512.
+    for n, attendu in ((509, "silence"), (510, "silence"), (511, "juge")):
+        lab = fabriquer_lab(ctx, "g4p-15-frontiere-%d" % n, agents={"ent-juge": agent_juge("ent")})
+        for i in range(n):
+            ecrire(os.path.join(lab, ".claude", "agents", "d", "autre%04d.md" % i), "---\nname: autre%04d\n---\nCorps.\n" % i)
+        cas_g4p(ctx, d, fautes, "frontière (%d entrées au total, budget 512)" % (n + 2), lab, "ent", attendu, home=dossier_neuf(ctx, "home-g4p-15-frontiere"))
     return (not fautes), ("; ".join(fautes[:4]) if fautes else
                           "jugés aux deux événements : 800 liens durs d'une définition juge sous quatre sous-dossiers ; le lab et le compte de 300 entrées chacun (budget global) ; "
-                          "silence : les jumeaux (200 liens, deux portées de 100 entrées)")
+                          "513 entrées au total ; silence : les jumeaux (200 liens, deux portées de 100 entrées), 511 et 512 entrées au total (frontière du budget)")
 
 
 def gonfler_config(lab, adherent=True):
@@ -1787,6 +1796,37 @@ def controle_g4p_18(ctx, script):
     return (not fautes), ("; ".join(fautes[:4]) if fautes else
                           "jugé (deny G4P, lab du cwd ou du projet) avec un file_path hors lab, dans un lab dev, dans un autre lab adhérent, un notebook_path et un ~utilisateur/…, "
                           "le cwd dans un lab adhérent puis hors lab avec le projet adhérent")
+
+
+def controle_g4p_19(ctx, script):
+    """R-G4P-19 (46.1-fix-6, passe 2) : l'énumération d'UN dossier d'agents est bornée AVANT sa liste complète. Une copie armée du hook compte chaque nom que
+    `os.scandir` lui rend (ligne `# g4p-enum-lu`, un octet par nom dans un fichier) : un sous-dossier de 1500 entrées NON `.md` n'est lu qu'à 1001 noms au plus
+    (jamais 1500) et le rapport sans sortie brute est JUGÉ (dossier tronqué, index incomplet) aux deux événements ; son jumeau de 300 entrées est lu en entier
+    (302 noms avec la racine : l'instrument vit) et se tait (juge seul, index complet). La preuve est un compte d'entrées lues, jamais une durée."""
+    d = ctx.copie_forcee(_dossier(ctx, script), "armed")
+    compteur = ctx.unique("compte-enum-lu")
+    instrumente = copie_remplacee(ctx, d, "noms.append(entree.name)  # g4p-enum-lu", "noms.append(entree.name); open(%r, 'a').write('x')  # g4p-enum-lu" % compteur, "enum-compte")
+    fautes = []
+    for nom, n, attendu in (("large", 1500, "juge"), ("jumeau", 300, "silence")):
+        lab = fabriquer_lab(ctx, "g4p-19-" + nom, agents={"ent-juge": agent_juge("ent")})
+        for i in range(n):
+            ecrire(os.path.join(lab, ".claude", "agents", "gros", "x%04d.dat" % i), "")
+        for evenement, fabrique in EVENEMENTS_09:
+            open(compteur, "w").close()
+            rc, out, err = ctx.lancer(fabrique(lab, "ent", RAPPORT_SANS_PREUVE), cwd=lab, dossier=instrumente, extra_env={"HOME": dossier_neuf(ctx, "home-g4p-19")})
+            lus = os.path.getsize(compteur)
+            if attendu == "juge":
+                faute = _attendu_juge(evenement, rc, out, err)
+                if lus < 1001 or lus > 1010:
+                    faute = (faute or "") + " noms lus %d (attendu 1001 à 1010 : la borne puis l'arrêt)" % lus
+            else:
+                faute = None if (classer(rc, out) == "silence" and not err) else "silence attendu — obtenu %s" % classer(rc, out)
+                if lus != n + 2:
+                    faute = (faute or "") + " noms lus %d (attendu %d : l'instrument vit et le dossier est lu en entier)" % (lus, n + 2)
+            if faute:
+                fautes.append("%s (%d entrées non `.md`) %s : %s" % (nom, n, evenement, faute.strip()))
+    return (not fautes), ("; ".join(fautes[:4]) if fautes else
+                          "dossier de 1500 entrées non `.md` : jugé aux deux événements, 1001 noms lus au plus (jamais 1500) ; jumeau de 300 entrées : lu en entier (302 noms), silence")
 
 
 # =================================================================================================
@@ -1959,6 +1999,7 @@ def sec_stop(ctx):
             ("R-G4P-16", controle_g4p_16, "T-461-07-1 : adhésion indéterminée tranchée par lab, tracée"),
             ("R-G4P-17", controle_g4p_17, "verrou de l'état tenu : décision inchangée, erreur tracée"),
             ("R-G4P-18", controle_g4p_18, "chemin du tool_input ignoré pour SubagentHandback"),
+            ("R-G4P-19", controle_g4p_19, "énumération d'un dossier bornée avant sa liste complète"),
             ("R-G4P-11", controle_g4p_11, "P461-D-04 : un seul blocage par agent_id, passage tracé"),
             ("R-G4P-12", controle_g4p_12, "P461-D-04 : jamais rejugé après hand-back, stop_hook_active lu"),
             ("R-G4P-13", controle_g4p_13, "P461-D-04a : état borné, sous verrou, jamais suivi")):
@@ -2054,6 +2095,9 @@ def sec_mutants_stop(ctx):
     tuer(ctx, "G4P-ETAT-VERROU-BLOQUANT", "# g4p-etat-verrou", "fcntl.flock(descripteur, fcntl.LOCK_EX); break  # g4p-etat-verrou", "R-G4P-17", controle_g4p_17)
     tuer(ctx, "G4P-ETAT-DELAI", "# g4p-etat-delai", "if False:  # g4p-etat-delai", "R-G4P-17", controle_g4p_17)
     tuer(ctx, "G4P-ENTREES", "# g4p-entrees", "if False:  # g4p-entrees", "R-G4P-15", controle_g4p_15)
+    # passe 2 : `>=` au lieu de `>` (frontière à 512) -> R-G4P-15 ; l'énumération complète remise (la borne du parcours ne coupe plus) -> R-G4P-19
+    tuer(ctx, "G4P-ENTREES-FRONTIERE", "# g4p-entrees", 'if etat["entrees"] >= BORNE_ENTREES_G4P:  # g4p-entrees', "R-G4P-15", controle_g4p_15)
+    tuer(ctx, "G4P-ENUM-BORNE", "# g4p-enum-borne", "if False:  # g4p-enum-borne", "R-G4P-19", controle_g4p_19)
     tuer(ctx, "G4P-ADHESION-PAR-LAB", "# g4p-adhesion-par-lab", "except ZeroDivisionError:  # g4p-adhesion-par-lab", "R-G4P-16", controle_g4p_16)
     tuer(ctx, "G4P-INDETERMINE-SANS-LAB", "# g4p-indetermine-sans-lab", "if False:  # g4p-indetermine-sans-lab", "R-G4P-16", controle_g4p_16)
     tuer(ctx, "G4P-INDETERMINE-TRACE", "# g4p-indetermine-trace", "if False:  # g4p-indetermine-trace", "R-G4P-16", controle_g4p_16)
