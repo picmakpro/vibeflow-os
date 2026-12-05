@@ -187,14 +187,31 @@ await executer(chrome, async (s) => {
   }
 
   if (mode === 'pr2b') {
-    const cas = async (nom, w, h, tactile) => {
-      await charger('project.html', w, h, tactile); await carte(2); await empile('A'); await empile('B'); await lien(1);
-      await s.ev("document.querySelector('#panel .vf-retour').focus()"); const avant = await etat(); await touche('Escape'); await pause(900);
-      o[nom] = { avant: [avant.ouvert, avant.taille], apres: await etat() };
+    // La page doit être POSÉE avant l'Échap : un Échap parti avant les effets du clic sur le lien est repris par select() (la feuille se rouvre sur
+    // téléphone) — mécanisme reproduit par variante (Échap aussitôt après le clic -> la feuille reste ouverte). Après l'Échap qui FERME la feuille, on attend
+    // la fermeture observée (5 s au plus, échec nommé), puis le délai de vidage de Retour (400 ms) avant de relever la pile.
+    const POSEE = `JSON.stringify({ sel: VibeFlow.state.selected, ouvert: !document.body.classList.contains('no-panel'), taille: VF_PANNEAU.taille(),
+      anim: document.getElementById('viewport').classList.contains('anim'), opa: document.getElementById('viewport').style.opacity })`;
+    const attendrePosee = async () => {
+      const l = () => lire(POSEE);
+      await attendreValeur(l, (e) => e && e.ouvert && !e.anim && (e.opa === '' || e.opa === '1'), { max: 8000 });
+      const e = await stabiliser(l, { pas: 150, max: 4000 });
+      if (!(e && e.ouvert && !e.anim && (e.opa === '' || e.opa === '1'))) throw new Error('page non posée avant Échap : ' + JSON.stringify(e));
     };
-    await sec('pr26a', async () => { await cas('pr26a', 1440, 900, false); });
-    await sec('pr26b', async () => { await cas('pr26b', 390, 844, true); });
-    await sec('pr26c', async () => { await cas('pr26c', 800, 900, false); });
+    const cas = async (nom, w, h, tactile, ferme) => {
+      await charger('project.html', w, h, tactile); await carte(2); await empile('A'); await empile('B'); await lien(1);
+      await s.ev("document.querySelector('#panel .vf-retour').focus()"); await attendrePosee();
+      const avant = await etat(); await touche('Escape');
+      if (ferme) {
+        const f = await attendreValeur(etat, (e) => e && e.ouvert === false, { max: 5000 });
+        if (!(f && f.ouvert === false)) throw new Error('Échap : la feuille ne s\'est pas fermée en 5 s');
+        await pause(700); // délai de vidage de Retour (400 ms) écoulé : la pile est relevée une fois posée
+        o[nom] = { avant: [avant.ouvert, avant.taille], apres: await stabiliser(etat, { pas: 150, max: 4000 }) };
+      } else { await pause(900); o[nom] = { avant: [avant.ouvert, avant.taille], apres: await etat() }; } // absence : « rien ne se ferme » ne s'attend que par une durée
+    };
+    await sec('pr26a', async () => { await cas('pr26a', 1440, 900, false, false); });
+    await sec('pr26b', async () => { await cas('pr26b', 390, 844, true, true); });
+    await sec('pr26c', async () => { await cas('pr26c', 800, 900, false, true); });
   }
 
   if (mode === 'pr2c') {
