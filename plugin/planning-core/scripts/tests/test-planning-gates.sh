@@ -5442,7 +5442,7 @@ LIMITES_REFERENCE = (
     ("bs", ("G4′", "A2", "A3", "A4", "P1", "levés", "46.1-12")),
     ("bt", ("N-2", "ecrit:", "PLAN.md", "G3")),
     ("bv", ("P461-D-02a", "--agents", "rechargement à chaud", "P461-D-08", "LIEN SYMBOLIQUE")),
-    ("bw", ("P461-D-03a", "settings.local.json", "#99012", "P461-D-08", "adhesion-indeterminee-sans-lab", "SubagentHandback en mode auto")),
+    ("bw", ("P461-D-03a", "settings.local.json", "#99012", "P461-D-08", "adhesion-indeterminee-sans-lab", "en mode auto peut émettre la ligne")),
     ("bx", ("verifier-releve.sh", "auto-déclaré", "--lab", "revue de PR")),
     ("by", ("P461-D-04a", "g4p-etat.log", "#89555", "DELAI_VERROU_ETAT_G4P_S", "MÊME lab", "P461-MGR-D-08", "re-bloqué")),
     ("bz", ("P461-D-08", "stop_hook_active", "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP", "2.1.292", "deny répété")),
