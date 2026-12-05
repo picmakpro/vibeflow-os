@@ -5444,7 +5444,7 @@ LIMITES_REFERENCE = (
     ("bv", ("P461-D-02a", "--agents", "rechargement à chaud", "P461-D-08", "LIEN SYMBOLIQUE")),
     ("bw", ("P461-D-03a", "settings.local.json", "#99012", "P461-D-08", "adhesion-indeterminee-sans-lab")),
     ("bx", ("verifier-releve.sh", "auto-déclaré", "--lab", "revue de PR")),
-    ("by", ("P461-D-04a", "g4p-etat.log", "#89555", "DELAI_VERROU_ETAT_G4P_S")),
+    ("by", ("P461-D-04a", "g4p-etat.log", "#89555", "DELAI_VERROU_ETAT_G4P_S", "MÊME lab")),
     ("bz", ("P461-D-08", "stop_hook_active", "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP", "2.1.292", "deny répété")),
     ("ca", ("P461-MGR-D-04", "JSON compact", "vf_pre", "\"hook_event_name\": \"SubagentStop\"")),
 )
