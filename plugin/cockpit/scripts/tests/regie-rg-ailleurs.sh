@@ -127,7 +127,7 @@ rg13_run() {
     echo "schema=$(G "$WORK/rg13-body" 'j.schema' 2>/dev/null)"; echo "liste=$(G "$WORK/rg13-body" 'j.ailleurs' 2>/dev/null)"; echo "rendue=$liste"; } > "$res"
   node "$AUX/rg13req.mjs" "$VF_PORT" POST /api/vf/ailleurs "$VF_JETON" | sed -n 1p | sed 's/^/post=/' >> "$res"
   node "$AUX/rg13req.mjs" "$VF_PORT" GET /api/vf/ailleurs | sed -n 1p | sed 's/^/sanstoken=/' >> "$res"
-  rg13_repos || echo "repos=non" >> "$res"
+  rg13_repos && echo "repos=oui" >> "$res" || echo "repos=non" >> "$res"
   avant_c="$(rg13_n "$RG13_MARK")"; avant_g="$(rg13_n "$RG13_GITLOG")"
   for i in 1 2 3 4 5 6 7 8 9 10; do rg13_get; done
   sleep 1
@@ -201,6 +201,7 @@ rg_RG13_route() {
   assert_eq "RG13.11 — POST avec jeton : 405 (lecture seule)" "$(rg13_ch "$r" post)" "405"
   assert_eq "RG13.12 — GET sans jeton : 403" "$(rg13_ch "$r" sanstoken)" "403"
   assert_eq "RG13.13 — précondition (la route a rendu la liste) puis dix GET : le journal du faux claude et celui du faux git ne gagnent aucune ligne" "$(rg13_ch "$r" rendue)|$(rg13_ch "$r" dclaude)|$(rg13_ch "$r" dgit)" "oui|0|0"
+  assert_eq "RG13.13a — sonde : les journaux du faux claude et du faux git sont au repos avant la fenêtre des dix GET (sinon RG13.13 accuserait la route à tort : repos jamais atteint)" "$(rg13_ch "$r" repos)" "oui"
   assert_eq "RG13.14 — témoin positif (au moins un git dans un arbre du lab) puis aucun git hors du lab ni dans un autre lab pendant tout le scénario" "$([ "$(rg13_ch "$r" gitlab)" -gt 0 ] 2>/dev/null && echo oui || echo non)|$(rg13_ch "$r" gitdehors)" "oui|0|0"
   rg13_mutant_serveur AILLEURS-GIT "un git lancé dans le dossier de la session" vf-cockpit-etat-officiel.mjs 's@const lab = nomDuLab(d, hd);@const lab = (execFile("git", ["-C", d, "status"], () => {}), nomDuLab(d, hd));@' gitdehors "0|0"
   rg13_mutant_serveur ROUTE-PAR-REQUETE "la route relance la lecture officielle" vf-cockpit-route-ailleurs.mjs 's@const l = ailleurs(os.homedir(), @const l = (import("./vf-cockpit-etat-officiel.mjs").then((m) => m.rafraichir({ home: os.homedir(), cwd: c.root })), ailleurs)(os.homedir(), @' dclaude 0
