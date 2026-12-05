@@ -234,7 +234,7 @@ def lire_payload(chemin):
     return payload
 
 
-def cible_de(payload, home=""):
+def cible_de(payload, home="", sans_chemin=False):
     """(chemin écrit absolu ou None, cwd du payload ou None, formes physiques supplémentaires à juger). Clé `file_path`, sinon
     `notebook_path`, dans `tool_input`. Un chemin relatif est JOINT au cwd du payload (à défaut au
     cwd physique du processus), comme la couche shell (limite h) : les deux couches rattachent
@@ -246,13 +246,14 @@ def cible_de(payload, home=""):
     RELATIF sous un cwd de plus de BORNE_VALEUR caractères n'est jamais résolu contre le cwd du processus : ValueError (N3-02) ; un cwd
     long, sinon, est remplacé par sa forme réduite (`cwd_borne`). Aucune normalisation Unicode ici : elle se fait aux tests de forme
     (`composants_nfc`), jamais sur un chemin absolu (une forme absolue normalisée désignerait un autre dossier sur un système de fichiers
-    sensible à la normalisation)."""
+    sensible à la normalisation). `sans_chemin` (SubagentStop, hand-back : 46.1-fix-6) : `file_path` et `notebook_path` ne sont JAMAIS lus, `ecrit` vaut None
+    quelle que soit la valeur du tool_input — le lab de G4′ se dérive du cwd du payload et du projet de session."""
     cwd = payload.get("cwd")
     if not isinstance(cwd, str):
         cwd = None
     entree = payload.get("tool_input")
     ecrit = None
-    if isinstance(entree, dict):
+    if isinstance(entree, dict) and not sans_chemin:  # g4p-sans-chemin
         for cle in ("file_path", "notebook_path"):
             valeur = entree.get(cle)
             if isinstance(valeur, str):
@@ -3940,9 +3941,11 @@ def main():
         # lexicalement, physique) ; chacune qui tient sous la borne est analysée comme une valeur courte ; seule une valeur qui reste trop
         # longue lève ici et part dans la décision dans le doute sur son nom décodé. Un lab est adhérent dès que l'UNE des formes y tombe.
         cwd_brut = payload.get("cwd")  # a3-cwd-brut : lu AVANT `cible_de`, qui remplace un cwd trop long irréductible par le cwd du processus
-        ecrit, cwd, variantes = cible_de(payload, sys.argv[3] if len(sys.argv) > 3 else "")
+        # SubagentStop et le hand-back (PreToolUse sur SubagentHandback) n'ont JAMAIS de chemin écrit : `file_path` et `notebook_path` de leur tool_input
+        # n'entrent pas dans la dérivation du lab, qu'ils portent ou non une valeur (46.1-fix-6 : un chemin hors lab ne détourne plus le lab du jugement).
+        sans_chemin = evenement == EVT_SUBAGENT_STOP or (evenement == EVT_PRETOOLUSE and payload.get("tool_name") == OUTIL_HANDBACK)  # a3-evenements
+        ecrit, cwd, variantes = cible_de(payload, sys.argv[3] if len(sys.argv) > 3 else "", sans_chemin)
         extra_g4p = {}  # racines des agents de G4′ (SubagentHandback et SubagentStop seulement, P461-D-03)
-        sans_chemin = evenement == EVT_SUBAGENT_STOP or (evenement == EVT_PRETOOLUSE and payload.get("tool_name") == OUTIL_HANDBACK and ecrit is None)  # a3-evenements
         if sans_chemin:
             # Aucun chemin écrit : deux labs candidats, celui du cwd du payload et celui du projet de session (argument 5) ; le cwd du processus n'en est jamais un.
             depart = None

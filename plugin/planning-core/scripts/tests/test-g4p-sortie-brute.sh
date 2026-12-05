@@ -52,6 +52,8 @@
 #                 autre lab adhérent -> le comportement d'avant (silence de SubagentStop, repli de SubagentHandback) TRACÉ (`adhesion-indeterminee-sans-lab`, aucun jugement) ; jumeau : aucune ligne
 #   R-G4P-17      verrou de l'état tenu par un autre processus (46.1-fix-6) : deny G4P au hand-back, block G4P à l'arrêt (la décision sans état), erreur d'état TRACÉE (`erreur-etat-g4p`) ;
 #                 verrou libre : même décision, aucune ligne d'erreur
+#   R-G4P-18      `file_path` / `notebook_path` du tool_input d'un SubagentHandback jamais dans la dérivation du lab (46.1-fix-6) : hors lab, lab dev, autre lab adhérent, notebook_path,
+#                 `~utilisateur/…`, avec le cwd dans un lab adhérent puis hors lab et le projet adhérent -> jugé dans le lab du cwd ou du projet
 #   R-CANG-G4P    check-gates-alive.sh : cas G4P-handback, G4P-stop et G4P-sequence (producteur synthétique `canary-producteur` doté de Bash) ; état livré : observation,
 #                 code 3 ; copie armée : deny, block puis la séquence du compteur (blocage unique, passage tracé, non-rejugement après hand-back), code 3 ; evaluer_g4p
 #                 neutralisé : signal qui nomme G4P ; compteur neutralisé (`# g4p-compteur`) : signal (code 0, UNE ligne) qui nomme G4P-sequence et aucun autre cas (46.1-10, P461-D-04b)
@@ -66,6 +68,7 @@
 #   -> R-G4P-09 « leurre »), MUT-G4P-AUCUNE (aucun candidat : jugé -> R-G4P-09 « 0 définition »),
 #   MUT-G4P-ENTREES (`# g4p-entrees` -> R-G4P-15), MUT-G4P-ADHESION-PAR-LAB (`# g4p-adhesion-par-lab` : l'exception d'adhésion n'est plus attrapée par lab) et MUT-G4P-INDETERMINE-SANS-LAB /
 #   -TRACE / -LAB (les trois traces et la sortie du cas sans lab -> R-G4P-16), MUT-G4P-ETAT-VERROU-BLOQUANT (LOCK_EX seul) et MUT-G4P-ETAT-DELAI (la reprise ne s'arrête plus -> R-G4P-17),
+#   MUT-G4P-SANS-CHEMIN (`# g4p-sans-chemin` : le chemin du tool_input redevient une source -> R-G4P-18), MUT-G4P-EVENEMENTS (`# a3-evenements` : le hand-back n'est plus sans chemin -> R-G4P-10 « noyau »),
 #   MUT-G4P-PROJET (`# a3-projet-lu` : l'argument 5 ignoré -> R-G4P-10 « noyau »), MUT-G4P-LAB-JUGEMENT (`# a3-lab-jugement` : le projet avant le cwd -> R-G4P-10 « deux
 #   labs adhérents »), MUT-G4P-PROJET-ABSOLU (`# a3-projet-absolu` toujours vrai -> R-G4P-10 « relatif »), MUT-G4P-UNION-LABS (`# a3-union-labs` : seul le lab de jugement
 #   fournit des agents -> R-G4P-10 « agent du seul lab du projet »), MUT-G4P-CWD-PROCESSUS (`# a3-cwd-payload` : repli sur le cwd du processus -> R-G4P-10 « payload sans cwd »).
@@ -1268,6 +1271,11 @@ def structure_etat(chemin_hook):
     def attribut_de(noeud, objet, attribut):
         return isinstance(noeud, ast.Attribute) and isinstance(noeud.value, ast.Name) and noeud.value.id == objet and noeud.attr == attribut
 
+    def exclusif_non_bloquant(noeud):
+        """`fcntl.LOCK_EX | fcntl.LOCK_NB` : un verrou exclusif qui n'attend jamais sans fin (la reprise bornée est celle de `verrou_etat_g4p`)."""
+        return (isinstance(noeud, ast.BinOp) and isinstance(noeud.op, ast.BitOr)
+                and sorted(n.attr for n in (noeud.left, noeud.right) if isinstance(n, ast.Attribute) and attribut_de(n, "fcntl", n.attr)) == ["LOCK_EX", "LOCK_NB"])
+
     for nom in ("verrou_etat_g4p", "lire_etat_g4p", "ecrire_etat_g4p", "etat_g4p"):
         if nom not in fonctions:
             return ["fonction %s absente du cœur du hook" % nom]
@@ -1744,6 +1752,44 @@ def controle_g4p_17(ctx, script):
                           "verrou tenu par un autre processus : deny G4P au hand-back (UNE ligne erreur-etat-g4p), block G4P à l'arrêt (deux : consultation puis inscription) ; verrou libre : même décision, aucune ligne d'erreur")
 
 
+def avec_chemin(octets, cle, valeur):
+    """Le payload `octets` dont le `tool_input` porte en plus `cle` = `valeur` (un chemin hors de tout lab)."""
+    obj = json.loads(octets.decode("utf-8"))
+    obj["tool_input"][cle] = valeur
+    return json.dumps(obj, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+
+
+def controle_g4p_18(ctx, script):
+    """R-G4P-18 (46.1-fix-6) : `file_path` et `notebook_path` du tool_input d'un SubagentHandback n'entrent JAMAIS dans la dérivation du lab : le rapport sans
+    sortie brute d'un producteur doté de Bash est refusé (deny G4P, copie armée ; le jugement dans le lab du cwd sur la copie observe) quel que soit le chemin
+    porté — un chemin absolu hors de tout lab, dans un lab dev, dans un autre lab adhérent, un `notebook_path`, un `~utilisateur/…` (qui faisait lever
+    la dérivation) — avec le cwd dans un lab adhérent, puis avec le cwd hors lab et le projet de session adhérent."""
+    d, o = ctx.copie_forcee(_dossier(ctx, script), "armed"), ctx.copie_forcee(_dossier(ctx, script), "observe")
+    fautes = []
+    lab, autre, dev = fabriquer_lab(ctx, "g4p-18"), fabriquer_lab(ctx, "g4p-18-autre"), fabriquer_lab(ctx, "g4p-18-dev", adherent=False)
+    hors, projet = dossier_neuf(ctx, "hors-lab-g4p-18"), fabriquer_lab(ctx, "g4p-18-projet")
+    chemins = (("file_path", os.path.join(hors, "x.md")), ("file_path", os.path.join(dev, "x.md")), ("file_path", os.path.join(autre, ".planning", "notes.md")),
+               ("notebook_path", os.path.join(hors, "n.ipynb")), ("file_path", "~nobody-g4p-18/x.md"))
+    for cwd, proj, attendu, titre in ((lab, ctx.neutre, lab, "cwd adhérent"), (hors, projet, projet, "cwd hors lab, projet adhérent")):
+        for cle, valeur in chemins:
+            libelle = "%s, %s=%s/%s" % (titre, cle, os.path.basename(os.path.dirname(valeur)), os.path.basename(valeur))
+            entree = avec_chemin(payload_handback(cwd, "producteur-bash", RAPPORT_SANS_PREUVE, agent_id=id_a3()), cle, valeur)
+            rc, out, err = ctx.lancer(entree, cwd=cwd, dossier=d, extra_env={"CLAUDE_PROJECT_DIR": proj})
+            faute = _attendu_juge("SubagentHandback", rc, out, err)
+            if faute:
+                fautes.append("%s (armée) : %s" % (libelle, faute))
+            cache = dossier_neuf(ctx, "cache-g4p-18")
+            entree = avec_chemin(payload_handback(cwd, "producteur-bash", RAPPORT_SANS_PREUVE, agent_id=id_a3()), cle, valeur)
+            rc, out, err = ctx.lancer(entree, cwd=cwd, dossier=o, extra_env={"CLAUDE_PROJECT_DIR": proj, "XDG_CACHE_HOME": cache})
+            vu = lab_juge(cache)
+            if rc != 0 or out != b"" or err or vu != os.path.realpath(attendu):
+                fautes.append("%s (observe) : lab=%s attendu — obtenu rc=%d lab=%s" % (libelle, os.path.basename(attendu), rc, os.path.basename(vu) if vu else "aucune ligne"))
+    return (not fautes), ("; ".join(fautes[:4]) if fautes else
+                          "jugé (deny G4P, lab du cwd ou du projet) avec un file_path hors lab, dans un lab dev, dans un autre lab adhérent, un notebook_path et un ~utilisateur/…, "
+                          "le cwd dans un lab adhérent puis hors lab avec le projet adhérent")
+
+
+# =================================================================================================
 # Canary de session : cas G4P-handback et G4P-stop (R-CANG-G4P)
 # =================================================================================================
 EVENEMENTS_CABLES = ("PreToolUse", "SubagentStop", "CwdChanged", "FileChanged", "SessionStart")
@@ -1912,6 +1958,7 @@ def sec_stop(ctx):
             ("R-G4P-15", controle_g4p_15, "T-461-06-2 : budget global d'entrées, index incomplet jugé"),
             ("R-G4P-16", controle_g4p_16, "T-461-07-1 : adhésion indéterminée tranchée par lab, tracée"),
             ("R-G4P-17", controle_g4p_17, "verrou de l'état tenu : décision inchangée, erreur tracée"),
+            ("R-G4P-18", controle_g4p_18, "chemin du tool_input ignoré pour SubagentHandback"),
             ("R-G4P-11", controle_g4p_11, "P461-D-04 : un seul blocage par agent_id, passage tracé"),
             ("R-G4P-12", controle_g4p_12, "P461-D-04 : jamais rejugé après hand-back, stop_hook_active lu"),
             ("R-G4P-13", controle_g4p_13, "P461-D-04a : état borné, sous verrou, jamais suivi")):
@@ -2011,6 +2058,8 @@ def sec_mutants_stop(ctx):
     tuer(ctx, "G4P-INDETERMINE-SANS-LAB", "# g4p-indetermine-sans-lab", "if False:  # g4p-indetermine-sans-lab", "R-G4P-16", controle_g4p_16)
     tuer(ctx, "G4P-INDETERMINE-TRACE", "# g4p-indetermine-trace", "if False:  # g4p-indetermine-trace", "R-G4P-16", controle_g4p_16)
     tuer(ctx, "G4P-INDETERMINE-LAB", "# g4p-indetermine-lab", "if False:  # g4p-indetermine-lab", "R-G4P-16", controle_g4p_16)
+    tuer(ctx, "G4P-SANS-CHEMIN", "# g4p-sans-chemin", "if isinstance(entree, dict):  # g4p-sans-chemin", "R-G4P-18", controle_g4p_18)
+    tuer(ctx, "G4P-EVENEMENTS", "# a3-evenements", "sans_chemin = False  # a3-evenements", "R-G4P-10", controle_g4p_10)
     tuer(ctx, "G4P-ETAT-LECTURE", "# g4p-etat-lecture", "if False:  # g4p-etat-lecture", "R-G4P-13", controle_g4p_13)
     tuer(ctx, "G4P-CODE2", "                sortie_blocage_subagent(raisons)", "sortie_blocage_subagent(raisons); os._exit(2)", "R-G4P-04", controle_g4p_04)
     # Adhésion forcée vraie : la sortie silencieuse d'un lab non adhérent retirée (la commande rejouée n'a pas son pré-filtre, `cmd_np`)
