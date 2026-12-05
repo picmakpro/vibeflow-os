@@ -200,7 +200,11 @@ await executer(chrome, async (s) => {
     };
     const cas = async (nom, w, h, tactile, ferme) => {
       await charger('project.html', w, h, tactile); await carte(2); await empile('A'); await empile('B'); await lien(1);
-      await s.ev("document.querySelector('#panel .vf-retour').focus()"); await attendrePosee();
+      await attendrePosee();
+      // la précondition de focus se pose et se vérifie AU MOMENT du geste (un re-rendu pendant l'attente peut l'avoir fait perdre)
+      await s.ev("document.querySelector('#panel .vf-retour').focus()");
+      const foc = await s.ev("document.activeElement && document.activeElement.className");
+      if (foc !== 'vf-retour') throw new Error('focus absent du bouton Retour avant Échap : ' + JSON.stringify(foc));
       const avant = await etat(); await touche('Escape');
       if (ferme) {
         const f = await attendreValeur(etat, (e) => e && e.ouvert === false, { max: 5000 });
