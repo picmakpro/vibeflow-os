@@ -5,7 +5,9 @@
 #        sélecteur : Points chauds et Couplage absents, Gardes et Empreinte présents ; aucune marque ; GET /api/vf/activite : git.etat « absent ».
 #   X4 : lab non VibeFlow : ligne Gardes atténuée, « Gardes non lues sur ce lab », jamais « tout est sans témoin ».
 # Clés de graph.json propres à git (exclues de la comparaison) : meta.* (horodatages, nom et chemin de la racine, repos, vfGit, vfPrevuAt), project (nom), nodes[].stats.repos, files[].r (dépôt du fichier).
-# Mutants (`MUTANT-ROUGE — <nom>`, copie du module, la suite doit les VOIR rouges) : « pied réservé conditionné à git » et « lignes Points chauds et Couplage posées sans git ».
+#        La géométrie comparée est la MISE EN PAGE (positions relatives à la première carte, tailles, pied, en unités de mise en page), sans la caméra : le coin du canevas porte le nom de la branche avec git
+#        (16 px de plus), le champ de lecture rétrécit et la vue est cadrée ailleurs ; ce cadrage n'est pas la mise en page (voir chrome-activite-sans-git.mjs, `normaliser`).
+# Mutants (`MUTANT-ROUGE — <nom>`, copie du module, la suite doit les VOIR rouges) : « pied réservé conditionné à git », « lignes Points chauds et Couplage posées sans git » et « une carte décalée de 5 px dans un seul lab » (la sonde, pas le module).
 # Forme : « PASS — <id> : <texte> », « ❌ FAIL — <id> : <texte> », ligne finale « BILAN : <n> PASS, <m> FAIL » ; sort en 1 au premier FAIL. Sans navigateur : SAUTÉ (jamais réussi).
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -110,4 +112,7 @@ mutant_rouge "pied réservé conditionné à git" "s#const reserve = !\\['projec
   "Object.values(j.niveaux).flat().map((c) => c[5]).join(',') !== '$HAUTEURS_B'"
 mutant_rouge "lignes Points chauds et Couplage posées sans git" "s#e === 'absent' ? 'cachee'#e === 'absent' ? 'ok'#" "$LABA" \
   "j.menu.map((r) => r.id).join(',') !== 'aucune,gardes,empreinte'"
+# une carte décalée de 5 px dans un seul lab : la comparaison de mise en page de X3 doit le voir (le témoin prouve que neutraliser la caméra n'aveugle pas la comparaison)
+VF_SONDE_DECALER=1 mesurer "$LABA"; RM="$MESURE"
+if [ "$(printf '%s' "$RM" | node "$AUX/ev.mjs" 'JSON.stringify(j.niveaux)' | cksum)" != "$(printf '%s' "$RB" | node "$AUX/ev.mjs" 'JSON.stringify(j.niveaux)' | cksum)" ]; then echo "  MUTANT-ROUGE — une carte décalée de 5 px dans un seul lab"; else echo "  ❌ FAIL — MUTANT : une carte décalée de 5 px dans un seul lab : la comparaison de mise en page ne le voit pas"; FAIL=$((FAIL+1)); fin; fi
 fin
