@@ -6,7 +6,10 @@
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRIPTS="$(cd "$TESTS_DIR/.." && pwd)"
 CROISSANCE="$TESTS_DIR/projet-croissance.mjs"
-WORK="$(cd "$(mktemp -d)" && pwd -P)" # chemin résolu (macOS : /var -> /private/var), sinon les chemins affichés par git/node divergent de ceux de la suite
+WORK_BRUT="$(mktemp -d)" || { echo "projet-commun.sh : mktemp -d a échoué, arrêt (aucun nettoyage)" >&2; exit 1; }
+# chemin résolu (macOS : /var -> /private/var), sinon les chemins affichés par git/node divergent de ceux de la suite ; jamais un repli vers le cwd (le trap supprime WORK)
+WORK="$(cd "$WORK_BRUT" && pwd -P)" || { echo "projet-commun.sh : résolution de $WORK_BRUT impossible, arrêt" >&2; exit 1; }
+{ [ -n "$WORK" ] && [ "$WORK" != "/" ] && [ "$WORK" != "$(pwd -P)" ]; } || { echo "projet-commun.sh : WORK vide ou égal au cwd, arrêt" >&2; exit 1; }
 trap 'rm -rf "$WORK"' EXIT
 AUX="$WORK/aux"; mkdir -p "$AUX" "$WORK/home" "$WORK/locks" "$WORK/locks-abs" "$WORK/locks-vide"
 # vie d'une mission (VFSG-06, P68-D-29) : HOME jetable ET dossier de scripts explicite hors de toute disposition …/cockpit/scripts,
