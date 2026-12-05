@@ -196,3 +196,83 @@ rejoué sur la tête de ce moment-là. C'est un prérequis du plan 05, pas une r
   - `46.1-JALONS.txt` modifié, non commité : c'est mon écriture complète de la ligne JALON 1 de 3f6e4c9a, pas une
     écriture interrompue.
   - Repos des labs : à re-sonder en fin de plan 07.
+3. **exec-07** (vf-coder, branche `gouvernance/p461-07-exec` depuis `11d67a52`).
+   - Mandat interrompu deux fois (quota 429, puis redémarrage du Mac), repris deux fois par `SendMessage`.
+   - Commits : `7a01af6e`, `7e3bd1da`, `ae01b03f`, puis le correctif `d7a93428`. Rouge imputable trouvé par
+     `test-planning-hook-installed` (MUT-DEV-ADHESION) : une seule ligne d'adhésion pour tous les événements. SUMMARY
+     `4ca1b160`. Fast-forward dans la branche de la phase.
+   - Suites finales en `-r3`, une à la fois après test de charge, toutes en code 0 : `test-g4p-sortie-brute` (700 s,
+     11/11), `test-planning-gates` (1958 s), `test-planning-prefilter` (2952 s). `invariants` ecarts=0, marqueur
+     `commits=8 sans-marqueur=0`.
+   - Cinq vertes, plus cloture-gates et rejeu-gates, ont perdu leur sortie au redémarrage : chiffres relevés avant la
+     perte.
+   - 5 mutants A3 tués. Déviations : `pkill` sur son propre `imputer` ; un rejeu r2 rouge en parallèle, vert seul.
+   - `test-planning-hook-registered.sh` : la CI fait autorité mais elle est bloquée, donc rejeu local par le manager
+     (ci-dessous).
+   - Repos des labs en fin de plan : 0 / 2 (`zsh`).
+   **`test-planning-hook-registered.sh` sur `7ec439d0`** (rejeu local par le manager, HOME temporaire, seule suite
+   lourde de la 46.1 à ce moment, charge 35-46) : rc 1, `== Résultat : 111 OK · 3 KO ==`, `DUREE s=2120`. Les 3 KO
+   sont tous **temporels** :
+   - R-PERF, mode C : deny en 5,69 s pour un plafond de 5 s ;
+   - R-PERF, mode A : silence en 5,58 s pour un plafond de 5 s ;
+   - R-DOUTE-03 : t_max 3,78 s pour un plafond de 2 s, alors que le fonctionnel est conforme (2500/2500 refusées,
+     témoins 500/500).
+
+   Toutes les assertions fonctionnelles et tous les mutants sont verts. La suite était déjà rouge à la base
+   (`rc=1 s=584`). Classement : **instable (charge)**, conforme à la décision de la mission d'origine (un rouge qui
+   n'est qu'une borne de durée sous charge). **Limite** : la CI Linux devait trancher cette suite, mais elle est
+   bloquée. À relire dès que la facturation est réglée.
+4. **exec-08** (vf-coder, branche `gouvernance/p461-08-exec` depuis `7ec439d0`).
+   - Commits : `9725ddd3` (clause `CLAUDE_PROJECT_DIR` de `vf_pre` ×5, référence du canary, R-EVT-09), `f5f44752`
+     (PF-EVT-04), `714a65d8` (coût mesuré), `f7da73f1` (motif de MUT-I-SANS-CWD-PROCESSUS), SUMMARY `40795ce8`.
+     Fast-forward.
+   - Suites : prefilter r2 40 OK (exiges 9/9). planning-gates 499 OK · 1 KO (R-DEFS-02, plafond de 2 s sous charge,
+     vert deux fois seul) : instable. rejeu-gates et g4p-sortie-brute : `duree-plafond` seul. Les autres suites du
+     plan sont vertes. `invariants` ecarts=0, marqueur 11/0.
+   - 4 mutants tués.
+   - Déviations : **PF-00** admet désormais la clause exacte, en un seul exemplaire (exception de forme, pas de
+     propriété) ; renvoi aux entrées n°33/36 de HOOKS-CONTRAT-SORTIE.
+   - **P461-MGR-D-04, détection du JSON compact** (`ask-user` du worker, tranché par le manager) :
+     - Constat : un payload d'une ligne avec une espace après les deux-points n'est pas reconnu par la clause, le
+       pré-filtre court-circuite sans lire le projet de session.
+     - Décision : accepté comme **limite nommée**, même classe que l'hypothèse de JSON compact de la couche shell
+       existante (le harnais émet du JSON compact). Pas d'élargissement dans ce plan : il toucherait la commande ×5,
+       la référence du canary, PF-00 et PF-EVT-04.
+     - Le point est transmis au juge (audit-6) pour vérifier que la limite est écrite dans la référence. S'il juge
+       que c'est un fail-open à fermer, un lot de correction passe avant le jalon 2.
+   - Repos des labs en fin de plan : 0 / 2 (`zsh`).
+   **`test-planning-hook-registered.sh` sur `40795ce8`** (rejeu local par le manager) : rc 1,
+   `== Résultat : 114 OK · 1 KO ==`, `DUREE s=1371`. Le seul KO est R-DOUTE-03, temporel (t_max 2,12 s pour un plafond
+   de 2 s, fonctionnel conforme), donc instable (charge). R-EVT-09 est vert (53 rejeux sous 4 shells) et
+   MUT-EVT-PROJET est tué : la preuve que le worker avait faite hors suite est confirmée dans la suite complète.
+5. **exec-09** (vf-coder, branche `gouvernance/p461-09-exec` depuis `40795ce8`).
+   - Commits : `d3d4ef3c` (compteur propre par agent_id sous verrou, `.planning/g4p-etat.log`), `b8f89649` (jamais
+     rejugé après hand-back, `stop_hook_active`), `f4fb543b` (cohérence du rejeu), SUMMARY `05c6fea2`.
+     Fast-forward.
+   - Toutes les suites du plan en code 0 et 0 KO. `duree-plafond` seul sur rejeu-gates (928 > 609) et role-hook (85 > 81),
+     classés instables.
+   - 8 mutants tués. `invariants` ecarts=0, marqueur 14/0.
+   - Repos des labs en fin de plan : 0 / 2 (`zsh`).
+   **`test-planning-hook-registered.sh` sur `05c6fea2`** : `114 OK · 1 KO`, rc 1, 1359 s. Le seul KO est R-DOUTE-03,
+   temporel (t_max 2,13 s pour un plafond de 2 s, fonctionnel conforme) : instable (charge), même constat qu'après le
+   plan 08.
+6. **exec-16** (vf-coder, branche `gouvernance/p461-16-exec` depuis `05c6fea2`).
+   - Commits : `49c194d7` (R-G4P-13, bords de l'état), `b3639295` (état protégé par G6, connu du recalcul, ignoré par
+     git), SUMMARY `9f180046`. Fast-forward.
+   - Aucune suite rouge de contenu. `duree-plafond` seul sur recalc-planning (261 > 198, parent 248), rejeu-gates
+     (824 > 609) et role-hook (122 > 81, parent 96) : instables.
+   - 7 mutants neufs tués. `invariants` ecarts=0, marqueur 16/0.
+   - Repos des labs en fin de plan : 0 / 2 (`zsh`).
+   **`test-planning-hook-registered.sh` sur `9f180046`** : `114 OK · 1 KO`, rc 1, 1294 s. Le seul KO est R-DOUTE-03,
+   temporel (t_max 2,39 s pour un plafond de 2 s, fonctionnel conforme) : instable, constat stable depuis le plan 08.
+7. **exec-10** (vf-coder, branche `gouvernance/p461-10-exec` depuis `9f180046`).
+   - Commits : `e9e447d2` (trace de la panne du cœur sur SubagentStop), `7242b516` (canary G4P-sequence), `f36141f2`
+     (limites et contrat de sortie), SUMMARY `822ff26a`. Fast-forward.
+   - Limites : (bs) réécrite (préalables levés), (ap) complétée, (by) et (bz) posées. **(ca) neuve, limite
+     P461-MGR-D-04** : le pré-filtre et la couche shell ne reconnaissent que le JSON compact. Le tuple est dans
+     LIMITES_REFERENCE.
+   - Suites nommées en code 0. Exception : rejeu-gates, `duree-plafond` seul en r1 (1461 s, charge jusqu'à 360) et en
+     r2 (775 s), classé instable. Sur autorisation du manager, le worker a arrêté son propre `imputer` (inutile pour
+     un `duree-plafond` seul).
+   - 4 mutants tués. `etat-reference` ecarts=0, `invariants` ecarts=0, marqueur 0.
+   - Repos des labs en fin de plan : 0 / 2 (`zsh`).

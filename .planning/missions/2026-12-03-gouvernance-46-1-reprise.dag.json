@@ -70,7 +70,7 @@
         "exec-07"
       ],
       "scope": [],
-      "status": "ready"
+      "status": "done"
     },
     {
       "id": "exec-09",
@@ -80,7 +80,7 @@
         "exec-08"
       ],
       "scope": [],
-      "status": "blocked"
+      "status": "done"
     },
     {
       "id": "exec-16",
@@ -90,7 +90,7 @@
         "exec-09"
       ],
       "scope": [],
-      "status": "blocked"
+      "status": "done"
     },
     {
       "id": "exec-10",
@@ -100,7 +100,7 @@
         "exec-16"
       ],
       "scope": [],
-      "status": "blocked"
+      "status": "done"
     },
     {
       "id": "revue-6",
@@ -110,7 +110,7 @@
         "exec-10"
       ],
       "scope": [],
-      "status": "blocked"
+      "status": "ready"
     },
     {
       "id": "audit-6",
@@ -120,7 +120,7 @@
         "exec-10"
       ],
       "scope": [],
-      "status": "blocked"
+      "status": "ready"
     },
     {
       "id": "nonreg-6",
@@ -130,7 +130,7 @@
         "exec-10"
       ],
       "scope": [],
-      "status": "blocked"
+      "status": "ready"
     },
     {
       "id": "exec-11",
