@@ -93,7 +93,14 @@ demarrer() { # demarrer <dossier-faux> <PATH> [VAR=val ...] -> PORT, TOK, PTOK ;
   local FK="$1" P="$2"; shift 2; stop_srv; [ -n "${NOCLEAR:-}" ] || rm -f "$FK"/call-*.json
   COCKPIT_LOG="$WORK/serve.out" cockpit_lancer "$LAB" PATH="$P" VF_FAKE_DIR="$FK" VF_COCKPIT_ENGINE_DIR="$MODDIR/skills/cockpit-moteur" VF_COCKPIT_SCRIPTS_DIR="$SCRIPTS" "$@" || echo "     (cockpit_lancer : le serveur de la suite n'a pas démarré, code $?)" >&2
   SRV="$VF_PID"; PORT="$VF_PORT"; TOK=$(H tok "$PORT" /); PTOK=$(H tok "$PORT" /project.html)
-  [ -n "${NOCLEAR:-}" ] || rm -f "$FK"/call-*.json # le --version du démarrage n'est pas une question
+  if [ -z "${NOCLEAR:-}" ]; then
+    # AUDC-AB1 : le serveur lit `claude --version` en asynchrone ; on attend (borné, 10 s) que cet appel soit tracé AVANT d'effacer, sinon il tombe après et passe pour une question
+    if [ -x "$FK/claude" ] && [ "${P#"$FK":}" != "$P" ]; then
+      local w=0; while [ "$w" -lt 100 ] && ! ls "$FK"/call-*.json > /dev/null 2>&1; do sleep 0.1; w=$((w+1)); done
+      ls "$FK"/call-*.json > /dev/null 2>&1 || echo "     ❌ le --version du démarrage n'a jamais été tracé dans $FK (10 s)" >&2
+    fi
+    rm -f "$FK"/call-*.json # le --version du démarrage n'est pas une question
+  fi
 }
 poser() { # poser <jeton> <question> [extra-json] -> $WORK/ev.jsonl
   printf '%s' "$2" > "$WORK/q.txt"; H body "$WORK/q.txt" "${3:-}" > "$WORK/body.json"; H ask "$PORT" "$1" "$WORK/body.json" "$WORK/ev.jsonl"
