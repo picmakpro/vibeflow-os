@@ -11,6 +11,20 @@ sous `plugin/<module>/`. Rappel : toute release = un tag git annoté `vX.Y.Z`
 release au-dessus de la première ligne qui commence par `## [` — une section « non releasé »
 entre crochets se retrouverait publiée SOUS la version suivante.*
 
+
+## [v2.77.0] — 2026-12-05
+
+**Minor** (module `cockpit` v1.4.0 → v1.5.0 : audit du cockpit et Phases 73 à 80 du jalon vibeflow-v2.0, retours du panel d'utilisateurs ; `conductor` v1.54.1 et `dev-orchestrator` v2.32.0 : fin de mandat des workers, nœud dans le mandat, plan de mission publié ; nouvelles capacités) :
+
+- **`cockpit` v1.5.0** :
+  - **Socle** (Phase 79) : une collecte, un flux, une route d'état ; **Phase 80** : finitions et méthode de recette.
+  - **Équipe** : la régie (Phase 73), l'équipe dans le temps — frise, fiche d'agent, coût (Phase 74) ; **traçabilité** au cockpit (Phase 76) ; **activité posée sur le code** (Phase 75, PR #254) ; Phase 77 : retraits.
+  - **Audit du cockpit, lots 0 et 0 bis** (2026-11-11) : correctifs de sécurité (confinement, lecteurs bornés) et de robustesse ; passe finale de durcissement avant la release (relecture adverse et passe de mutants, PR #257).
+  - **Retours du panel d'utilisateurs** (PU-G-001 à PU-G-204) et correctifs de recette (lots A, B, B2, C) ; sondes Chrome « mesurer une fois posé ».
+  - **Téléphone** : la page apparaît directement dans son état final (porte du premier rendu, PR #260) ; les scripts de la coquille se téléchargent en parallèle, avec un indicateur de chargement (PR #261).
+  - **Onglet Code** : les dépôts imbriqués que la racine ignore (dossier client avec `app/` en dépôt à part, sous-module) sont lus (PR #259) ; l'en-tête ne vise plus le « ⋯ » d'une autre page après un changement d'onglet (PR #258).
+- **Fin de mandat des workers** (issue #223) : doctrine du team-kernel, blocs dans 21 prompts d'agents, outil `worktree-procs.sh`, garde `test-fin-de-mandat.sh` (`conductor`, `dev-orchestrator`, `design-orchestrator` v1.5.18, `mobile-test-team` v1.4.10, `product-team-bundle` v1.1.2, `growth-bundle` v2.0.18, `content-bundle` v2.0.19, `business-pilot-bundle` v2.0.19).
+- **Lexique de craft UI** du dev-orchestrator (20 concepts) ; manifeste de `check-agents` relu le 2026-12-03 (PR #262).
 - **CI sélective** (ADR-078) : une PR ne joue que les suites des zones touchées (module, plus les suites qui citent un chemin touché) et les gates ; un fichier partagé ou hors carte joue tout ; le push sur `main` et le label `ci: complet` rejouent toute la découverte. 9 shards répartis d'après les durées mesurées (shard le plus chargé estimé à 25,2 min avant le découpage de `projet`, environ 17,7 min après, contre 54 min pour le shard 5 au run 42400570610) ; le job « Suites de tests (découverte non vide) » imprime les suites jouées et non jouées. Mutants du guard de verrou affinés par région : sur une PR qui touche `ci.yml`, ils ne se jouent que si le diff touche `GW_MODE`, `test-guard-driver-lock-ws` ou les jobs `tests-mutants` / `tests-shard` (`scripts/ci-mutants-perimetre.sh`) ; diff illisible, marqueurs absents ou push sur `main` : ils se jouent. Arbitrage Samuel, AskUserQuestion session principale, 2026-11-07, « Affiner par région ». Docs seules (`docs/`, `.planning/`, `.claude/agent-memory/`, `.md` à la racine) : les gates seuls ; un `.md` sous `plugin/` suit la règle module. Arbitrage Samuel, AskUserQuestion session principale, 2026-11-07, option (a) « Hors plugin/ seulement ».
 
 ## [v2.76.0] — 2026-11-06
