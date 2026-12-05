@@ -127,6 +127,7 @@ rg13_run() {
     echo "schema=$(G "$WORK/rg13-body" 'j.schema' 2>/dev/null)"; echo "liste=$(G "$WORK/rg13-body" 'j.ailleurs' 2>/dev/null)"; echo "rendue=$liste"; } > "$res"
   node "$AUX/rg13req.mjs" "$VF_PORT" POST /api/vf/ailleurs "$VF_JETON" | sed -n 1p | sed 's/^/post=/' >> "$res"
   node "$AUX/rg13req.mjs" "$VF_PORT" GET /api/vf/ailleurs | sed -n 1p | sed 's/^/sanstoken=/' >> "$res"
+  rg13_repos || echo "repos=non" >> "$res"
   avant_c="$(rg13_n "$RG13_MARK")"; avant_g="$(rg13_n "$RG13_GITLOG")"
   for i in 1 2 3 4 5 6 7 8 9 10; do rg13_get; done
   sleep 1
@@ -135,6 +136,18 @@ rg13_run() {
   echo "gitdehors=$(grep -v "^$RG13_LAB" "$RG13_GITLOG" | grep -c .)|$(grep -c "$RG13_POSTE" "$RG13_GITLOG")" >> "$res"
   cockpit_arreter
   return 0
+}
+# rg13_repos : attend que les deux journaux (faux claude, faux git) soient au repos — inchangés pendant 1 s (4 relevés espacés de 0,25 s), 15 s au plus. Constat
+# L5 (v2.77.0) : le serveur finit en arrière-plan, après la réponse de la première requête, ses lectures de démarrage et d'arbres (≈ 21 puis ≈ 3 appels git,
+# 25 ms l'un de l'autre) ; sans cette attente, la fenêtre de RG13.13 en attrapait la queue (1 à 4 lignes). Elle ne change pas ce qu'on compte DANS la fenêtre.
+rg13_repos() {
+  local n=0 stable=0 sig prev=""
+  while [ "$n" -lt 60 ] && [ "$stable" -lt 4 ]; do
+    sig="$(rg13_n "$RG13_MARK")/$(rg13_n "$RG13_GITLOG")"
+    if [ "$sig" = "$prev" ]; then stable=$((stable+1)); else stable=0; prev="$sig"; fi
+    sleep 0.25; n=$((n+1))
+  done
+  [ "$stable" -ge 4 ]
 }
 rg13_ch() { sed -n "s/^$2=//p" "$1" | head -1; }   # rg13_ch <fichier> <clé>
 
@@ -191,6 +204,7 @@ rg_RG13_route() {
   assert_eq "RG13.14 — témoin positif (au moins un git dans un arbre du lab) puis aucun git hors du lab ni dans un autre lab pendant tout le scénario" "$([ "$(rg13_ch "$r" gitlab)" -gt 0 ] 2>/dev/null && echo oui || echo non)|$(rg13_ch "$r" gitdehors)" "oui|0|0"
   rg13_mutant_serveur AILLEURS-GIT "un git lancé dans le dossier de la session" vf-cockpit-etat-officiel.mjs 's@const lab = nomDuLab(d, hd);@const lab = (execFile("git", ["-C", d, "status"], () => {}), nomDuLab(d, hd));@' gitdehors "0|0"
   rg13_mutant_serveur ROUTE-PAR-REQUETE "la route relance la lecture officielle" vf-cockpit-route-ailleurs.mjs 's@const l = ailleurs(os.homedir(), @const l = (import("./vf-cockpit-etat-officiel.mjs").then((m) => m.rafraichir({ home: os.homedir(), cwd: c.root })), ailleurs)(os.homedir(), @' dclaude 0
+  rg13_mutant_serveur ROUTE-GIT-PAR-REQUETE "la route lance un git (dans le lab) à chaque GET : compté dans la fenêtre des dix GET, malgré l'attente du repos" vf-cockpit-route-ailleurs.mjs 's@const l = ailleurs(os.homedir(), @const l = (import("node:child_process").then((k) => k.execFile("git", ["-C", c.root, "status"], () => {})), ailleurs)(os.homedir(), @' dgit 0
   rg13_mutant_serveur ROUTE-SANS-JETON "contrôle de jeton neutralisé (portail de serve.mjs et accès gardé)" serve.mjs 's@(!sameToken(given, token) && !VF?.jetonValide(given))@false@' sanstoken 403 's@if (!jetonValide(h\[entete\])) return { ok: false, code: 403 };@@'
   # constat d'audit 2 : une entrée à clé en trop (injectée dans l'état officiel d'une copie du module) ne sort pas ; seules des entrées { lab, n } sortent
   local x="$WORK/rg13-extra.res" got
