@@ -97,7 +97,7 @@ demarrer() { # demarrer <dossier-faux> <PATH> [VAR=val ...] -> PORT, TOK, PTOK ;
     # AUDC-AB1 : le serveur lit `claude --version` en asynchrone ; on attend (borné, 10 s) que cet appel soit tracé AVANT d'effacer, sinon il tombe après et passe pour une question
     if [ -x "$FK/claude" ] && [ "${P#"$FK":}" != "$P" ]; then
       local w=0; while [ "$w" -lt 100 ] && ! ls "$FK"/call-*.json > /dev/null 2>&1; do sleep 0.1; w=$((w+1)); done
-      ls "$FK"/call-*.json > /dev/null 2>&1 || echo "     ❌ le --version du démarrage n'a jamais été tracé dans $FK (10 s)" >&2
+      ls "$FK"/call-*.json > /dev/null 2>&1 || { echo "  ❌ FAIL — démarrage : le --version du démarrage n'a jamais été tracé dans $FK (attente bornée 10 s)"; FAIL=$((FAIL+1)); }
     fi
     rm -f "$FK"/call-*.json # le --version du démarrage n'est pas une question
   fi
