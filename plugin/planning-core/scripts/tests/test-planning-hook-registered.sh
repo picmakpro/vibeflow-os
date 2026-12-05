@@ -26,7 +26,9 @@
 #   R-EVT-02  lab adhérent, script présent : code 0 ; silence pour SubagentHandback, SubagentStop, FileChanged ; silence ou émission de D1
 #             sans refus (hookSpecificOutput, watchPaths) pour SessionStart et CwdChanged (46-07, P46-D-07)
 #   R-EVT-03  lab adhérent, script absent puis python absent : SubagentHandback refusé (un deny), les quatre autres événements
-#             muets ; aucun chemin absolu ni « no such file » / « can't open » dans un message
+#             muets sur stdout ; SubagentStop laisse UNE ligne de trace `gate=G4P ... raison=panne-du-coeur` au journal d'observation d'un lab
+#             adhérent (cwd OU CLAUDE_PROJECT_DIR absolu), jamais de blocage, jamais d'écriture pour un lab dev, un XDG_CACHE_HOME relatif
+#             (repli sur HOME absolu), ni à travers un lien (46.1-10, P461-D-04b) ; aucun chemin absolu ni « no such file » / « can't open »
 #   R-EVT-04  faute injectée dans un mode non outil : silence, code 0 (fail-open déclaré) ; en PreToolUse : deny
 #   R-EVT-05  `hook_event_name` absent = PreToolUse ; inconnu ou non chaîne = silence
 #   R-EVT-06  FileChanged : la racine se lit dans `file_path` de premier niveau, jamais dans `cwd`
@@ -41,7 +43,7 @@
 #             projet absent, vide ou relatif : court-circuit ; Write d'un lab dev, projet adhérent : court-circuit (aucune lecture du projet hors de ces deux entrées) ;
 #             chaque rejeu porte un `agent_id` propre au cas, au shell et à la commande comparée (jamais `agent-test`)
 #   Mutants : MUT-EVT-REPLI-HANDBACK, MUT-EVT-FAILOPEN, MUT-EVT-ADHESION, MUT-EVT-PREFILTRE, MUT-EVT-FILEPATH, MUT-EVT-EXIT2,
-#   MUT-EVT-EXIT2-STATIQUE, MUT-EVT-PROJET (la commande sans la clause du projet : R-EVT-09 (b) rougit), MUT-CMD01-* (hooks.json mutés), chacun avec sa trace assertion / attendu / obtenu.
+#   MUT-EVT-EXIT2-STATIQUE, MUT-EVT-PROJET (la commande sans la clause du projet : R-EVT-09 (b) rougit), MUT-EVT-PANNE-TRACE, MUT-EVT-PANNE-BLOQUE, MUT-EVT-PANNE-DEV (46.1-10 : trace de panne retirée, blocage, trace sans adhésion), MUT-CMD01-* (hooks.json mutés), chacun avec sa trace assertion / attendu / obtenu.
 #
 # Portable GNU/BSD (P45-D-16) : ni `stat -f/-c`, ni `sed -i`, ni `timeout`, ni `readlink -f` ;
 # comparaisons par `cmp -s` (jamais `diff`) ; tout le travail fin est fait par Python (PYBIN).
@@ -281,7 +283,7 @@ class Ctx:
         os.makedirs(os.path.join(w, "modeC"), exist_ok=True)
         pathd = os.path.join(w, "pathD")
         os.makedirs(pathd, exist_ok=True)
-        for nom in ("sh", "bash", "cat", "grep", "head", "mktemp", "rm", "env"):
+        for nom in ("sh", "bash", "cat", "grep", "head", "mktemp", "rm", "env", "date", "mkdir"):
             cible = shutil.which(nom)
             if cible and not os.path.lexists(os.path.join(pathd, nom)):
                 os.symlink(cible, os.path.join(pathd, nom))
@@ -1305,8 +1307,11 @@ def make_cmd_mutant(ctx, ident, motif, remplacement):
     return muté, None
 
 
-def rejouer_texte(ctx, texte, mode, brut, cwd):
+def rejouer_texte(ctx, texte, mode, brut, cwd, extra_env=None):
     t, extra = ctx.preparer(ctx.dossier_mode(mode), texte)
+    if extra_env:
+        extra = dict(extra)
+        extra.update(extra_env)
     return ctx.rejouer(t, brut, ctx.env_mode(mode, extra), cwd)
 
 
@@ -2280,15 +2285,49 @@ def controle_evt_02(ctx, adh):
     return (not fautes), ("; ".join(fautes) if fautes else "SubagentHandback, SubagentStop, FileChanged : silence ; SessionStart, CwdChanged : silence ou émission de D1 sans refus, code 0, dans un lab adhérent (commande complète et cœur livré)")
 
 
+RE_TRACE_PANNE = re.compile(r"^\S+  gate=G4P  lab=-  chemin=-  outil=SubagentStop  raison=panne-du-coeur$")
+
+
+def _journal_panne(racine_cache):
+    """Lignes du journal d'observation sous `<racine_cache>/vibeflow/gates-observation/observation.log` (liste vide si absent)."""
+    chemin = os.path.join(racine_cache, "vibeflow", "gates-observation", "observation.log")
+    try:
+        with open(chemin, encoding="utf-8", errors="replace") as fh:
+            return [l for l in fh.read().split("\n") if l]
+    except OSError:
+        return []
+
+
+def _trace_panne(ctx, texte, mode, brut, cwd, cache, extra_env, etiquette, attendu_lignes, fautes):
+    """Rejoue `brut` ; attendu : stdout vide, stderr vide, code 0 (P46-D-10a : jamais de blocage) et `attendu_lignes` lignes de plus au
+    journal du dossier de cache `cache`, chacune de la forme de la trace de panne ; les lignes d'avant sont conservées."""
+    avant = _journal_panne(cache)
+    rc, out, err, _ = rejouer_texte(ctx, texte, mode, brut, cwd, extra_env)
+    apres = _journal_panne(cache)
+    if not verdict_conforme(rc, out, err):
+        fautes.append("%s : stdout vide (P46-D-10a), code 0 — obtenu %s rc=%d out=%s err=%s" % (etiquette, verdict(rc, out), rc, court(out), court(err)))
+    nouvelles = apres[len(avant):]
+    if apres[:len(avant)] != avant or len(nouvelles) != attendu_lignes:
+        fautes.append("%s : %s ligne panne-du-coeur de plus (attendu) — obtenu %d, journal avant %d ligne(s) après %d"
+                      % (etiquette, "une" if attendu_lignes else "aucune", len(nouvelles), len(avant), len(apres)))
+    elif attendu_lignes and not all(RE_TRACE_PANNE.match(l) for l in nouvelles):
+        fautes.append("%s : ligne `<horodatage>  gate=G4P  lab=-  chemin=-  outil=SubagentStop  raison=panne-du-coeur` (attendu) — obtenu %r" % (etiquette, nouvelles[0][:160]))
+
+
 def controle_evt_03(ctx, texte, adh, dev):
     """Lab adhérent, script absent (mode C) puis python absent (mode D) : SubagentHandback d'un sous-agent quelconque (juge compris, sans
-    dériver le rôle) → UN deny dont la raison dit « hook central indisponible », nomme le rapport du sous-agent et la réparation ; les
-    quatre autres événements → stdout vide, code 0 ; lab dev → silence. Aucun message ne porte de chemin absolu, ni « no such file » /
-    « can't open »."""
+    dériver le rôle) → UN deny dont la raison dit « hook central indisponible », nomme le rapport du sous-agent et la réparation, et aucune ligne
+    au journal ; SessionStart, CwdChanged, FileChanged → stdout vide, code 0 ; SubagentStop (46.1-10, P461-D-04b) → stdout vide, code 0
+    (jamais un blocage, P46-D-10a) et UNE ligne de trace `panne-du-coeur` au journal d'observation (cwd adhérent, OU cwd dev avec
+    CLAUDE_PROJECT_DIR adhérent absolu), aucune pour un lab dev, un XDG_CACHE_HOME relatif sans HOME absolu, ni à travers un lien (fichier ou
+    dossier) ; lab dev → silence. Aucun message ne porte de chemin absolu, ni « no such file » / « can't open »."""
     fautes = []
     for mode in ("C", "D"):
+        cache = ctx.unique("cache-evt03-%s" % mode)
+        os.makedirs(cache)
+        env_cache = {"XDG_CACHE_HOME": cache}
         for agent in ("agent-test", "vf-judge"):
-            rc, out, err, _ = rejouer_texte(ctx, texte, mode, payload_evt("SubagentHandback", adh, agent_type=agent), adh)
+            rc, out, err, _ = rejouer_texte(ctx, texte, mode, payload_evt("SubagentHandback", adh, agent_type=agent), adh, env_cache)
             raison = raison_deny(rc, out, err)
             etiquette = "mode %s, SubagentHandback de %s" % (mode, agent)
             if raison is None:
@@ -2301,16 +2340,77 @@ def controle_evt_03(ctx, texte, adh, dev):
             absolu = chemin_absolu_dans(raison)
             if interdit or absolu or adh in raison:
                 fautes.append("%s : ni chemin absolu ni %s (attendu) — obtenu %r" % (etiquette, FRAGMENTS_INTERDITS, absolu or interdit or raison[:120]))
-        rc, out, err, _ = rejouer_texte(ctx, texte, mode, payload_evt("SubagentHandback", dev), dev)
+        if _journal_panne(cache):
+            fautes.append("mode %s, SubagentHandback : aucune ligne au journal (attendu) — obtenu %d" % (mode, len(_journal_panne(cache))))
+        rc, out, err, _ = rejouer_texte(ctx, texte, mode, payload_evt("SubagentHandback", dev), dev, env_cache)
         if not verdict_conforme(rc, out, err):
             fautes.append("mode %s, SubagentHandback sous un lab dev : silence (attendu) — obtenu rc=%d out=%s" % (mode, rc, court(out)))
         for evt in EVT_NON_OUTIL:
-            rc, out, err, _ = rejouer_texte(ctx, texte, mode, payload_evt(evt, adh, adh + "/.planning/STATE.md"), adh)
+            if evt == "SubagentStop":
+                continue
+            rc, out, err, _ = rejouer_texte(ctx, texte, mode, payload_evt(evt, adh, adh + "/.planning/STATE.md"), adh, env_cache)
             if not verdict_conforme(rc, out, err):
                 fautes.append("mode %s, %s : stdout 0 octet, code 0 (fail-open, attendu) — obtenu rc=%d out=%s err=%s" % (mode, evt, rc, court(out), court(err)))
+        if _journal_panne(cache):
+            fautes.append("mode %s, SessionStart/CwdChanged/FileChanged : aucune ligne au journal (attendu) — obtenu %d" % (mode, len(_journal_panne(cache))))
+        # --- SubagentStop : la trace de panne du cœur (P461-D-04b)
+        pre = os.path.join(cache, "vibeflow", "gates-observation")
+        os.makedirs(pre)
+        temoin = "2026-01-01T00:00:00+00:00  gate=EVT  lab=-  chemin=-  outil=SubagentHandback  raison=temoin"
+        ecrire(os.path.join(pre, "observation.log"), temoin + "\n")   # ligne préexistante : conservée, la trace s'ajoute
+        _trace_panne(ctx, texte, mode, payload_evt("SubagentStop", adh), adh, cache, env_cache, "mode %s, SubagentStop, cwd adhérent" % mode, 1, fautes)
+        if _journal_panne(cache)[:1] != [temoin]:
+            fautes.append("mode %s, SubagentStop : la ligne préexistante du journal est conservée en tête (attendu) — obtenu %s" % (mode, _journal_panne(cache)[:2]))
+        if TOKEN in ctx.cmd:
+            cache_p = ctx.unique("cache-evt03p-%s" % mode)
+            os.makedirs(cache_p)
+            _trace_panne(ctx, texte, mode, payload_evt("SubagentStop", dev), dev, cache_p, {"XDG_CACHE_HOME": cache_p, "CLAUDE_PROJECT_DIR": adh},
+                         "mode %s, SubagentStop, cwd dev et CLAUDE_PROJECT_DIR adhérent" % mode, 1, fautes)
+        else:
+            print("NOTE R-EVT-03 forme posée dans un lab : la commande dépend de CLAUDE_PROJECT_DIR pour trouver le script — le cas « cwd dev, projet adhérent » n'est pas rejoué (jamais un vert)")
+        cache_d = ctx.unique("cache-evt03d-%s" % mode)
+        os.makedirs(cache_d)
+        _trace_panne(ctx, texte, mode, payload_evt("SubagentStop", dev), dev, cache_d, {"XDG_CACHE_HOME": cache_d}, "mode %s, SubagentStop, lab dev (cwd et projet)" % mode, 0, fautes)
+        if os.listdir(cache_d):
+            fautes.append("mode %s, SubagentStop, lab dev : aucun fichier ni dossier créé (attendu) — obtenu %s" % (mode, os.listdir(cache_d)))
+        # XDG_CACHE_HOME relatif, HOME absolu : la trace va sous <HOME>/.cache/ (rien sous le dossier courant)
+        home_r = ctx.unique("home-evt03r-%s" % mode)
+        os.makedirs(home_r)
+        _trace_panne(ctx, texte, mode, payload_evt("SubagentStop", adh), adh, os.path.join(home_r, ".cache"), {"XDG_CACHE_HOME": "xdg-relatif", "HOME": home_r},
+                     "mode %s, SubagentStop, XDG_CACHE_HOME relatif et HOME absolu" % mode, 1, fautes)
+        if os.path.lexists(os.path.join(adh, "xdg-relatif")):
+            fautes.append("mode %s, SubagentStop, XDG_CACHE_HOME relatif : rien écrit sous le dossier courant (attendu) — `xdg-relatif` créé dans le lab" % mode)
+        # aucun des deux absolu : aucune ligne, rien créé sous le dossier courant
+        _trace_panne(ctx, texte, mode, payload_evt("SubagentStop", adh), adh, os.path.join(adh, "home-relatif", ".cache"), {"XDG_CACHE_HOME": "xdg-relatif-2", "HOME": "home-relatif"},
+                     "mode %s, SubagentStop, XDG_CACHE_HOME et HOME relatifs" % mode, 0, fautes)
+        for nom in ("xdg-relatif-2", "home-relatif"):
+            if os.path.lexists(os.path.join(adh, nom)):
+                fautes.append("mode %s, SubagentStop, XDG_CACHE_HOME et HOME relatifs : rien créé sous le dossier courant (attendu) — `%s` créé dans le lab" % (mode, nom))
+        # journal remplacé par un lien (le fichier, puis chacun des deux dossiers) : rien écrit à travers, code 0, stdout vide
+        for forme in ("fichier", "dossier-gates", "dossier-vibeflow"):
+            cache_l = ctx.unique("cache-evt03l-%s-%s" % (mode, forme))
+            cible = ctx.unique("cible-evt03l-%s-%s" % (mode, forme))
+            os.makedirs(cache_l)
+            os.makedirs(cible)
+            if forme == "fichier":
+                os.makedirs(os.path.join(cache_l, "vibeflow", "gates-observation"))
+                victime = os.path.join(cible, "victime.log")
+                ecrire(victime, "")
+                os.symlink(victime, os.path.join(cache_l, "vibeflow", "gates-observation", "observation.log"))
+            elif forme == "dossier-gates":
+                os.makedirs(os.path.join(cache_l, "vibeflow"))
+                os.symlink(cible, os.path.join(cache_l, "vibeflow", "gates-observation"))
+            else:
+                os.symlink(cible, os.path.join(cache_l, "vibeflow"))
+            rc, out, err, _ = rejouer_texte(ctx, texte, mode, payload_evt("SubagentStop", adh), adh, {"XDG_CACHE_HOME": cache_l})
+            ecrit = [os.path.join(r, f) for r, _d, fs in os.walk(cible) for f in fs if os.path.getsize(os.path.join(r, f)) > 0]
+            if not verdict_conforme(rc, out, err) or ecrit:
+                fautes.append("mode %s, SubagentStop, %s remplacé par un lien : rien écrit à travers, stdout vide, code 0 (attendu) — obtenu rc=%d out=%s écrit=%d fichier(s)"
+                              % (mode, forme, rc, court(out), len(ecrit)))
     return (not fautes), ("; ".join(fautes) if fautes else
-                          "scripts absent puis python absent : SubagentHandback refusé par UN deny (« hook central indisponible », rapport du sous-agent, /vf-update ; juge compris, rôle non dérivé), "
-                          "SubagentStop, SessionStart, CwdChanged, FileChanged muets, lab dev en silence, aucun chemin absolu ni « no such file » / « can't open »")
+                          "scripts absent puis python absent : SubagentHandback refusé par UN deny (« hook central indisponible », rapport du sous-agent, /vf-update ; juge compris, rôle non dérivé ; aucune ligne au journal), "
+                          "SessionStart, CwdChanged, FileChanged muets, SubagentStop muet sur stdout avec UNE ligne `panne-du-coeur` (cwd adhérent, projet adhérent ; aucune pour un lab dev, "
+                          "XDG relatif sans HOME absolu, lien sur le fichier ou un dossier ; XDG relatif et HOME absolu : sous HOME), lab dev en silence, aucun chemin absolu ni « no such file » / « can't open »")
 
 
 def controle_evt_04(ctx, adh, source=None):
@@ -2636,13 +2736,30 @@ def sec_evenements(ctx):
     ok("R-EVT-02 " + o2[1]) if o2[0] else ko("R-EVT-02", "lab adhérent, script présent : silence pour les cinq entrées", "conforme", o2[1])
     # --- R-EVT-03 (+ repli retiré)
     o3 = controle_evt_03(ctx, ctx.cmd, adh, dev)
-    ok("R-EVT-03 " + o3[1]) if o3[0] else ko("R-EVT-03", "mode dégradé : SubagentHandback refusé, les quatre autres événements muets", "conforme", o3[1])
+    ok("R-EVT-03 " + o3[1]) if o3[0] else ko("R-EVT-03", "mode dégradé : SubagentHandback refusé, muets sur stdout ; SubagentStop laisse une ligne de trace dans un lab adhérent", "conforme", o3[1])
     o3_np = controle_evt_03(ctx, ctx.cmd_np, adh, dev)
     muté, raison = make_cmd_mutant(ctx, "EVT-REPLI", "|*'\"tool_name\":\"SubagentHandback\"'*|*'\"tool_name\":\"Agent\"'*", "|*'\"tool_name\":\"Agent\"'*")
     if muté is None:
         komut("EVT-REPLI-HANDBACK", "texte muté distinct de l'original et sh -n réussit", "mutant valide", raison)
     else:
         mutant_controle("EVT-REPLI-HANDBACK", o3_np, controle_evt_03(ctx, muté, adh, dev), "R-EVT-03 (alternative SubagentHandback retirée du `case` de repli)")
+    # MUT-EVT-PANNE-* (46.1-10, P461-D-04b) : la trace de panne du cœur — retirée, transformée en blocage, écrite sans test d'adhésion
+    # MUT-EVT-PANNE-TRACE : la ligne de trace n'est plus écrite (R-EVT-03 attend une ligne panne-du-coeur)
+    # MUT-EVT-PANNE-BLOQUE : le repli émet `decision: block` pour SubagentStop (R-EVT-03 attend un stdout vide, P46-D-10a)
+    # MUT-EVT-PANNE-DEV : la trace est écrite sans test d'adhésion (R-EVT-03 attend aucune ligne pour un lab dev)
+    for ident, motif, remplacement, nom in (
+        ("EVT-PANNE-TRACE", "{ printf '%s  gate=G4P", "{ : '%s  gate=G4P", "R-EVT-03 « une ligne panne-du-coeur » (la trace retirée : la commande n'écrit rien)"),
+        ("EVT-PANNE-BLOQUE", "raison=panne-du-coeur\\n' \"$_jt\" >> \"$_jf\"; } 2>/dev/null || true; fi; fi; fi\nexit 0 ;;",
+         "raison=panne-du-coeur\\n' \"$_jt\" >> \"$_jf\"; } 2>/dev/null || true; fi; fi; fi\nprintf '%s\\n' '{\"decision\":\"block\",\"reason\":\"x\"}'; exit 0 ;;",
+         "R-EVT-03 « stdout vide (P46-D-10a) » (le repli émet `decision: block` pour SubagentStop)"),
+        ("EVT-PANNE-DEV", "[ \"$D\" -eq 0 ] || [ \"$G\" = 1 ] || exit 0\n",
+         "[ \"$D\" -eq 0 ] || [ \"$G\" = 1 ] || case $I in *'\"hook_event_name\":\"SubagentStop\"'*) ;; *) exit 0 ;; esac\n", "R-EVT-03 « lab dev : aucune ligne » (trace écrite sans test d'adhésion)"),
+    ):
+        m_p, raison_p = make_cmd_mutant(ctx, ident, motif, remplacement)
+        if m_p is None:
+            komut(ident, "texte muté distinct de l'original et sh -n réussit", "mutant valide", raison_p)
+        else:
+            mutant_controle(ident, o3_np, controle_evt_03(ctx, m_p, adh, dev), nom)
     # --- R-EVT-04 (+ fail-open transformé en deny)
     o4 = controle_evt_04(ctx, adh)
     ok("R-EVT-04 " + o4[1]) if o4[0] else ko("R-EVT-04", "faute dans un mode non outil : silence, code 0 ; en PreToolUse : deny", "conforme", o4[1])

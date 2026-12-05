@@ -177,7 +177,7 @@ vf_pre() { _pa=; _pb=0; case $I in *"$_pn"*|*'\u00'[2-7]*) return 1 ;; esac; _pm
 vf_pre && exit 0
 if [ -f "$S" ]; then O=$(printf '%s' "$I" | bash "$S"); R=$?; fi
 if [ "$R" -eq 0 ]; then [ -z "$O" ] || printf '%s\n' "$O"; exit 0; fi
-case $I in *'"tool_name":"Write"'*|*'"tool_name":"Edit"'*|*'"tool_name":"NotebookEdit"'*|*'"tool_name":"SubagentHandback"'*|*'"tool_name":"Agent"'*|*'"tool_name":"Task"'*) ;; *) exit 0 ;; esac
+case $I in *'"tool_name":"Write"'*|*'"tool_name":"Edit"'*|*'"tool_name":"NotebookEdit"'*|*'"tool_name":"SubagentHandback"'*|*'"tool_name":"Agent"'*|*'"tool_name":"Task"'*) ;; *'"hook_event_name":"SubagentStop"'*) ;; *) exit 0 ;; esac
 NL='
 '; TB=$(printf '\t')
 vf_get() { B=0; _m=$(printf '%s' "$I" | LC_ALL=C grep -a -o -E '"'"$1"'"[[:space:]]*:[[:space:]]*"([^"\\]|\\.)*"' | head -n 1); [ -n "$_m" ] || return 1; if [ "${#_m}" -gt 4096 ]; then B=1; V=; X=0; printf '%s' "$_m" | LC_ALL=C grep -a -q -i -E '[.](planning|claude)|[\\]' && G=1; return 0; fi; _m=${_m#*:}; while :; do case $_m in ' '*|"$TB"*) _m=${_m#?} ;; *) break ;; esac; done; _m=${_m#\"}; V=""; X=1; while :; do _s=${_m%%[\"\\]*}; V=$V$_s; _m=${_m#"$_s"}; case $_m in '') X=0; return 0 ;; \"*) return 0 ;; \\\"*) V=$V\" ;; \\\\*) V=$V\\ ;; \\/*) V=$V/ ;; \\n*) V=$V$NL ;; \\t*) V=$V$TB ;; *) X=0; return 0 ;; esac; _m=${_m#??}; done; }
@@ -186,7 +186,12 @@ vf_cl() { _w=$1/; case $_w in */[.][Cc][Ll][Aa][Uu][Dd][Ee]/*) _w=${_w##*/[.][Cc
 vf_tight() { _d=$1; case $_d in /*) ;; *) return 1 ;; esac; vf_norm "$_d"; _d=$_r; while :; do if [ -d "$_d" ]; then break; fi; [ "$_d" = / ] && return 1; _q=${_d%/*}; [ -z "$_q" ] && _q=/; [ "$_q" = "$_d" ] && return 1; _d=$_q; done; while :; do case $_d/ in */[.][Pp][Ll][Aa][Nn][Nn][Ii][Nn][Gg]/*) ;; *) if ! vf_cl "$_d" && [ -d "$_d/.planning" ]; then [ -f "$_d/.planning/config.json" ] && LC_ALL=C grep -a -q -E '"planning_version"[[:space:]]*:[[:space:]]*"cycles-v1"' "$_d/.planning/config.json" 2>/dev/null; return $?; fi ;; esac; [ "$_d" = / ] && return 1; _q=${_d%/*}; [ -z "$_q" ] && _q=/; [ "$_q" = "$_d" ] && return 1; _d=$_q; done; }
 D=1; B=0; G=0; for K in file_path notebook_path; do if vf_get "$K"; then if [ "$B" = 1 ]; then K=long; break; fi; P=$V; PX=$X; case $P in /*) ;; '~'|'~/'*) _h=${HOME%/}; case $_h in /*) P=$_h${P#'~'} ;; *) PX=0 ;; esac ;; '~'*) PX=0 ;; *) if vf_get cwd && [ "$B" = 0 ]; then P=$V/$P; else P=$(pwd -P)/$P; fi ;; esac; if vf_tight "$P"; then D=0; elif [ "$PX" = 0 ]; then D=0; fi; K=done; break; fi; done
 if [ "$K" = long ]; then if vf_get cwd && [ "$B" = 0 ]; then vf_tight "$V" && D=0; else vf_tight "$(pwd -P)" && D=0; fi; elif [ "$K" != done ]; then if vf_get cwd && [ "$B" = 0 ]; then vf_tight "$V" && D=0; else vf_tight "$(pwd -P)" && D=0; fi; fi
+case $I in *'"hook_event_name":"SubagentStop"'*) case ${CLAUDE_PROJECT_DIR:-} in /*) vf_tight "$CLAUDE_PROJECT_DIR" && D=0 ;; esac ;; esac
 [ "$D" -eq 0 ] || [ "$G" = 1 ] || exit 0
+case $I in *'"hook_event_name":"SubagentStop"'*)
+umask 077; _jb=; case ${XDG_CACHE_HOME:-} in /*) _jb=$XDG_CACHE_HOME ;; *) case ${HOME:-} in /*) _jb=${HOME%/}/.cache ;; esac ;; esac
+if [ -n "$_jb" ]; then _jb=${_jb%/}/vibeflow; _jd=$_jb/gates-observation; _jf=$_jd/observation.log; if [ ! -L "$_jb" ] && [ ! -L "$_jd" ] && [ ! -L "$_jf" ]; then mkdir -p "$_jd" 2>/dev/null || true; if [ ! -L "$_jb" ] && [ ! -L "$_jd" ] && [ ! -L "$_jf" ] && { [ ! -e "$_jf" ] || [ -f "$_jf" ]; }; then _jt=$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null) || _jt=-; { printf '%s  gate=G4P  lab=-  chemin=-  outil=SubagentStop  raison=panne-du-coeur\n' "$_jt" >> "$_jf"; } 2>/dev/null || true; fi; fi; fi
+exit 0 ;; esac
 W='dans un lab adherent cycles-v1 : ecritures par outil refusees'
 case $I in *'"tool_name":"SubagentHandback"'*) W='dans un lab adherent cycles-v1 : le rapport du sous-agent (SubagentHandback) est refuse tant que le hook central est indisponible' ;; esac
 if [ "$K" = long ]; then W='doute d adhesion du lab (chemin trop long pour etre analyse) : ecritures par outil refusees par precaution'; fi
