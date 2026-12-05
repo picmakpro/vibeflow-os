@@ -33,6 +33,12 @@ Demande de Samuel (relayée par le brief de la session principale, 2026-11-18) :
   `chrome-premier-rendu.mjs`) : au moins 8 requêtes `/_vf/` en vol, aucun script demandé deux fois hors `vendor/elk.bundled.js`, aucun
   refus de CSP, porte ouverte en moins de 5 s, indicateur vu et retiré ; rouge sur la base (5 sur 8).
 
+### Dépôts imbriqués dans l'onglet Code
+Correctif, sans bump de version. Un lab dont le code vit dans un dépôt imbriqué que la racine ignore (dossier client avec `app/` en dépôt à part, sous-module) ne montrait pas ce code : la découverte du moteur s'arrêtait au premier `.git`.
+- **Moteur** (`lib/common.mjs`, `scan.mjs`) : la découverte descend encore dans un dépôt pour y trouver les dépôts imbriqués, avec les mêmes exclusions (dossiers ignorés, liens, profondeur, dépôt dont les métadonnées sortent du lab) ; rien n'est collecté en vrac sous un dépôt, donc ce qu'il ignore (`.env`, builds) reste hors de la carte ; dans la liste du parent, l'entrée du dépôt imbriqué et ses chemins sont écartés, chaque fichier n'a qu'un dépôt.
+- **Carte brute** (`vf-cockpit-code.mjs`) : un dépôt imbriqué (sous un autre dépôt du lab ; des dépôts côte à côte sous un dossier sans git gardent leur carte de dossier, C8.9) reçoit sa carte, une carte par dossier de premier niveau, et une carte par espace de travail dans un dossier qui en porte au moins deux (sous-dossiers à manifeste : `package.json`, `pyproject.toml`…).
+- **Suite** : `test-cockpit-onglet-code.sh` C8 (rouge sans le correctif du moteur : C8.1, C8.2, C8.6 ; C8.9 garde la forme côte à côte) ; cliquet des colonnes abaissé de 5 à 3 pour `vf-cockpit-code.mjs`.
+
 ### Passe finale avant v2.77.0
 Correctifs de durcissement et de couverture, par classe ; aucun bump de version (gel des publications). Les six modules aux agents modifiés ont leur entrée de CHANGELOG (bump patch), le conductor la sienne (message d'usage de `--all`).
 - **Lecteurs de texte du lab** : les lecteurs qui parcouraient un texte du lab en temps non borné sont rendus linéaires ; suite `test-cockpit-texte-lineaire.sh` (sonde générative de linéarité).
