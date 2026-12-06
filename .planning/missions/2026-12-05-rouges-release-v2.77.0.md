@@ -31,6 +31,8 @@ prise en session principale le 2026-12-05.
 Mineurs corrigés : bornes qui échouent en nommant leur cause (L3, L5), WORK (L6), focus revérifié au geste (PR2.6),
 témoin permanent du correctif produit (PR2.6e). Mineurs consignés au BACKLOG : arrondi et étroitesse du mutant X3,
 translation d'ensemble non attribuée, motif `mktemp` des suites sœurs, `a51-rejeu.mjs`, `ident()`.
+Portée exacte : les correctifs de mineurs `8b13a45b0`, `9a109722e`, `248749a59`, `9ce9d1fef` et le témoin `db3d9db0a`
+ont été prouvés par mutant et rejeu, sans nouvelle passe de revue.
 
 ## Rejeu calme (poste macOS, charge 3-6)
 - Passe 1 (`d214931e7`) : job `gates` complet vert (étapes 21 et 24 rouges attendues : push vers main simulé, tag absent) ;
@@ -40,10 +42,16 @@ translation d'ensemble non attribuée, motif `mktemp` des suites sœurs, `a51-re
   tracabilite-panneaux 60, onglets 36, equipe 211, equipe-etats, lancer-suivi 57, who 156 : tous rc=0 ;
   job `gates` complet vert (mêmes deux rouges attendus).
 - `test-dev-orchestrator.sh` avec le moteur 1.24.0 : 490 OK / 0 KO (T28-C, T28-F OK).
+- Passe 4 (`daf1690ad`), non-régression du correctif produit : les 28 autres suites cockpit qui exercent Échap
+  (directement ou par leur sonde) : 28/28 rc=0, 2025 assertions, 0 échec ; job `gates` 01-20 et 23 rc=0,
+  21 (push simulé) rc=0 rattaché à la PR #226, 24 rc=1 attendu (tag absent).
 
 ## Limites
 - Preuve locale (macOS, bash 3.2) ; la CI Linux reste à faire avant le merge (4 checks requis).
 - Rouge d'origine PR2.6b jamais reproduit au naturel ; cause établie par injection de la signature exacte.
+  La preuve du correctif est PR2.6e (rouge sur l'ancien seuil) ; le 15/15 n'est qu'une non-régression
+  (à 1/15 de base, 15 verts arrivent par hasard environ une fois sur trois).
+- La copie des modules posée au scope compte pour la recette est en retard sur la branche (fichier cockpit livré modifié).
 - Snapshot de budget de mission non posé (dépôt partitionné, mission hors compartiment).
 
 ## Preuves E6
@@ -53,6 +61,7 @@ translation d'ensemble non attribuée, motif `mktemp` des suites sœurs, `a51-re
 {"verdict":"gate:machine-paths","commande":"bash scripts/check-machine-paths.sh","exit_code":0,"sha":"993072822"},
 {"verdict":"suite:panneau-retour x15","commande":"GW_MODE=sans-mutants bash plugin/cockpit/scripts/tests/test-cockpit-panneau-retour.sh </dev/null","exit_code":0,"sha":"993072822"},
 {"verdict":"suite:dev-orchestrator (gsd-core 1.24.0)","commande":"VF_GSD_CORE_LIB=<prefix>/node_modules/@opengsd/gsd-core/gsd-core/bin/lib bash plugin/dev-orchestrator/scripts/tests/test-dev-orchestrator.sh","exit_code":0,"sha":"d214931e7"},
+{"verdict":"suites:28 suites cockpit Echap","commande":"GW_MODE=sans-mutants bash plugin/cockpit/scripts/tests/test-cockpit-<nom>.sh </dev/null","exit_code":0,"sha":"daf1690ad"},
 {"verdict":"ci-pr","commande":"à venir","exit_code":null,"sha":null}
 ]}
 ```
