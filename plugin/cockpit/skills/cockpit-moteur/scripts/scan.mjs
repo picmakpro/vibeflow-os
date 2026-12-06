@@ -14,6 +14,7 @@ import { extract, callableCallsVia } from './lib/extract.mjs';
 import { findIssues } from './lib/health.mjs';
 import { findScreens } from './lib/screens.mjs';
 import { createResolver } from './lib/resolve.mjs';
+import { cheminPhysique } from './lib/vf-git-sortant.mjs';
 import { resolveRoutes, matchCalls } from './lib/routes.mjs';
 
 const args = parseArgs(process.argv.slice(2));
@@ -45,6 +46,10 @@ const inMap = (p) => {
 };
 const ignoredByDir = (p) => p.split('/').some((seg) => HARD_IGNORE_DIRS.has(seg)) || inMap(p);
 
+// vibeflow (dépôts imbriqués) : un dépôt imbriqué est lu par sa propre liste ; dans celle de son parent, son entrée (dossier non suivi
+// « app/ » ou lien de sous-module « app ») et tout chemin sous lui sont écartés, chaque fichier n'a qu'un dépôt
+const sousImbrique = (r, p) => p.endsWith('/') || found.repos.some(({ path: d }) => d !== '.' && d !== r.path
+  && (r.path === '.' || d.startsWith(r.path + '/')) && (p === d || p.startsWith(d + '/')));
 for (const r of found.repos) {
   const listed = gitFiles(r.abs);
   const info = gitInfo(r.abs);
@@ -52,7 +57,7 @@ for (const r of found.repos) {
   let count = 0;
   for (const f of listed || []) {
     const p = prefix + f;
-    if (seen.has(p) || ignoredByDir(p)) continue;
+    if (seen.has(p) || ignoredByDir(p) || sousImbrique(r, p)) continue;
     seen.add(p);
     fileList.push({ path: p, repo: r.path });
     count++;
@@ -63,9 +68,24 @@ for (const p of found.loose) if (!seen.has(p) && !inMap(p)) { seen.add(p); fileL
 
 // ---------- 2. classify, read, extract ----------
 const files = [];
+const rootReal = cheminPhysique(root);
+if (rootReal === null) { console.error('scan: racine illisible ou introuvable'); process.exit(1); }
+// vibeflow AUDC-A-02, D-M15, L5m-01 : un chemin de la liste n'est lu que si TOUS ses composants se résolvent physiquement sous la racine réelle (ni `..`,
+// ni chemin absolu, ni ancêtre lié qui sort) ; s'il passe par un lien (lui-même ou un ancêtre), sa cible doit être un fichier retenu par la marche
+// (liste git ou marche : ni dossier git, ni sortie du cockpit, ni fichier ignoré)
+function lisibleDansLab(p) {
+  if (p === '' || p.includes('\0') || path.isAbsolute(p) || p.split('/').some((s) => s === '' || s === '.' || s === '..')) return false;
+  const attendu = rootReal + path.sep + p.split('/').join(path.sep);
+  const r = cheminPhysique(attendu);
+  if (r === null || !r.startsWith(rootReal + path.sep)) return false;
+  // la liste git est en NFC (core.precomposeunicode) alors que le disque peut garder le nom en NFD : on compare en NFC des deux côtés
+  const a = attendu.normalize('NFC'), n = r.normalize('NFC'); const rn = rootReal + path.sep + path.relative(rootReal, r).normalize('NFC');
+  return n === a || n.toLowerCase() === a.toLowerCase() || seen.has(toPosix(path.relative(rootReal, rn)));
+}
 for (const { path: p, repo } of fileList) {
   const abs = path.join(root, p);
   let st;
+  if (!lisibleDansLab(p)) continue;
   try { st = fs.statSync(abs); } catch { continue; }
   if (!st.isFile()) continue;
   const { category, lang } = classify(p, st.size);
