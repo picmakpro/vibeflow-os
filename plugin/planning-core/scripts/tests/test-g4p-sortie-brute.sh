@@ -773,7 +773,7 @@ def controle_g4p_09(ctx, script):
     agents["zz-tronque"] = agent_juge("tronque")
     cas_g4p(ctx, d, fautes, "jumeau tronque (101 fichiers, la définition lue : juge)", fabriquer_lab(ctx, "g4p-09-tronque-jumeau", agents=agents), "tronque", "silence")
     lab = fabriquer_lab(ctx, "g4p-09-budget", agents={"budget-juge": agent_juge("budget")})
-    d_bas = copie_remplacee(ctx, d, "BORNE_OCTETS_G4P = BORNE_OCTETS_INDEX\n", "BORNE_OCTETS_G4P = 1\n", "budget-bas")
+    d_bas = copie_remplacee(ctx, d, "BORNE_OCTETS_G4P = BORNE_LECTURE_DEFINITION\n", "BORNE_OCTETS_G4P = 1\n", "budget-bas")
     cas_g4p(ctx, d_bas, fautes, "budget (budget d'octets épuisé : copie à budget abaissé)", lab, "budget", "juge")
     cas_g4p(ctx, d, fautes, "jumeau budget (budget normal, le même juge)", lab, "budget", "silence")
     lab = fabriquer_lab(ctx, "g4p-09-sous", agents={"juge-racine": agent_juge("leurre-sous"), "sous/x": agent_worker("leurre-sous")})
@@ -1832,20 +1832,24 @@ def controle_g4p_19(ctx, script):
                           "dossier de 1500 entrées non `.md` : jugé aux deux événements, 1001 noms lus au plus (jamais 1500) ; jumeau de 300 entrées : lu en entier (302 noms), silence")
 
 
-# --- R-G4P-20 : point fixe du travail de la descente (46.1-fix-6 passe 3, P461-MGR-D-09) -----------------------------------------------------------------
-# Le travail TOTAL de la descente de G4′ (noms lus par scandir + lstat) est borné par une constante GLOBALE, indépendante de la forme du lab. La preuve est
-# GÉNÉRATIVE : une grille de formes (dossiers × largeur × profondeur, mélange de `.md` et de non-`.md`, `.claude/agents` en lien) rejouée sur une copie du hook
-# INSTRUMENTÉE (les noms lus et les lstat sont comptés dans deux fichiers, jamais une durée) ; pour CHAQUE forme : le compte reste sous la borne globale et le
-# verdict est « jugé » dès que la forme dépasse un budget.
+# --- R-G4P-20 à R-G4P-22 : point fixe du travail avant décision (46.1-fix-6 passes 3 et 4, P461-MGR-D-09, P461-HEAD-D-03) ------------------------------------
+# Le travail TOTAL avant décision (noms lus + lstat, octets lus et parsés, descente des plugins) est borné par des constantes GLOBALES, indépendantes de la
+# forme du lab ; au-delà, l'index est incomplet, donc jugé. La preuve est GÉNÉRATIVE : une grille de formes (dossiers x largeur x profondeur, mélange de `.md`
+# et de non-`.md`, définitions lourdes en octets, frontmatters à continuations, plusieurs portées, descente des plugins gonflée, FIFO, `.claude/agents` en lien)
+# rejouée sur une copie du hook INSTRUMENTÉE (noms lus, lstat et octets comptés, jamais une durée) ; pour CHAQUE forme : travail <= borne et verdict « jugé »
+# dès qu'un budget est dépassé. R-G4P-21 : l'échéance interne, par injection (variable de test, jamais plus longue que le défaut) et par décalage d'horloge.
 INSTRUMENT_G4P = """
 _ON = {"t": False, "l": False}
-_CT, _CL = %r, %r
+_DEC = [0.0]
+_CT, _CL, _CO, _DECALAGE = %r, %r, %r, %r
 def _tick(n):
     if n > 0:
         if _ON["t"]:
             open(_CT, "a").write("x" * n)
         if _ON["l"]:
             open(_CL, "a").write("x" * n)
+_real_mono = time.monotonic
+time.monotonic = lambda: _real_mono() + _DEC[0]
 _real_scandir, _real_listdir, _real_lstat = os.scandir, os.listdir, os.lstat
 class _Sc:
     def __init__(self, it):
@@ -1879,19 +1883,35 @@ def _lister_g4p(*a, **k):
         _ON["l"] = False
 def candidats_g4p(*a, **k):
     _ON["t"] = True
+    _DEC[0] = _DECALAGE
     try:
         return _candidats_g4p_r(*a, **k)
     finally:
         _ON["t"] = False
+        _DEC[0] = 0.0
+"""
+INSTRUMENT_OCTETS_G4P = """
+def _lire_definition_g4p(*a, **k):
+    avant = a[1]["octets"]
+    r = _lire_definition_g4p_r(*a, **k)
+    if a[1]["octets"] > avant:
+        open(_CO, "a").write("x" * (a[1]["octets"] - avant))
+    return r
 """
 
 
-def copie_instrumentee(ctx, dossier_scripts, ct, cl):
-    """Copie ARMÉE du hook du dossier donné (récent ou ancien : `_lister_g4p` et `candidats_g4p` sont renommées, des enveloppes les rappellent) qui compte, dans `ct`
-    (toute la descente : scandir, listdir, lstat) et `cl` (le seul énumérateur `_lister_g4p`), un octet par nom lu ou par lstat."""
+def copie_instrumentee(ctx, dossier_scripts, ct, cl, co, decalage=0.0):
+    """Copie ARMÉE du hook du dossier donné (récent ou ancien : `_lister_g4p`, `candidats_g4p` et, s'il existe, `_lire_definition_g4p` sont renommées, des
+    enveloppes les rappellent) qui compte, dans `ct` (toute la descente : scandir, listdir, lstat), `cl` (le seul énumérateur `_lister_g4p`) et `co` (octets de
+    définitions lus), un octet par nom lu, par lstat ou par octet lu. `decalage` : secondes ajoutées à l'horloge MONOTONE pendant `candidats_g4p` seulement
+    (simule un travail lent sans attendre : le test juge au compte et à l'injection, jamais à la durée)."""
     texte = open(os.path.join(ctx.copie_forcee(dossier_scripts, "armed"), "planning-hook.sh"), encoding="utf-8").read()
-    for ancien, nouveau in (("\ndef _lister_g4p(", "\ndef _lister_g4p_r("), ("\ndef candidats_g4p(", "\ndef _candidats_g4p_r("),
-                            ("\nimport urllib.parse\n", "\nimport urllib.parse\n" + INSTRUMENT_G4P % (ct, cl))):
+    segment = INSTRUMENT_G4P % (ct, cl, co, decalage)
+    renommages = [("\ndef _lister_g4p(", "\ndef _lister_g4p_r("), ("\ndef candidats_g4p(", "\ndef _candidats_g4p_r(")]
+    if "\ndef _lire_definition_g4p(" in texte:
+        renommages.append(("\ndef _lire_definition_g4p(", "\ndef _lire_definition_g4p_r("))
+        segment += INSTRUMENT_OCTETS_G4P
+    for ancien, nouveau in renommages + [("\nimport urllib.parse\n", "\nimport urllib.parse\n" + segment)]:
         if texte.count(ancien) != 1:
             raise RuntimeError("copie instrumentée : %d occurrence(s) de %r" % (texte.count(ancien), ancien))
         texte = texte.replace(ancien, nouveau)
@@ -1913,10 +1933,22 @@ def _remplir(dossier, n, prefixe="x", ext=".dat", mix_md=False):
         _vide(os.path.join(dossier, "%s%04d%s" % (prefixe, i, ".md" if (mix_md and i % 2) else ext)))
 
 
+def juge_lourd(octets, continuations=False):
+    """Définition d'un JUGE de nom `ent`, de `octets` octets environ : le corps est rempli de lignes courtes, ou, avec `continuations`, c'est le FRONTMATTER qui
+    porte les lignes (une clé `notes:` à continuations : le coût de parse de `frontmatter_agent`, `deriver_role` et `agent_a_bash` croît avec elles)."""
+    tete = "---\nname: ent\ndescription: x\ntools: Read, Bash\ndisallowedTools: Write, Edit\n"
+    ligne = "  - c\n" if continuations else "Corps.\n"
+    n = max((octets - len(tete) - 12) // len(ligne), 0)
+    if continuations:
+        return tete + "notes:\n" + ligne * n + "---\nC\n"
+    return tete + "---\n" + ligne * n
+
+
 def forme_g4p(ctx, nom):
-    """Lab (racine) de la forme `nom` de la grille ; les formes sont décrites par leur nom (dossiers × largeur ou niveaux × largeur). `.claude/agents` porte toujours la
-    définition d'un juge `ent` : seule la forme (budget dépassé ou non) décide du jugement."""
-    lab = fabriquer_lab(ctx, "g4p-20-" + nom, agents={"ent-juge": agent_juge("ent")})
+    """(racine du lab, HOME du compte) de la forme `nom` de la grille. `.claude/agents` porte toujours la définition d'un juge `ent` : seule la forme (budget
+    dépassé ou non) décide du jugement. Les formes d'octets et de plugins ajoutent d'autres définitions de JUGES de nom `ent` (jamais jugées en elles-mêmes)."""
+    lab = fabriquer_lab(ctx, "g4p-20-" + nom.replace(" ", "-"), agents={"ent-juge": agent_juge("ent")})
+    home = dossier_neuf(ctx, "home-g4p-20")
     agents = os.path.join(lab, ".claude", "agents")
     if nom == "petit":
         _remplir(agents, 5)
@@ -1954,56 +1986,182 @@ def forme_g4p(ctx, nom):
         _remplir(reel, 2000)
         shutil.rmtree(agents)
         os.symlink(reel, agents)
+    elif nom in ("octets 8x0.1M", "octets 11x0.1M", "octets 2x0.6M", "octets 1x2M"):
+        n, mo = {"octets 8x0.1M": (8, 100000), "octets 11x0.1M": (11, 100000), "octets 2x0.6M": (2, 600000), "octets 1x2M": (1, 2000000)}[nom]
+        for i in range(n):
+            ecrire(os.path.join(agents, "lourd", "ent-%d.md" % i), juge_lourd(mo))
+    elif nom in ("frontmatter 3x0.3M", "frontmatter 4x0.3M"):
+        for i in range(int(nom[12])):
+            ecrire(os.path.join(agents, "fm", "ent-%d.md" % i), juge_lourd(300000, continuations=True))
+    elif nom in ("portees 0.4+0.4", "portees 0.4+0.4+0.4"):
+        ecrire(os.path.join(agents, "a", "ent-a.md"), juge_lourd(400000))
+        ecrire(os.path.join(home, ".claude", "agents", "ent-compte.md"), juge_lourd(400000))
+        if nom.endswith("+0.4+0.4"):
+            ecrire(os.path.join(agents, "b", "ent-b.md"), juge_lourd(400000))
+    elif nom in ("plugin 5x100", "plugin 60x150"):
+        version = os.path.join(home, ".claude", "plugins", "cache", "mkt", "monplug", "1.0.0")
+        ecrire(os.path.join(version, "agents", "ent.md"), agent_juge("ent"))
+        k, largeur = (5, 100) if nom == "plugin 5x100" else (60, 150)
+        for i in range(k):
+            _remplir(os.path.join(version, "mods", "m%02d" % i), largeur)
+    elif nom == "fifo":
+        os.mkfifo(os.path.join(agents, "ent-fifo.md"))
+        _remplir(agents, 20)
     else:
         raise RuntimeError("forme inconnue " + nom)
-    return lab
+    return lab, home
 
 
-# (forme, verdict attendu) : « juge » dès que la forme dépasse un budget (512 entrées au total, 256 dossiers), « silence » sinon (le juge `ent` seul, index complet)
-GRILLE_G4P = (("petit", "silence"), ("1x900", "juge"), ("1x2000", "juge"), ("16x1001", "juge"), ("256x10", "juge"), ("300x3", "juge"),
-              ("10niveaux x40", "silence"), ("10niveaux x60", "juge"), ("mixte 5x300", "juge"), ("40x10 md", "silence"), ("300+600", "juge"), ("lien 2000", "juge"))
+# (forme, verdict attendu, agent_type) : « juge » dès que la forme dépasse un budget (travail 1024 = 2 x 512, octets 1 Mio, dossiers 256, plugins 8192), « silence » sinon
+# (des juges seuls, index complet). Les formes d'octets : 8 x 0,1 Mo = 0,8 Mo (silence), 11 x 0,1 Mo = 1,1 Mo (jugé), le frontmatter à continuations 3 x 0,3 = 0,9
+# (silence) et 4 x 0,3 = 1,2 (jugé), une portée du compte et deux du lab (0,8 silence, 1,2 jugé), un seul fichier de 2 Mio (plus que la lecture bornée : illisible).
+GRILLE_G4P = (("petit", "silence", "ent"), ("1x900", "juge", "ent"), ("1x2000", "juge", "ent"), ("16x1001", "juge", "ent"), ("256x10", "juge", "ent"),
+              ("300x3", "juge", "ent"), ("10niveaux x40", "silence", "ent"), ("10niveaux x60", "juge", "ent"), ("mixte 5x300", "juge", "ent"),
+              ("40x10 md", "silence", "ent"), ("300+600", "juge", "ent"), ("lien 2000", "juge", "ent"),
+              ("octets 8x0.1M", "silence", "ent"), ("octets 11x0.1M", "juge", "ent"), ("octets 2x0.6M", "juge", "ent"), ("octets 1x2M", "juge", "ent"),
+              ("frontmatter 3x0.3M", "silence", "ent"), ("frontmatter 4x0.3M", "juge", "ent"),
+              ("portees 0.4+0.4", "silence", "ent"), ("portees 0.4+0.4+0.4", "juge", "ent"),
+              ("plugin 5x100", "silence", "monplug:ent"), ("plugin 60x150", "juge", "monplug:ent"), ("fifo", "silence", "ent"))
 
 
-def grille_g4p(ctx, dossier_scripts):
-    """[(forme, événement, verdict, noms lus et lstat de `_lister_g4p`, total de la descente)] de la grille sur le hook du dossier donné (récent ou ancien)."""
-    ct, cl = ctx.unique("compte-total"), ctx.unique("compte-lister")
-    instrumente = copie_instrumentee(ctx, dossier_scripts, ct, cl)
+def grille_g4p(ctx, dossier_scripts, formes=None):
+    """[(forme, événement, verdict, noms lus et lstat de `_lister_g4p`, total de la descente, octets de définitions lus)] de la grille sur le hook du dossier donné
+    (récent ou ancien), ou de `formes` (sous-ensemble de noms)."""
+    ct, cl, co = ctx.unique("compte-total"), ctx.unique("compte-lister"), ctx.unique("compte-octets")
+    instrumente = copie_instrumentee(ctx, dossier_scripts, ct, cl, co)
     lignes = []
-    for nom, _attendu in GRILLE_G4P:
-        lab = forme_g4p(ctx, nom)
+    for nom, _attendu, agent_type in GRILLE_G4P:
+        if formes is not None and nom not in formes:
+            continue
+        lab, home = forme_g4p(ctx, nom)
         for evenement, fabrique in EVENEMENTS_09:
-            open(ct, "w").close()
-            open(cl, "w").close()
-            rc, out, err = ctx.lancer(fabrique(lab, "ent", RAPPORT_SANS_PREUVE), cwd=lab, dossier=instrumente, extra_env={"HOME": dossier_neuf(ctx, "home-g4p-20")})
+            for f in (ct, cl, co):
+                open(f, "w").close()
+            rc, out, err = ctx.lancer(fabrique(lab, agent_type, RAPPORT_SANS_PREUVE), cwd=lab, dossier=instrumente, extra_env={"HOME": home})
             verdict = "juge" if _attendu_juge(evenement, rc, out, err) is None else ("silence" if (classer(rc, out) == "silence" and not err) else "autre")
-            lignes.append((nom, evenement, verdict, os.path.getsize(cl), os.path.getsize(ct)))
+            lignes.append((nom, evenement, verdict, os.path.getsize(cl), os.path.getsize(ct), os.path.getsize(co)))
         if nom != "lien 2000":
             shutil.rmtree(lab, ignore_errors=True)
     return lignes
 
 
 def controle_g4p_20(ctx, script):
-    """R-G4P-20 (46.1-fix-6 passe 3, P461-MGR-D-09) : le travail total de la descente est borné par une constante GLOBALE. Pour CHAQUE forme de GRILLE_G4P et aux deux
-    événements : verdict attendu (jugé dès que la forme dépasse un budget), noms lus + lstat de l'énumérateur <= BORNE_TRAVAIL_G4P + 2, total de la descente
-    <= BORNE_TRAVAIL_G4P + 2 x BORNE_ENTREES_G4P + 16 (la relecture et le lstat de `definitions_dossier`, bornés par les entrées examinées). Comptes, jamais une durée."""
+    """R-G4P-20 (46.1-fix-6 passes 3 et 4, P461-MGR-D-09) : le travail total avant décision est borné par des constantes GLOBALES. Pour CHAQUE forme de GRILLE_G4P
+    et aux deux événements : verdict attendu (jugé dès que la forme dépasse un budget), noms lus + lstat de l'énumérateur <= BORNE_TRAVAIL_G4P + 2 (+ BORNE_TRAVAIL_PLUGIN_G4P
+    + 2 pour une forme de plugin), total de la descente (noms + lstat) <= la même borne + BORNE_TRAVAIL_G4P (les plugins ont leur compteur), octets de définitions
+    lus <= BORNE_OCTETS_G4P + 1. Comptes, jamais une durée."""
     chemin = os.path.join(_dossier(ctx, script), "planning-hook.sh")
     texte = open(chemin, encoding="utf-8").read()
-    m = re.search(r"^BORNE_ENTREES_G4P = (\d+)$", texte, flags=re.M)
-    if not m or not re.search(r"^BORNE_TRAVAIL_G4P = 2 \* BORNE_ENTREES_G4P$", texte, flags=re.M):
-        return False, "BORNE_ENTREES_G4P et BORNE_TRAVAIL_G4P = 2 * BORNE_ENTREES_G4P attendues dans le hook"
-    borne_e = int(m.group(1))
-    borne_t = 2 * borne_e
-    attendus, fautes, pire_l, pire_t = dict(GRILLE_G4P), [], 0, 0
-    for nom, evenement, verdict, lister, total in grille_g4p(ctx, _dossier(ctx, script)):
-        pire_l, pire_t = max(pire_l, lister), max(pire_t, total)
-        if verdict != attendus[nom]:
-            fautes.append("%s %s : verdict %s attendu — obtenu %s" % (nom, evenement, attendus[nom], verdict))
-        if lister > borne_t + 2:
-            fautes.append("%s %s : %d noms lus et lstat de l'énumérateur (borne %d + 2)" % (nom, evenement, lister, borne_t))
-        if total > borne_t + 2 * borne_e + 16:
-            fautes.append("%s %s : %d au total (borne %d)" % (nom, evenement, total, borne_t + 2 * borne_e + 16))
+    constantes = {}
+    for nom in ("BORNE_ENTREES_G4P", "BORNE_TRAVAIL_PLUGIN_G4P"):
+        m = re.search(r"^%s = (\d+)$" % nom, texte, flags=re.M)
+        if not m:
+            return False, "%s attendue (entier) dans le hook" % nom
+        constantes[nom] = int(m.group(1))
+    if not re.search(r"^BORNE_TRAVAIL_G4P = 2 \* BORNE_ENTREES_G4P$", texte, flags=re.M) or not re.search(r"^BORNE_OCTETS_G4P = BORNE_LECTURE_DEFINITION$", texte, flags=re.M):
+        return False, "BORNE_TRAVAIL_G4P = 2 * BORNE_ENTREES_G4P et BORNE_OCTETS_G4P = BORNE_LECTURE_DEFINITION attendues dans le hook"
+    borne_t, borne_p, borne_o = 2 * constantes["BORNE_ENTREES_G4P"], constantes["BORNE_TRAVAIL_PLUGIN_G4P"], 1048576
+    attendus, fautes, pire = {nom: (verdict, agent) for nom, verdict, agent in GRILLE_G4P}, [], [0, 0, 0]
+    for nom, evenement, verdict, lister, total, octets in grille_g4p(ctx, _dossier(ctx, script)):
+        plugin = attendus[nom][1] != "ent"
+        plafond_l = borne_t + 2 + (borne_p + 2 if plugin else 0)
+        pire = [max(pire[0], lister), max(pire[1], total), max(pire[2], octets)]
+        if verdict != attendus[nom][0]:
+            fautes.append("%s %s : verdict %s attendu — obtenu %s" % (nom, evenement, attendus[nom][0], verdict))
+        if lister > plafond_l:
+            fautes.append("%s %s : %d noms lus et lstat de l'énumérateur (borne %d)" % (nom, evenement, lister, plafond_l))
+        if total > plafond_l + borne_t:
+            fautes.append("%s %s : %d noms lus et lstat au total (borne %d)" % (nom, evenement, total, plafond_l + borne_t))
+        if octets > borne_o + 1:
+            fautes.append("%s %s : %d octets de définitions lus (borne %d)" % (nom, evenement, octets, borne_o + 1))
     return (not fautes), ("; ".join(fautes[:4]) if fautes else
-                          "%d formes x 2 événements : verdicts attendus, énumérateur <= %d (pire %d), total <= %d (pire %d)" % (len(GRILLE_G4P), borne_t + 2, pire_l, borne_t + 2 * borne_e + 16, pire_t))
+                          "%d formes x 2 événements : verdicts attendus ; énumérateur <= %d (pire %d), total <= %d (pire %d), octets <= %d (pire %d)" % (
+                              len(GRILLE_G4P), borne_t + 2 + borne_p + 2, pire[0], borne_t + 2 + borne_p + 2 + borne_t, pire[1], borne_o + 1, pire[2]))
+
+
+def _jouer_delai(ctx, instrumente, forme, valeur, mode_obs=None):
+    """Rejoue `forme` (hand-back puis arrêt) sur la copie instrumentée avec VF_TEST_DELAI_G4P_S = `valeur` (None : variable absente) ; rend [(événement, verdict)]."""
+    lab, home = forme_g4p(ctx, forme)
+    sortie = []
+    for evenement, fabrique in EVENEMENTS_09:
+        extra = {"HOME": home, "VF_TEST_DELAI_G4P_S": valeur}
+        rc, out, err = ctx.lancer(fabrique(lab, "ent", RAPPORT_SANS_PREUVE), cwd=lab, dossier=instrumente, extra_env=extra)
+        sortie.append((evenement, "juge" if _attendu_juge(evenement, rc, out, err) is None else ("silence" if classer(rc, out) == "silence" else "autre")))
+    return sortie
+
+
+def controle_g4p_21(ctx, script):
+    """R-G4P-21 (46.1-fix-6 passe 4, échéance interne ; P461-HEAD-D-03) : le travail avant décision vérifie une échéance MONOTONE interne (DELAI_TRAVAIL_G4P_S, la
+    moitié de ECHEANCE_COEUR_S) ; dépassée, l'index est incomplet, donc jugé, quelle que soit la forme. Jamais une durée : (a) INJECTION — VF_TEST_DELAI_G4P_S=0 juge
+    la forme `petit` (qui se tait sans la variable) aux deux événements, et le journal porte le signal `delai-g4p` ; (b) la variable ne peut JAMAIS allonger le
+    délai — sur une copie dont l'horloge monotone est décalée de 4,5 s pendant `candidats_g4p` (plus que le défaut de 4 s), la valeur 1000, `inf`, `nan`, `-1`,
+    `abc`, `1e9` laissent le rapport jugé comme sans variable, alors que sans décalage la même valeur laisse `petit` silencieux ; (c) `_delai_g4p` rend le défaut pour
+    toute valeur qui n'est pas strictement plus courte."""
+    d = ctx.copie_forcee(_dossier(ctx, script), "armed")
+    o = ctx.copie_forcee(_dossier(ctx, script), "observe")
+    fautes = []
+    sans_decalage = copie_instrumentee(ctx, _dossier(ctx, script), ctx.unique("c1"), ctx.unique("c2"), ctx.unique("c3"), 0.0)
+    avec_decalage = copie_instrumentee(ctx, _dossier(ctx, script), ctx.unique("c1"), ctx.unique("c2"), ctx.unique("c3"), 4.5)
+    # (a) injection
+    for evenement, verdict in _jouer_delai(ctx, sans_decalage, "petit", "0"):
+        if verdict != "juge":
+            fautes.append("injection 0, %s : jugé attendu — obtenu %s" % (evenement, verdict))
+    for evenement, verdict in _jouer_delai(ctx, sans_decalage, "petit", None):
+        if verdict != "silence":
+            fautes.append("sans variable, %s : silence attendu — obtenu %s" % (evenement, verdict))
+    lab, home = forme_g4p(ctx, "petit")
+    cache = dossier_neuf(ctx, "cache-g4p-21")
+    rc, out, err = ctx.lancer(payload_stop(lab, "ent", RAPPORT_SANS_PREUVE), cwd=lab, dossier=o, extra_env={"HOME": home, "VF_TEST_DELAI_G4P_S": "0", "XDG_CACHE_HOME": cache})
+    if rc != 0 or out != b"" or not any("delai-g4p" in l for l in lignes_journal(cache)):
+        fautes.append("injection 0 (observe) : une ligne delai-g4p attendue — obtenu rc=%d %s" % (rc, lignes_journal(cache)))
+    # (b) jamais plus long que le défaut
+    for valeur in (None, "1000", "1e9", "inf", "nan", "-1", "abc", ""):
+        for evenement, verdict in _jouer_delai(ctx, avec_decalage, "petit", valeur):
+            if verdict != "juge":
+                fautes.append("horloge décalée de 4,5 s, VF_TEST_DELAI_G4P_S=%r, %s : jugé attendu (le défaut de 4 s est dépassé) — obtenu %s" % (valeur, evenement, verdict))
+    for evenement, verdict in _jouer_delai(ctx, sans_decalage, "petit", "1000"):
+        if verdict != "silence":
+            fautes.append("valeur 1000 sans décalage, %s : silence attendu — obtenu %s" % (evenement, verdict))
+    # (c) la fonction elle-même
+    chemin = os.path.join(_dossier(ctx, script), "planning-hook.sh")
+    espace = {"__name__": "x"}
+    exec(compile(corps_python(open(chemin, encoding="utf-8").read()), chemin, "exec"), espace)
+    defaut = espace["DELAI_TRAVAIL_G4P_S"]
+    if defaut != espace["ECHEANCE_COEUR_S"] / 2 or not 0 < defaut < espace["ECHEANCE_COEUR_S"]:
+        fautes.append("DELAI_TRAVAIL_G4P_S = %r : la moitié de ECHEANCE_COEUR_S (%r) attendue" % (defaut, espace["ECHEANCE_COEUR_S"]))
+    for brut, attendu in (("", defaut), ("abc", defaut), ("nan", defaut), ("inf", defaut), ("-1", defaut), (str(defaut), defaut), ("1000", defaut), ("1e9", defaut),
+                          ("0", 0.0), ("0.5", 0.5), (str(defaut - 0.25), defaut - 0.25), (None, defaut)):
+        if espace["_delai_g4p"](brut) != attendu:
+            fautes.append("_delai_g4p(%r) = %r (attendu %r)" % (brut, espace["_delai_g4p"](brut), attendu))
+    return (not fautes), ("; ".join(fautes[:4]) if fautes else
+                          "injection 0 : jugé aux deux événements (signal delai-g4p), sans variable : silence ; horloge décalée de 4,5 s : jugé avec 1000, 1e9, inf, nan, -1, abc ou vide ; "
+                          "`_delai_g4p` ne rend jamais plus que la moitié de l'échéance du cœur")
+
+
+def controle_g4p_22(ctx, script):
+    """R-G4P-22 (46.1-fix-6 passe 4) : l'ouverture des définitions est NON BLOQUANTE. Un FIFO substitué à un `.md` régulier entre le `lstat` et l'ouverture (TOCTOU)
+    ne bloque ni `_lire_definition_g4p` (rend `illisible`) ni `_candidat_g4p` (rend faux) : appelées sur un FIFO dans un sous-processus à échéance de 10 s, un
+    blocage est un échec. Un lien symbolique n'est pas suivi (`O_NOFOLLOW`)."""
+    chemin = os.path.join(_dossier(ctx, script), "planning-hook.sh")
+    core = ctx.unique("core-g4p-22") + ".py"
+    with open(core, "w", encoding="utf-8") as fh:
+        fh.write(corps_python(open(chemin, encoding="utf-8").read()))
+    fifo, reel, lien = ctx.unique("fifo-g4p-22"), ctx.unique("reel-g4p-22"), ctx.unique("lien-g4p-22")
+    os.mkfifo(fifo)
+    ecrire(reel, agent_juge("ent"))
+    os.symlink(reel, lien)
+    code = ("import signal, sys, time, os\nsignal.alarm(10)\ng = {'__name__': 'x'}\nexec(compile(open(%r).read(), %r, 'exec'), g)\n"
+            "etat = {'octets': 0, 'incomplet': False, 'arret': False, 'delai': False, 'echeance': time.monotonic() + 100}\n"
+            "print(g['_lire_definition_g4p'](%r, etat)[0], g['_candidat_g4p'](%r, 'x.md', 'ent'), g['_lire_definition_g4p'](%r, dict(etat))[0], g['_candidat_g4p'](%r, 'x.md', 'ent'), g['_lire_definition_g4p'](%r, dict(etat))[0])\n"
+            % (core, core, fifo, fifo, lien, lien, reel))
+    try:
+        p = subprocess.run([sys.executable, "-I", "-c", code], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
+    except subprocess.TimeoutExpired:
+        return False, "FIFO : l'ouverture d'une définition ou de son en-tête BLOQUE (timeout)"
+    sortie = p.stdout.decode("utf-8", "replace").strip()
+    if p.returncode != 0 or sortie != "illisible False illisible False ok":
+        return False, "FIFO, lien puis fichier régulier : « illisible False illisible False ok » attendu — obtenu rc=%d %r %s" % (p.returncode, sortie, court(p.stderr))
+    return True, "FIFO : `_lire_definition_g4p` rend illisible et `_candidat_g4p` faux sans bloquer ; lien symbolique non suivi ; fichier régulier lu"
 
 
 # =================================================================================================
@@ -2177,7 +2335,9 @@ def sec_stop(ctx):
             ("R-G4P-17", controle_g4p_17, "verrou de l'état tenu : décision inchangée, erreur tracée"),
             ("R-G4P-18", controle_g4p_18, "chemin du tool_input ignoré pour SubagentHandback"),
             ("R-G4P-19", controle_g4p_19, "énumération d'un dossier bornée avant sa liste complète"),
-            ("R-G4P-20", controle_g4p_20, "point fixe : travail total de la descente borné globalement, grille de formes"),
+            ("R-G4P-20", controle_g4p_20, "point fixe : travail total avant décision borné globalement (noms, lstat, octets, plugins), grille de formes"),
+            ("R-G4P-21", controle_g4p_21, "échéance interne : injection, jamais plus longue que le défaut"),
+            ("R-G4P-22", controle_g4p_22, "ouverture des définitions non bloquante (FIFO)"),
             ("R-G4P-11", controle_g4p_11, "P461-D-04 : un seul blocage par agent_id, passage tracé"),
             ("R-G4P-12", controle_g4p_12, "P461-D-04 : jamais rejugé après hand-back, stop_hook_active lu"),
             ("R-G4P-13", controle_g4p_13, "P461-D-04a : état borné, sous verrou, jamais suivi")):
@@ -2274,13 +2434,21 @@ def sec_mutants_stop(ctx):
     tuer(ctx, "G4P-ETAT-DELAI", "# g4p-etat-delai", "if False:  # g4p-etat-delai", "R-G4P-17", controle_g4p_17)
     tuer(ctx, "G4P-ENTREES", "# g4p-travail-lstat", "if False:  # g4p-travail-lstat", "R-G4P-15", controle_g4p_15)
     # passe 2 : `>=` au lieu de `>` (frontière à 512) -> R-G4P-15 ; l'énumération complète remise (la borne du parcours ne coupe plus) -> R-G4P-19
-    tuer(ctx, "G4P-ENTREES-FRONTIERE", "# g4p-travail-lstat", 'if etat["travail"] >= 2 * BORNE_TRAVAIL_G4P:  # g4p-travail-lstat', "R-G4P-15", controle_g4p_15)
+    tuer(ctx, "G4P-ENTREES-FRONTIERE", "# g4p-travail-lstat", 'if etat[cle] >= 2 * borne:  # g4p-travail-lstat', "R-G4P-15", controle_g4p_15)
     tuer(ctx, "G4P-ENUM-BORNE", "# g4p-enum-borne", "if False:  # g4p-enum-borne", "R-G4P-19", controle_g4p_19)
     # passe 3 : le dossier tronqué n'arrête plus la descente (`continue`) -> R-G4P-20 par le compte ; le budget n'est plus global (par dossier seulement) -> R-G4P-20 ;
     # la boucle de lstat ne s'arrête plus à la borne -> R-G4P-20
     tuer(ctx, "G4P-TRONQUE-ARRET", "# g4p-tronque-arret", "continue  # g4p-tronque-arret", "R-G4P-20", controle_g4p_20)
     tuer(ctx, "G4P-TRAVAIL-PAR-DOSSIER", "# g4p-travail-global", "restant = BORNE_TRAVAIL_G4P  # g4p-travail-global", "R-G4P-20", controle_g4p_20)
     tuer(ctx, "G4P-TRAVAIL-LSTAT", "# g4p-travail-lstat", "if False:  # g4p-travail-lstat", "R-G4P-20", controle_g4p_20)
+    # passe 4 : les octets ne sont plus comptés -> R-G4P-20 ; le compteur propre des plugins sans borne -> R-G4P-20 ; l'échéance supprimée, ou allongeable par la
+    # variable de test -> R-G4P-21 ; l'ouverture bloquante d'une définition ou de son en-tête -> R-G4P-22
+    tuer(ctx, "G4P-OCTETS-COMPTE", "# g4p-octets-compte", 'pass  # g4p-octets-compte', "R-G4P-20", controle_g4p_20)
+    tuer(ctx, "G4P-PLUGIN-BORNE", "# g4p-plugin-borne", 'entrees, lecture = _lister_g4p(dossier, racine, etat, "plugin", 10 ** 9)  # g4p-plugin-borne', "R-G4P-20", controle_g4p_20)
+    tuer(ctx, "G4P-DELAI", "# g4p-echeance", "if False:  # g4p-echeance", "R-G4P-21", controle_g4p_21)
+    tuer(ctx, "G4P-DELAI-INJECTE", "# g4p-delai-injecte", "if valeur == valeur and 0.0 <= valeur:  # g4p-delai-injecte", "R-G4P-21", controle_g4p_21)
+    tuer(ctx, "G4P-OUVERTURE-DEFINITION", "# g4p-open-definition", "descripteur = os.open(chemin, os.O_RDONLY)  # g4p-open-definition", "R-G4P-22", controle_g4p_22)
+    tuer(ctx, "G4P-OUVERTURE-ENTETE", "# g4p-open-entete", "descripteur = os.open(chemin, os.O_RDONLY)  # g4p-open-entete", "R-G4P-22", controle_g4p_22)
     tuer(ctx, "G4P-ADHESION-PAR-LAB", "# g4p-adhesion-par-lab", "except ZeroDivisionError:  # g4p-adhesion-par-lab", "R-G4P-16", controle_g4p_16)
     tuer(ctx, "G4P-INDETERMINE-SANS-LAB", "# g4p-indetermine-sans-lab", "if False:  # g4p-indetermine-sans-lab", "R-G4P-16", controle_g4p_16)
     tuer(ctx, "G4P-INDETERMINE-TRACE", "# g4p-indetermine-trace", "if False:  # g4p-indetermine-trace", "R-G4P-16", controle_g4p_16)

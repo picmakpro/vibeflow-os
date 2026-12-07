@@ -870,8 +870,8 @@ def controle_env_statique(ctx, script):
     # une lecture d'environnement — même catégorie que T et PYBIN, posés par le script lui-même. Ancrée comme
     # TMPDIR, XDG_CACHE_HOME et HOME : une seule lecture, sur la ligne d'appel du cœur (« -I $PYX »). Une forme
     # « PYX="${PYX:--Xutf8}" » (valeur reçue de l'environnement) fait une seconde lecture, hors ligne d'appel : rouge.
-    autorisees = {"TMPDIR", "T", "PYBIN", "PYX", "XDG_CACHE_HOME", "HOME", "CLAUDE_PROJECT_DIR"}
-    ancre = {"TMPDIR": "mktemp", "XDG_CACHE_HOME": '"$PYBIN"', "HOME": '"$PYBIN"', "CLAUDE_PROJECT_DIR": '"$PYBIN"', "PYX": "-I $PYX"}
+    autorisees = {"TMPDIR", "T", "PYBIN", "PYX", "XDG_CACHE_HOME", "HOME", "CLAUDE_PROJECT_DIR", "VF_TEST_DELAI_G4P_S"}
+    ancre = {"TMPDIR": "mktemp", "XDG_CACHE_HOME": '"$PYBIN"', "HOME": '"$PYBIN"', "CLAUDE_PROJECT_DIR": '"$PYBIN"', "VF_TEST_DELAI_G4P_S": '"$PYBIN"', "PYX": "-I $PYX"}
     lectures = {}
     for l in lanceur:
         for nom in re.findall(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)", l):
@@ -898,7 +898,7 @@ RECENSEMENT_READDIR = {
     "_a_un_agent": "neutre",              # suffixe .md, prédicat littéral de P45-D-14
     "_a_une_memoire": "neutre",           # aucun test de nom
     "definitions_dossier": "neutre",      # vérificateur : JUGE_RE ASCII ; identité du rôle : P45-D-09 (REM-5)
-    "_lister_g4p": "neutre",              # P461-D-02 (46.1-06) : liste PROPRE à G4′ de chaque dossier d'agents (absent ≠ illisible) ; tests de forme ASCII (`.md`, `.`), identité par `name:` (P45-D-09)
+    "_lire_noms_g4p": "neutre",           # P461-D-02 (46.1-06), passe 4 : SEULE énumération de G4′ (os.scandir borné) ; tests de forme ASCII (`.md`, `.`), identité par `name:` (P45-D-09)
     "_sous_dossiers_reels": "hors-lab",   # cache des plugins sous HOME
     "dossiers_agents_version": "hors-lab",
 }
@@ -974,6 +974,8 @@ RECENSEMENT_LECTURE = {
     "octets_plan_du_dossier": "BORNE_LECTURE_PLAN + 1",
     "lire_definition_bornee": "BORNE_LECTURE_DEFINITION + 1",
     "candidat_definition": "BORNE_ENTETE_DEFINITION",
+    "_candidat_g4p": "BORNE_ENTETE_DEFINITION",                 # 46.1-fix-6 passe 4 : en-tête de G4′, ouvert O_NOFOLLOW | O_NONBLOCK puis fstat (jamais un FIFO bloquant)
+    "_lire_definition_g4p": "min(BORNE_LECTURE_DEFINITION, restant) + 1",   # 46.1-fix-6 passe 4 : définition de G4′, lecture bornée au budget d'octets RESTANT (BORNE_OCTETS_G4P, toutes portées)
     "_versions_installees": "BORNE_LECTURE_DEFINITION + 1",
     "empreinte_fichier": "1048576",                             # compteur
     "lire_surveillance": "BORNE_LECTURE_SURVEILLANCE",
@@ -5418,7 +5420,7 @@ LIMITES_REFERENCE = (
     ("as", ("G3", "PLAN.md", "illisible", "G1")),
     ("at", (".DS_Store", "Thumbs.db", "empreinte")),
     ("au", ("falsification",)),
-    ("av", ("Bash", "P46-D-02b", "P461-D-02", "ambigu", "illisible", "BORNE_ENTREES_G4P", "os.scandir", "BORNE_TRAVAIL_G4P", "budget-indexation")),
+    ("av", ("Bash", "P46-D-02b", "P461-D-02", "ambigu", "illisible", "BORNE_ENTREES_G4P", "os.scandir", "BORNE_TRAVAIL_G4P", "budget-indexation", "BORNE_OCTETS_G4P", "DELAI_TRAVAIL_G4P_S", "VF_TEST_DELAI_G4P_S", "280 entrées", "BORNE_TRAVAIL_PLUGIN_G4P", "P461-HEAD-D-03")),
     ("aw", ("fork", "A4", "A6")),
     ("ax", ("#95440", "N-5", "46.1-02")),
     ("ay", ("auteur", "intention")),
@@ -5441,7 +5443,7 @@ LIMITES_REFERENCE = (
     ("br", ("#60490", "code 2", "P46-D-10")),
     ("bs", ("G4′", "A2", "A3", "A4", "P1", "levés", "46.1-12")),
     ("bt", ("N-2", "ecrit:", "PLAN.md", "G3")),
-    ("bv", ("P461-D-02a", "--agents", "rechargement à chaud", "P461-D-08", "LIEN SYMBOLIQUE")),
+    ("bv", ("P461-D-02a", "--agents", "rechargement à chaud", "P461-D-08", "LIEN SYMBOLIQUE", "installed_plugins.json")),
     ("bw", ("P461-D-03a", "settings.local.json", "#99012", "P461-D-08", "adhesion-indeterminee-sans-lab", "en mode auto peut émettre la ligne")),
     ("bx", ("verifier-releve.sh", "auto-déclaré", "--lab", "revue de PR")),
     ("by", ("P461-D-04a", "g4p-etat.log", "#89555", "DELAI_VERROU_ETAT_G4P_S", "MÊME lab", "P461-MGR-D-08", "re-bloqué", "pas vrai")),

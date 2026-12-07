@@ -57,7 +57,7 @@
 #
 # Arguments du cœur Python (positions fixes, sys.argv) : [1] fichier de transport du payload (ou, en mode
 # diagnostic, la définition d'agent à classer), [2] valeur de XDG_CACHE_HOME (chaîne vide si non définie),
-# [3] valeur de HOME (idem), [4] `--classer` ou `--juges` en mode diagnostic, vide sinon, [5] valeur de CLAUDE_PROJECT_DIR (idem ; 46.1-07).
+# [3] valeur de HOME (idem), [4] `--classer` ou `--juges` en mode diagnostic, vide sinon, [5] valeur de CLAUDE_PROJECT_DIR (idem ; 46.1-07), [6] valeur de VF_TEST_DELAI_G4P_S (idem ; 46.1-fix-6 passe 4 : variable de TEST, elle ne peut que RACCOURCIR le délai interne de G4′, `_delai_g4p`).
 #
 # Mode de diagnostic (45-08) : `planning-hook.sh --classer <agent.md>` imprime UNE ligne JSON
 # {"role": …, "allowlist": […], "disallowed": […]} et rend 0, sans lire stdin ni rien décider. La commande
@@ -90,7 +90,7 @@ case "$(command -v python3 2>/dev/null)" in
     ;;
 esac
 
-"$PYBIN" -I $PYX -S - "$T" "${XDG_CACHE_HOME:-}" "${HOME:-}" "${1:-}" "${CLAUDE_PROJECT_DIR:-}" <<'PY_PLANNING_HOOK_EOF'
+"$PYBIN" -I $PYX -S - "$T" "${XDG_CACHE_HOME:-}" "${HOME:-}" "${1:-}" "${CLAUDE_PROJECT_DIR:-}" "${VF_TEST_DELAI_G4P_S:-}" <<'PY_PLANNING_HOOK_EOF'
 import collections
 import datetime
 import json
@@ -152,7 +152,7 @@ TABLE_ARMEMENT = {"G6": ARMEMENT_G6, "G5": ARMEMENT_G5, "G1": ARMEMENT_G1, "G7":
 
 
 # --- Échéance interne et surveillance du lanceur (lot A, H2) ------------------------------------------------------
-_ECHEANCE = {"figee": False}
+_ECHEANCE = {"figee": False, "debut": None}
 
 
 def figer_echeance():
@@ -176,6 +176,7 @@ def armer_echeance():
     pas à son kill). Minuterie du système (SIGALRM) : un gestionnaire de signal passe aussi pendant une expression régulière, là où
     un fil ne passerait pas (le GIL) ; sans SIGALRM (Windows), repli sur un fil démon."""
     debut = time.monotonic()
+    _ECHEANCE["debut"] = debut  # le délai interne de G4′ (DELAI_TRAVAIL_G4P_S) se compte depuis ce début
     parent = os.getppid()
 
     def surveiller(*_ignores):
@@ -2481,8 +2482,10 @@ def _versions_installees(base, plugin):
     if not est_fichier_regulier(chemin):
         return []
     try:
-        descripteur = os.open(chemin, os.O_RDONLY | SANS_SUIVI_DE_LIEN)
+        descripteur = os.open(chemin, os.O_RDONLY | SANS_SUIVI_DE_LIEN | SANS_BLOCAGE)
         with os.fdopen(descripteur, "rb") as fh:
+            if not stat.S_ISREG(os.fstat(fh.fileno()).st_mode):
+                return []
             octets = fh.read(BORNE_LECTURE_DEFINITION + 1)
         if len(octets) > BORNE_LECTURE_DEFINITION:
             return []
@@ -2759,56 +2762,90 @@ def agent_a_bash(texte):
 
 # P461-D-02, P461-D-02a, P461-D-02b : les candidats de G4′ sont l'UNION de toutes les portées que le hook connaît, sans s'arrêter au premier niveau
 # qui trouve ; la décision de périmètre est propre à G4′ et laisse intacte la résolution du hook par rôle (`resoudre_agent`, jamais appelée ici).
-# Bornes propres de la descente : au plus BORNE_DOSSIERS_G4P dossiers parcourus (toutes portées confondues) et BORNE_OCTETS_G4P octets de définitions
-# candidates cumulés (plafond de lecture d'une définition compris) ; au-delà, l'index est INCOMPLET et G4′ juge. 46.1-fix-6 (T-461-06-2) : BORNE_ENTREES_G4P
-# est le budget GLOBAL des entrées examinées (toutes portées, tous dossiers, TOUTE entrée listée — `.md` candidate ou non, dossier, autre fichier) :
-# un worker qui peuple ses dossiers d'agents de liens durs (20 dossiers × 1000 entrées) faisait dépasser l'échéance de ECHEANCE_COEUR_S au cœur (code 73,
-# SubagentStop devenu silencieux) parce que ni la borne de dossiers (256) ni celle d'octets (8 Mio, des définitions de quelques dizaines d'octets chacune)
-# ne se déclenchaient avant. Mesuré sur ce poste (charge 20) : ~1,7 ms par entrée candidate, lue deux fois (au décompte, puis par `definitions_dossier`), soit ~2 s
-# pour 512 entrées, sous l'échéance (1024 avait coûté 4,6 s à cette charge) ; un lab réel en compte quelques dizaines (le compte, une centaine). Une borne d'ENTRÉES, jamais de temps : une décision qui dépendrait de l'horloge
-# changerait avec la charge de la machine.
+# POINT FIXE du travail avant décision (46.1-fix-6 passes 2 à 4, P461-MGR-D-09, P461-HEAD-D-03). Le travail de la descente est borné par des constantes
+# GLOBALES, indépendantes de la forme du lab (nombre de dossiers, largeur, profondeur, nombre de dossiers tronqués, taille des définitions) : quand l'une
+# d'elles est atteinte, l'index est INCOMPLET, donc G4′ juge (P461-D-02), et la descente s'arrête pour toutes les portées. Il y en a quatre :
+#   - BORNE_TRAVAIL_G4P : UN seul compteur `travail` (noms lus par `scandir` + `lstat`), partagé par toutes les portées des labs et du compte ;
+#   - BORNE_OCTETS_G4P : les octets des définitions LUS ET PARSÉS (une seule lecture par définition : le rôle et la capacité Bash sont calculés à la lecture),
+#     toutes portées confondues, 1 Mio au total ; les en-têtes de `_candidat_g4p` (4096 octets au plus, sans parse) sont bornés par les entrées examinées ;
+#   - BORNE_TRAVAIL_PLUGIN_G4P : compteur propre de la descente des plugins (`~/.claude/plugins`), car un plugin réel expose plus de mille entrées (mesure :
+#     1116 pour vibeflow en profondeur 4) et épuiserait le budget des labs ; un dossier tronqué, ce plafond ou l'échéance valent index incomplet ;
+#   - DELAI_TRAVAIL_G4P_S : échéance MONOTONE interne, la moitié de ECHEANCE_COEUR_S, comptée depuis le début du cœur ; vérifiée à chaque nom lu, chaque
+#     lstat, chaque dossier, chaque lecture, chaque étape de parse et à la passe de `perimetre_g4p`. Un dépassement est un index incomplet (fail-closed).
+#     Marge : un pas de parse isolé coûte au plus ~1,2 s par Mio (mesuré) et le verrou de l'état au plus DELAI_VERROU_ETAT_G4P_S, d'où la moitié et non 5/8.
+# Le délai ne peut qu'être RACCOURCI : le lanceur transmet la variable de TEST VF_TEST_DELAI_G4P_S (argument 6, le cœur ne lit pas l'environnement) et
+# `_delai_g4p` rend le défaut pour toute valeur absente, illisible, non finie, négative ou supérieure au défaut.
 BORNE_DOSSIERS_G4P = 256
-BORNE_OCTETS_G4P = BORNE_OCTETS_INDEX
+BORNE_OCTETS_G4P = BORNE_LECTURE_DEFINITION
 BORNE_ENTREES_G4P = 512
-# 46.1-fix-6 passe 3 (P461-MGR-D-09, point fixe) : UN SEUL compteur `travail` — noms lus par `scandir` + `lstat` faits — partagé par toute la descente, toutes
-# portées confondues, borné par BORNE_TRAVAIL_G4P (= 2 × BORNE_ENTREES_G4P : une entrée examinée coûte un nom lu et un lstat). La borne ne dépend ni du nombre de
-# dossiers, ni de leur largeur, ni de la profondeur, ni du nombre de dossiers tronqués : à la borne, ou au premier dossier tronqué, l'index est INCOMPLET (donc jugé,
-# P461-D-02) et la descente s'ARRÊTE pour toutes les portées. Le `lstat` d'un dossier qui dépasse la borne n'est jamais fait.
 BORNE_TRAVAIL_G4P = 2 * BORNE_ENTREES_G4P
+BORNE_TRAVAIL_PLUGIN_G4P = 8192
+DELAI_TRAVAIL_G4P_S = ECHEANCE_COEUR_S / 2
 
 
-def _lister_g4p(dossier, racine_de_portee, etat):
-    """([(nom, mode lstat, taille)] triés, état) de l'énumération PROPRE à G4′ d'un dossier : jamais un lien suivi (lstat par entrée). État `ok` ;
-    `tronque` (plus de BORNE_AGENTS_PAR_DOSSIER entrées : seules les premières sont rendues) ; `absent` — ENOENT ou ENOTDIR sur la RACINE d'une portée,
-    portée vide légitime, jamais une indexation incomplète ; `non-listable` — toute autre OSError sur la racine, TOUTE OSError sur un sous-dossier
-    (il vient d'être listé : même ENOENT) ou sur le lstat d'une entrée (un dossier lisible sans droit de traverser ne montre aucun fichier).
-    46.1-fix-6 passe 2 : l'énumération est BORNÉE AVANT la liste complète — `os.scandir` s'arrête à BORNE_AGENTS_PAR_DOSSIER + 1 noms (le coût d'un dossier de
-    centaines de milliers d'entrées ne dépend plus de sa taille). Au-delà, l'état est `tronque` (donc l'index est incomplet, donc G4′ juge) ; les noms rendus
-    sont alors les premiers lus dans l'ordre du système de fichiers, triés, sans importance puisque la troncature suffit à juger. Sous la borne, la liste est
-    complète et triée comme avant. Passe 3 : `etat["travail"]` (noms lus + lstat, toute la descente) est le SEUL compteur ; la lecture s'arrête à
-    min(BORNE_AGENTS_PAR_DOSSIER, restant) + 1 noms, un dossier qui dépasse est `tronque` SANS aucun lstat, et la boucle de lstat s'arrête à la borne globale."""
+def _delai_g4p(brut):
+    """Délai interne du travail avant décision : DELAI_TRAVAIL_G4P_S, que `brut` (argument 6 du cœur : variable de TEST VF_TEST_DELAI_G4P_S lue par le
+    lanceur) peut seulement RACCOURCIR. Toute valeur absente, vide, illisible, NaN, infinie, négative, ou supérieure ou égale au défaut rend le défaut :
+    aucune valeur ne peut allonger le délai (sans quoi un worker s'en servirait pour se taire)."""
+    try:
+        valeur = float(brut)
+    except (TypeError, ValueError):
+        return DELAI_TRAVAIL_G4P_S
+    if valeur == valeur and 0.0 <= valeur < DELAI_TRAVAIL_G4P_S:  # g4p-delai-injecte
+        return valeur
+    return DELAI_TRAVAIL_G4P_S
+
+
+def _hors_delai(etat):
+    """Vrai (et l'index est incomplet, la descente arrêtée) quand l'échéance monotone interne est dépassée. Vérifiée à chaque point de boucle du travail avant décision."""
+    if time.monotonic() >= etat["echeance"]:  # g4p-echeance
+        etat["incomplet"] = True
+        etat["arret"] = True
+        etat["delai"] = True
+        return True
+    return False
+
+
+def _lire_noms_g4p(dossier, limite, etat):
+    """Les noms de `dossier` lus par `os.scandir`, au plus `limite` + 1 (le surplus prouve que le dossier dépasse) ; s'arrête dès que l'échéance est dépassée.
+    Lève OSError (absent, non listable). Seule énumération de G4′ : le coût d'un dossier ne dépend plus de sa taille (46.1-fix-6 passe 2)."""
     noms = []
-    restant = BORNE_TRAVAIL_G4P - etat["travail"]  # g4p-travail-global
+    with os.scandir(dossier) as parcours:  # g4p-enum-ouverture
+        for entree in parcours:
+            noms.append(entree.name)  # g4p-enum-lu
+            if len(noms) > limite:  # g4p-enum-borne
+                break
+            if _hors_delai(etat):
+                break
+    return noms
+
+
+def _lister_g4p(dossier, racine_de_portee, etat, cle="travail", borne=BORNE_TRAVAIL_G4P):
+    """([(nom, mode lstat, taille)] triés, état) de l'énumération PROPRE à G4′ d'un dossier : jamais un lien suivi (lstat par entrée). État `ok` ;
+    `tronque` (le dossier dépasse BORNE_AGENTS_PAR_DOSSIER ou le budget `borne` du compteur `etat[cle]`, ou l'échéance est dépassée : aucune entrée n'est rendue
+    et AUCUN lstat n'est fait) ; `absent` — ENOENT ou ENOTDIR sur la RACINE d'une portée, portée vide légitime, jamais une indexation incomplète ;
+    `non-listable` — toute autre OSError sur la racine, TOUTE OSError sur un sous-dossier (il vient d'être listé : même ENOENT) ou sur le lstat d'une entrée
+    (un dossier lisible sans droit de traverser ne montre aucun fichier). `etat[cle]` est le SEUL compteur de travail (noms lus + lstat) de la descente ;
+    sous la borne la liste est complète et triée."""
+    restant = borne - etat[cle]  # g4p-travail-global
     limite = min(BORNE_AGENTS_PAR_DOSSIER, max(restant, 0))
     try:
-        with os.scandir(dossier) as parcours:  # g4p-enum-ouverture
-            for entree in parcours:
-                noms.append(entree.name)  # g4p-enum-lu
-                if len(noms) > limite:  # g4p-enum-borne
-                    break
+        noms = _lire_noms_g4p(dossier, limite, etat)
     except (FileNotFoundError, NotADirectoryError):
         return [], ("absent" if racine_de_portee else "non-listable")
     except OSError:
         return [], "non-listable"
-    etat["travail"] += len(noms)
-    if len(noms) > limite:
+    etat[cle] += len(noms)
+    if len(noms) > limite or etat["delai"]:
         return [], "tronque"
     noms.sort()
     entrees = []
     for nom in noms:
-        if etat["travail"] >= BORNE_TRAVAIL_G4P:  # g4p-travail-lstat
+        if etat[cle] >= borne:  # g4p-travail-lstat
             return [], "tronque"
-        etat["travail"] += 1
+        if _hors_delai(etat):
+            return [], "tronque"
+        etat[cle] += 1
         try:
             infos = os.lstat(os.path.join(dossier, nom))
         except OSError:
@@ -2817,13 +2854,95 @@ def _lister_g4p(dossier, racine_de_portee, etat):
     return entrees, "ok"
 
 
+def _candidat_g4p(chemin, nom_fichier, cible):
+    """Comme `candidat_definition` (sur-ensemble : un faux candidat est écarté par le `name:` lu en entier), mais l'en-tête est ouvert comme les autres lectures
+    du hook : `O_NOFOLLOW | O_NONBLOCK` puis `fstat` et `S_ISREG` (un FIFO substitué entre le lstat et l'ouverture ne bloque plus, 46.1-fix-6 passe 4)."""
+    if normaliser(nom_fichier[:-3]) == cible:
+        return True
+    try:
+        descripteur = os.open(chemin, os.O_RDONLY | SANS_SUIVI_DE_LIEN | SANS_BLOCAGE)  # g4p-open-entete
+        with os.fdopen(descripteur, "rb") as fh:
+            if not stat.S_ISREG(os.fstat(fh.fileno()).st_mode):
+                return False
+            octets = fh.read(BORNE_ENTETE_DEFINITION)
+    except OSError:
+        return False
+    texte = octets.decode("utf-8-sig", "replace").replace("\r\n", "\n").replace("\r", "\n")
+    if cible in normaliser(texte):
+        return True
+    lignes = texte.split("\n")
+    if len(octets) >= BORNE_ENTETE_DEFINITION and lignes and lignes[0].strip() == "---":
+        return not any(ligne.strip() == "---" for ligne in lignes[1:])
+    return False
+
+
+def _lire_definition_g4p(chemin, etat):
+    """(statut, texte) d'une définition : `ok`, `illisible` (illisible, non régulière, plus de BORNE_LECTURE_DEFINITION octets, ligne de plus de
+    BORNE_LIGNE_DEFINITION caractères) ou `budget` (le budget d'octets BORNE_OCTETS_G4P, toutes portées confondues, ou l'échéance est atteint : l'index est
+    incomplet). Ouverture `O_NOFOLLOW | O_NONBLOCK`, puis `fstat` et `S_ISREG` ; la lecture ne dépasse jamais le budget restant + 1 octet, et les octets lus sont
+    décomptés de `etat["octets"]`."""
+    restant = BORNE_OCTETS_G4P - etat["octets"]
+    if restant <= 0 or _hors_delai(etat):  # g4p-octets-restant
+        etat["incomplet"] = True
+        etat["arret"] = True
+        return "budget", None
+    try:
+        descripteur = os.open(chemin, os.O_RDONLY | SANS_SUIVI_DE_LIEN | SANS_BLOCAGE)  # g4p-open-definition
+        with os.fdopen(descripteur, "rb") as fh:
+            if not stat.S_ISREG(os.fstat(fh.fileno()).st_mode):
+                return "illisible", None
+            octets = fh.read(min(BORNE_LECTURE_DEFINITION, restant) + 1)
+    except OSError:
+        return "illisible", None
+    etat["octets"] += len(octets)  # g4p-octets-compte
+    if len(octets) > restant:
+        etat["incomplet"] = True
+        etat["arret"] = True
+        return "budget", None
+    if len(octets) > BORNE_LECTURE_DEFINITION:
+        return "illisible", None
+    try:
+        texte = octets.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
+    except UnicodeDecodeError:
+        return "illisible", None
+    if any(len(ligne) > BORNE_LIGNE_DEFINITION for ligne in texte.split("\n")):
+        return "illisible", None
+    return "ok", texte
+
+
+def _definition_g4p(chemin, nom, cible, etat, trouves):
+    """Lit UNE définition candidate et, si elle porte le nom `cible`, range (rôle, chemin) dans `trouves` et sa capacité Bash dans `etat["capacites"]` : une
+    seule lecture, un seul parse du rôle et de la capacité (`perimetre_g4p` ne relit rien). Le nom est celui du `name:` du frontmatter, à défaut le nom de
+    fichier ; une définition illisible n'est candidate que par son nom de fichier. Un budget ou un délai dépassé arrête la descente (index incomplet)."""
+    statut, texte = _lire_definition_g4p(chemin, etat)
+    if statut == "budget":
+        return
+    repli = nom[:-3]
+    if statut == "illisible":
+        if normaliser(repli) == cible:
+            trouves.append(("illisible", chemin))
+        return
+    fm = frontmatter_agent(texte)
+    nom_agent = fm.get("name") if isinstance(fm, dict) else None
+    if normaliser(nom_agent if isinstance(nom_agent, str) and nom_agent else repli) != cible:
+        return
+    if _hors_delai(etat):  # g4p-delai-parse
+        return
+    role = deriver_role(texte)
+    trouves.append((role, chemin))
+    if role in ("worker", "producteur") and not _hors_delai(etat):
+        etat["capacites"][chemin] = agent_a_bash(texte)
+
+
 def _collecter_g4p(racine_de_portee, cible, signaux, etat, recursif):
     """[(rôle, chemin)] des définitions de nom `cible` d'UNE portée : la racine puis, si `recursif`, tous ses sous-dossiers (lien jamais suivi), chaque
-    dossier listé par `_lister_g4p` AVANT d'être confié à `definitions_dossier` (inchangée : elle rend {} sur toute OSError, absent et illisible
-    confondus). `etat` ({"dossiers", "octets", "travail", "incomplet", "arret"}) est partagé par toutes les portées d'un appel : `travail` (noms lus + lstat) est
-    le SEUL budget d'entrées, borné par BORNE_TRAVAIL_G4P (2 × BORNE_ENTREES_G4P) ; un dossier qui le dépasse est `tronque` et la descente s'arrête (46.1-fix-6)."""
+    dossier listé par `_lister_g4p` puis chaque définition candidate lue par `_definition_g4p`. `etat` ({"dossiers", "octets", "travail", "plugin",
+    "capacites", "incomplet", "arret", "delai", "echeance"}) est partagé par toutes les portées d'un appel ; un dossier tronqué, un budget épuisé ou
+    l'échéance dépassée arrête la descente de TOUTES les portées (`arret`) : l'index est incomplet, donc jugé (P461-D-02)."""
     trouves, pile = [], [(racine_de_portee, True)]
     while pile:
+        if _hors_delai(etat):  # g4p-delai-descente
+            break
         dossier, est_racine = pile.pop()
         etat["dossiers"] += 1
         if etat["dossiers"] > BORNE_DOSSIERS_G4P:
@@ -2836,7 +2955,7 @@ def _collecter_g4p(racine_de_portee, cible, signaux, etat, recursif):
         if lecture == "non-listable":
             etat["incomplet"] = True  # g4p-non-listable
             continue
-        if lecture == "tronque":  # g4p-tronque : l'index est incomplet, donc jugé ; `definitions_dossier` (liste complète) n'est JAMAIS appelée sur ce dossier
+        if lecture == "tronque":  # g4p-tronque : l'index est incomplet, donc jugé ; aucune définition de ce dossier n'est lue
             etat["incomplet"] = True
             etat["arret"] = True
             break  # g4p-tronque-arret : un dossier tronqué ou le budget de travail épuisé suffit à juger, la descente s'arrête (toutes portées)
@@ -2845,49 +2964,108 @@ def _collecter_g4p(racine_de_portee, cible, signaux, etat, recursif):
             chemin = os.path.join(dossier, nom)
             if stat.S_ISDIR(mode):
                 sous.append(chemin)
-            elif stat.S_ISREG(mode) and nom.endswith(".md") and not nom.startswith(".") and candidat_definition(chemin, nom, cible):
-                etat["octets"] += min(taille, BORNE_LECTURE_DEFINITION + 1)
-        if etat["octets"] > BORNE_OCTETS_G4P:
-            etat["incomplet"] = True
-            etat["arret"] = True
+            elif stat.S_ISREG(mode) and nom.endswith(".md") and not nom.startswith(".") and _candidat_g4p(chemin, nom, cible):
+                _definition_g4p(chemin, nom, cible, etat, trouves)
+                if etat["arret"]:
+                    break
+        if etat["arret"]:
             break
-        hors_index = []
-        trouves.extend(definitions_dossier(dossier, cible, signaux, hors_index).get(cible, []))
-        if hors_index:
-            etat["incomplet"] = True
         if recursif:
             pile.extend((chemin, False) for chemin in reversed(sous))  # g4p-recursif
     return trouves
 
 
-def candidats_g4p(agent_type, racines, home, signaux):
-    """(candidats, incomplet) : `candidats` liste les (rôle, chemin) de TOUTES les définitions candidates de `agent_type` — `.claude/agents/` de chaque
+def _sous_dossiers_g4p(dossier, racine, etat, sans_node_modules=False):
+    """Chemins des vrais sous-dossiers (jamais un lien, jamais un nom caché) de `dossier`, triés, énumérés par `_lister_g4p` avec le compteur PROPRE de la
+    descente des plugins (`etat["plugin"]`, BORNE_TRAVAIL_PLUGIN_G4P). Dossier absent à la racine d'une portée : liste vide. Dossier non listable : liste vide
+    et index incomplet ; dossier tronqué ou budget épuisé : liste vide, index incomplet et descente arrêtée."""
+    if etat["arret"] or _hors_delai(etat):
+        return []
+    entrees, lecture = _lister_g4p(dossier, racine, etat, "plugin", BORNE_TRAVAIL_PLUGIN_G4P)  # g4p-plugin-borne
+    if lecture == "absent":
+        return []
+    if lecture != "ok":
+        etat["incomplet"] = True
+        etat["arret"] = lecture == "tronque"
+        return []
+    return [os.path.join(dossier, nom) for nom, mode, _taille in entrees
+            if stat.S_ISDIR(mode) and not nom.startswith(".") and not (sans_node_modules and nom == "node_modules")]
+
+
+def _versions_actives_g4p(base, plugin, etat):
+    """Dossiers de la version ACTIVE de `plugin` : même règle que `versions_actives` (installed_plugins.json, à défaut le cache ; la plus haute), mais le cache
+    est énuméré par `_sous_dossiers_g4p` (borné, compté, sous l'échéance)."""
+    versions = _versions_installees(base, plugin)
+    if not versions:
+        versions = []
+        for marketplace in _sous_dossiers_g4p(os.path.join(base, "cache"), True, etat):
+            for dossier_plugin in _sous_dossiers_g4p(marketplace, False, etat):
+                if normaliser(os.path.basename(dossier_plugin)) != plugin:
+                    continue
+                for version in _sous_dossiers_g4p(dossier_plugin, False, etat):
+                    versions.append((_cle_version(os.path.basename(version)), version))
+    if not versions:
+        return []
+    haute = max(cle for cle, _chemin in versions)
+    retenues = []
+    for cle, chemin in versions:
+        if cle == haute and chemin not in retenues:
+            retenues.append(chemin)
+    return retenues
+
+
+def _dossiers_agents_version_g4p(dossier_version, etat):
+    """Dossiers `agents` sous `dossier_version` (jusqu'à PROFONDEUR_VERSION niveaux, dossiers cachés et node_modules ignorés, liens non suivis), comme
+    `dossiers_agents_version`, mais énumérés par `_sous_dossiers_g4p` : entrées comptées dans le compteur PROPRE des plugins, dossier tronqué ou budget
+    épuisé ou échéance dépassée = index incomplet (limite (bv) (6) levée)."""
+    res, pile = [], [(dossier_version, 0)]
+    while pile:
+        if etat["arret"] or _hors_delai(etat):  # g4p-delai-plugins
+            break
+        dossier, profondeur = pile.pop()
+        if profondeur >= 1 and os.path.basename(dossier) == "agents":
+            res.append(dossier)
+        if profondeur < PROFONDEUR_VERSION:
+            pile.extend((sous, profondeur + 1) for sous in reversed(_sous_dossiers_g4p(dossier, profondeur == 0, etat, True)))
+    return res
+
+
+def candidats_g4p(agent_type, racines, home, signaux, delai=""):
+    """(candidats, incomplet, état) : `candidats` liste les (rôle, chemin) de TOUTES les définitions candidates de `agent_type` — `.claude/agents/` de chaque
     racine de lab et `<home>/.claude/agents/` du compte, parcourus récursivement, puis, pour un nom `<plugin>:<agent>`, les dossiers `agents/` de la
-    version active du plugin — ; `incomplet` vaut vrai si une portée n'a pas pu être entièrement lue (bornes, dossier existant mais non listable,
-    entrées au-delà de la borne, budget d'octets). Hors d'atteinte, limite nommée (P461-D-02a, P461-D-08) : définitions passées par `--agents`,
-    règle « le plus proche du répertoire de travail », rechargement à chaud, dossier rendu illisible entre sa liste et sa lecture."""
+    version active du plugin — ; `incomplet` vaut vrai si une portée n'a pas pu être entièrement lue (bornes de travail, d'octets, de dossiers ou de
+    plugins, échéance, dossier existant mais non listable). `état` porte les capacités Bash calculées à la lecture (`perimetre_g4p` ne relit rien) et
+    l'échéance. `delai` : argument 6 du cœur, voir `_delai_g4p`. Hors d'atteinte, limite nommée (P461-D-02a, P461-D-08) : définitions passées par
+    `--agents`, règle « le plus proche du répertoire de travail », rechargement à chaud, dossier rendu illisible entre sa liste et sa lecture."""
     cible = normaliser(agent_type)
-    etat = {"dossiers": 0, "octets": 0, "travail": 0, "incomplet": False, "arret": False}
+    debut = _ECHEANCE.get("debut")
+    etat = {"dossiers": 0, "octets": 0, "travail": 0, "plugin": 0, "capacites": {}, "incomplet": False, "arret": False, "delai": False,
+            "echeance": (debut if isinstance(debut, float) else time.monotonic()) + _delai_g4p(delai)}
     portees = [(os.path.join(racine, ".claude", "agents"), cible, True) for racine in racines]
     if isinstance(home, str) and home.startswith("/"):
         portees.append((os.path.join(home, ".claude", "agents"), cible, True))
         plugin, separateur, agent = agent_type.partition(":")
         if separateur and plugin and agent:
-            for version in versions_actives(os.path.join(home, ".claude", "plugins"), normaliser(plugin)):
-                portees.extend((dossier, normaliser(agent), False) for dossier in dossiers_agents_version(version))
+            for version in _versions_actives_g4p(os.path.join(home, ".claude", "plugins"), normaliser(plugin), etat):
+                portees.extend((dossier, normaliser(agent), False) for dossier in _dossiers_agents_version_g4p(version, etat))
     candidats = []
     for dossier, cible_portee, recursif in portees:
         if etat["arret"]:  # g4p-arret-portees
             break
         trouves = _collecter_g4p(dossier, cible_portee, signaux, etat, recursif)
         candidats.extend(trouves)  # g4p-union
-    return candidats, etat["incomplet"]
+    if etat["octets"] >= BORNE_OCTETS_G4P and "budget-indexation" not in signaux:
+        signaux.append("budget-indexation")
+    if etat["delai"] and "delai-g4p" not in signaux:
+        signaux.append("delai-g4p")
+    return candidats, etat["incomplet"], etat
 
 
-def perimetre_g4p(candidats, incomplet):
+def perimetre_g4p(candidats, incomplet, etat):
     """Vrai si G4′ juge le rapport de l'agent (P461-D-02) : l'index est incomplet, OU une définition candidate est illisible, OU au moins une
-    définition candidate est un worker ou un producteur doté de Bash (capacité illisible comprise). Faux : aucune définition (index complet),
-    ou TOUTES les définitions sont des juges ou des managers, ou aucun candidat worker ou producteur n'a Bash."""
+    définition candidate est un worker ou un producteur doté de Bash (capacité illisible ou inconnue comprise, lue dans `etat["capacites"]` : aucune relecture).
+    Faux : aucune définition (index complet), ou TOUTES les définitions sont des juges ou des managers, ou aucun candidat worker ou producteur n'a Bash.
+    L'échéance est vérifiée à chaque candidat ; dépassée, elle vaut index incomplet (jugé)."""
     if incomplet:  # g4p-incomplet
         return True
     if not candidats:  # g4p-aucune
@@ -2899,8 +3077,9 @@ def perimetre_g4p(candidats, incomplet):
     for role, chemin in candidats:
         if role not in ("worker", "producteur"):
             continue
-        texte = lire_definition_bornee(chemin)
-        a_bash = None if texte is None else agent_a_bash(texte)
+        if _hors_delai(etat):  # g4p-delai-perimetre
+            return True
+        a_bash = etat["capacites"].get(chemin)
         if a_bash is None or a_bash:  # g4p-capacite
             return True
     return False
@@ -2928,10 +3107,11 @@ def evaluer_g4p(contexte):
     if contexte.get("indeterminees"):  # g4p-indetermine-lab : un lab candidat a un config.json hors borne, l'autre juge (46.1-fix-6, T-461-07-1)
         observer(Verdict("G4P", None, RAISON_INDETERMINEE_G4P), contexte)
     signaux = []
-    candidats, incomplet = candidats_g4p(agent_type, contexte.get("racines_agents") or [contexte["racine"]], contexte.get("arg_home"), signaux)
+    candidats, incomplet, travail = candidats_g4p(agent_type, contexte.get("racines_agents") or [contexte["racine"]], contexte.get("arg_home"), signaux,
+                                                  contexte.get("delai_g4p", ""))
     for signal in signaux:
         observer(Verdict("G4P", None, signal), contexte)
-    if not perimetre_g4p(candidats, incomplet):  # g4p-perimetre
+    if not perimetre_g4p(candidats, incomplet, travail):  # g4p-perimetre
         return []
     if outil == OUTIL_HANDBACK and TABLE_ARMEMENT.get("G4P") == "armed":  # g4p-handback-inscrit
         etat_g4p_protege(contexte, "juge-handback", True, ("juge-handback",))  # jugé au hand-back (verdict ou non) : jamais rejugé à l'arrêt (46.1-09, P461-D-04)
@@ -3976,7 +4156,8 @@ def main():
             # Aucun chemin écrit : deux labs candidats, celui du cwd du payload et celui du projet de session (argument 5) ; le cwd du processus n'en est jamais un.
             depart = None
             racine, racines_agents, repli = labs_g4p(cwd_brut, sys.argv[5] if len(sys.argv) > 5 else "", indeterminees_g4p)
-            extra_g4p = {"racines_agents": racines_agents, "repli": repli, "indeterminees": indeterminees_g4p}
+            extra_g4p = {"racines_agents": racines_agents, "repli": repli, "indeterminees": indeterminees_g4p,
+                         "delai_g4p": sys.argv[6] if len(sys.argv) > 6 else ""}
             variantes = []
         else:
             depart = depart_evenement(payload, evenement, cwd, ecrit)  # racine-depart evt-depart
