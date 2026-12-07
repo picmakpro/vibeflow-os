@@ -1841,7 +1841,7 @@ def controle_g4p_19(ctx, script):
 INSTRUMENT_G4P = """
 _ON = {"t": False, "l": False}
 _DEC = [0.0]
-_CT, _CL, _CO, _DECALAGE = %r, %r, %r, %r
+_CT, _CL, _CO, _DECALAGE, _GELE = %r, %r, %r, %r, %r
 def _tick(n):
     if n > 0:
         if _ON["t"]:
@@ -1849,7 +1849,8 @@ def _tick(n):
         if _ON["l"]:
             open(_CL, "a").write("x" * n)
 _real_mono = time.monotonic
-time.monotonic = lambda: _real_mono() + _DEC[0]
+_T0 = _real_mono()
+time.monotonic = (lambda: _T0 + _DEC[0]) if _GELE else (lambda: _real_mono() + _DEC[0])
 _real_scandir, _real_listdir, _real_lstat = os.scandir, os.listdir, os.lstat
 class _Sc:
     def __init__(self, it):
@@ -1900,13 +1901,14 @@ def _lire_definition_g4p(*a, **k):
 """
 
 
-def copie_instrumentee(ctx, dossier_scripts, ct, cl, co, decalage=0.0):
+def copie_instrumentee(ctx, dossier_scripts, ct, cl, co, decalage=0.0, gele=False):
     """Copie ARMÉE du hook du dossier donné (récent ou ancien : `_lister_g4p`, `candidats_g4p` et, s'il existe, `_lire_definition_g4p` sont renommées, des
     enveloppes les rappellent) qui compte, dans `ct` (toute la descente : scandir, listdir, lstat), `cl` (le seul énumérateur `_lister_g4p`) et `co` (octets de
     définitions lus), un octet par nom lu, par lstat ou par octet lu. `decalage` : secondes ajoutées à l'horloge MONOTONE pendant `candidats_g4p` seulement
-    (simule un travail lent sans attendre : le test juge au compte et à l'injection, jamais à la durée)."""
+    (simule un travail lent sans attendre : le test juge au compte et à l'injection, jamais à la durée). `gele` : l'horloge monotone ne bouge plus (hors `decalage`) :
+    l'échéance interne ne peut pas couper un parcours sous charge, le COMPTE seul décide (sans cela un mutant sans borne semblerait borné par la lenteur de la machine)."""
     texte = open(os.path.join(ctx.copie_forcee(dossier_scripts, "armed"), "planning-hook.sh"), encoding="utf-8").read()
-    segment = INSTRUMENT_G4P % (ct, cl, co, decalage)
+    segment = INSTRUMENT_G4P % (ct, cl, co, decalage, gele)
     renommages = [("\ndef _lister_g4p(", "\ndef _lister_g4p_r("), ("\ndef candidats_g4p(", "\ndef _candidats_g4p_r(")]
     if "\ndef _lire_definition_g4p(" in texte:
         renommages.append(("\ndef _lire_definition_g4p(", "\ndef _lire_definition_g4p_r("))
@@ -2028,20 +2030,21 @@ def grille_g4p(ctx, dossier_scripts, formes=None):
     """[(forme, événement, verdict, noms lus et lstat de `_lister_g4p`, total de la descente, octets de définitions lus)] de la grille sur le hook du dossier donné
     (récent ou ancien), ou de `formes` (sous-ensemble de noms)."""
     ct, cl, co = ctx.unique("compte-total"), ctx.unique("compte-lister"), ctx.unique("compte-octets")
-    instrumente = copie_instrumentee(ctx, dossier_scripts, ct, cl, co)
+    instrumente = copie_instrumentee(ctx, dossier_scripts, ct, cl, co, gele=True)
     lignes = []
+    formes_en_cache = ctx.__dict__.setdefault("formes_g4p", {})
     for nom, _attendu, agent_type in GRILLE_G4P:
         if formes is not None and nom not in formes:
             continue
-        lab, home = forme_g4p(ctx, nom)
+        if nom not in formes_en_cache:   # les formes sont lues sans être modifiées : construites une fois par suite
+            formes_en_cache[nom] = forme_g4p(ctx, nom)
+        lab, home = formes_en_cache[nom]
         for evenement, fabrique in EVENEMENTS_09:
             for f in (ct, cl, co):
                 open(f, "w").close()
             rc, out, err = ctx.lancer(fabrique(lab, agent_type, RAPPORT_SANS_PREUVE), cwd=lab, dossier=instrumente, extra_env={"HOME": home})
             verdict = "juge" if _attendu_juge(evenement, rc, out, err) is None else ("silence" if (classer(rc, out) == "silence" and not err) else "autre")
             lignes.append((nom, evenement, verdict, os.path.getsize(cl), os.path.getsize(ct), os.path.getsize(co)))
-        if nom != "lien 2000":
-            shutil.rmtree(lab, ignore_errors=True)
     return lignes
 
 
