@@ -5418,7 +5418,7 @@ LIMITES_REFERENCE = (
     ("as", ("G3", "PLAN.md", "illisible", "G1")),
     ("at", (".DS_Store", "Thumbs.db", "empreinte")),
     ("au", ("falsification",)),
-    ("av", ("Bash", "P46-D-02b", "P461-D-02", "ambigu", "illisible", "BORNE_ENTREES_G4P", "os.scandir")),
+    ("av", ("Bash", "P46-D-02b", "P461-D-02", "ambigu", "illisible", "BORNE_ENTREES_G4P", "os.scandir", "BORNE_TRAVAIL_G4P", "budget-indexation")),
     ("aw", ("fork", "A4", "A6")),
     ("ax", ("#95440", "N-5", "46.1-02")),
     ("ay", ("auteur", "intention")),
@@ -5444,7 +5444,7 @@ LIMITES_REFERENCE = (
     ("bv", ("P461-D-02a", "--agents", "rechargement à chaud", "P461-D-08", "LIEN SYMBOLIQUE")),
     ("bw", ("P461-D-03a", "settings.local.json", "#99012", "P461-D-08", "adhesion-indeterminee-sans-lab", "en mode auto peut émettre la ligne")),
     ("bx", ("verifier-releve.sh", "auto-déclaré", "--lab", "revue de PR")),
-    ("by", ("P461-D-04a", "g4p-etat.log", "#89555", "DELAI_VERROU_ETAT_G4P_S", "MÊME lab", "P461-MGR-D-08", "re-bloqué")),
+    ("by", ("P461-D-04a", "g4p-etat.log", "#89555", "DELAI_VERROU_ETAT_G4P_S", "MÊME lab", "P461-MGR-D-08", "re-bloqué", "pas vrai")),
     ("bz", ("P461-D-08", "stop_hook_active", "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP", "2.1.292", "deny répété")),
     ("ca", ("P461-MGR-D-04", "JSON compact", "vf_pre", "\"hook_event_name\": \"SubagentStop\"")),
 )
