@@ -2820,8 +2820,8 @@ def _lister_g4p(dossier, racine_de_portee, etat):
 def _collecter_g4p(racine_de_portee, cible, signaux, etat, recursif):
     """[(rôle, chemin)] des définitions de nom `cible` d'UNE portée : la racine puis, si `recursif`, tous ses sous-dossiers (lien jamais suivi), chaque
     dossier listé par `_lister_g4p` AVANT d'être confié à `definitions_dossier` (inchangée : elle rend {} sur toute OSError, absent et illisible
-    confondus). `etat` ({"dossiers", "octets", "entrees", "incomplet"}) est partagé par toutes les portées d'un appel : `entrees` compte TOUTE entrée
-    listée, et au-delà de BORNE_ENTREES_G4P la descente s'arrête AVANT de confier le dossier courant à `definitions_dossier` (46.1-fix-6)."""
+    confondus). `etat` ({"dossiers", "octets", "travail", "incomplet", "arret"}) est partagé par toutes les portées d'un appel : `travail` (noms lus + lstat) est
+    le SEUL budget d'entrées, borné par BORNE_TRAVAIL_G4P (2 × BORNE_ENTREES_G4P) ; un dossier qui le dépasse est `tronque` et la descente s'arrête (46.1-fix-6)."""
     trouves, pile = [], [(racine_de_portee, True)]
     while pile:
         dossier, est_racine = pile.pop()
@@ -2840,18 +2840,14 @@ def _collecter_g4p(racine_de_portee, cible, signaux, etat, recursif):
             etat["incomplet"] = True
             etat["arret"] = True
             break  # g4p-tronque-arret : un dossier tronqué ou le budget de travail épuisé suffit à juger, la descente s'arrête (toutes portées)
-        sous, epuise = [], False
+        sous = []
         for nom, mode, taille in entrees:
-            etat["entrees"] += 1
-            if etat["entrees"] > BORNE_ENTREES_G4P:  # g4p-entrees
-                epuise = True
-                break
             chemin = os.path.join(dossier, nom)
             if stat.S_ISDIR(mode):
                 sous.append(chemin)
             elif stat.S_ISREG(mode) and nom.endswith(".md") and not nom.startswith(".") and candidat_definition(chemin, nom, cible):
                 etat["octets"] += min(taille, BORNE_LECTURE_DEFINITION + 1)
-        if epuise or etat["octets"] > BORNE_OCTETS_G4P:
+        if etat["octets"] > BORNE_OCTETS_G4P:
             etat["incomplet"] = True
             etat["arret"] = True
             break
@@ -2871,7 +2867,7 @@ def candidats_g4p(agent_type, racines, home, signaux):
     entrées au-delà de la borne, budget d'octets). Hors d'atteinte, limite nommée (P461-D-02a, P461-D-08) : définitions passées par `--agents`,
     règle « le plus proche du répertoire de travail », rechargement à chaud, dossier rendu illisible entre sa liste et sa lecture."""
     cible = normaliser(agent_type)
-    etat = {"dossiers": 0, "octets": 0, "entrees": 0, "travail": 0, "incomplet": False, "arret": False}
+    etat = {"dossiers": 0, "octets": 0, "travail": 0, "incomplet": False, "arret": False}
     portees = [(os.path.join(racine, ".claude", "agents"), cible, True) for racine in racines]
     if isinstance(home, str) and home.startswith("/"):
         portees.append((os.path.join(home, ".claude", "agents"), cible, True))

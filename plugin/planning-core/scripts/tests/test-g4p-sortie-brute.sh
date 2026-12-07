@@ -2272,9 +2272,9 @@ def sec_mutants_stop(ctx):
     # 46.1-fix-6 : le verrou bloquant d'avant (LOCK_EX seul, sans reprise) -> R-G4P-17 ; le délai jamais atteint (la reprise ne finit plus) -> R-G4P-17
     tuer(ctx, "G4P-ETAT-VERROU-BLOQUANT", "# g4p-etat-verrou", "fcntl.flock(descripteur, fcntl.LOCK_EX); break  # g4p-etat-verrou", "R-G4P-17", controle_g4p_17)
     tuer(ctx, "G4P-ETAT-DELAI", "# g4p-etat-delai", "if False:  # g4p-etat-delai", "R-G4P-17", controle_g4p_17)
-    tuer(ctx, "G4P-ENTREES", "# g4p-entrees", "if False:  # g4p-entrees", "R-G4P-15", controle_g4p_15)
+    tuer(ctx, "G4P-ENTREES", "# g4p-travail-lstat", "if False:  # g4p-travail-lstat", "R-G4P-15", controle_g4p_15)
     # passe 2 : `>=` au lieu de `>` (frontière à 512) -> R-G4P-15 ; l'énumération complète remise (la borne du parcours ne coupe plus) -> R-G4P-19
-    tuer(ctx, "G4P-ENTREES-FRONTIERE", "# g4p-entrees", 'if etat["entrees"] >= BORNE_ENTREES_G4P:  # g4p-entrees', "R-G4P-15", controle_g4p_15)
+    tuer(ctx, "G4P-ENTREES-FRONTIERE", "# g4p-travail-lstat", 'if etat["travail"] >= 2 * BORNE_TRAVAIL_G4P:  # g4p-travail-lstat', "R-G4P-15", controle_g4p_15)
     tuer(ctx, "G4P-ENUM-BORNE", "# g4p-enum-borne", "if False:  # g4p-enum-borne", "R-G4P-19", controle_g4p_19)
     # passe 3 : le dossier tronqué n'arrête plus la descente (`continue`) -> R-G4P-20 par le compte ; le budget n'est plus global (par dossier seulement) -> R-G4P-20 ;
     # la boucle de lstat ne s'arrête plus à la borne -> R-G4P-20
