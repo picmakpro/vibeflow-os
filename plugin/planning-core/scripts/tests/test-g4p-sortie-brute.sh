@@ -50,6 +50,9 @@
 #                 événements ; leurs jumeaux (200 liens, deux portées de 100 entrées) -> silence
 #   R-G4P-19      46.1-fix-6 passe 2 : l'énumération d'UN dossier est bornée AVANT sa liste complète (`os.scandir` arrêté à 1001 noms ; un compte de noms lus, jamais une durée) —
 #                 1500 entrées non `.md` : jugé, 1001 noms lus au plus ; jumeau de 300 : lu en entier, silence ; R-G4P-15 gagne la frontière 511/512 (silence) et 513 (jugé)
+#   R-G4P-20      46.1-fix-6 passe 3 (P461-MGR-D-09, point fixe) : grille générative de formes de lab (1x900, 1x2000, 16x1001, 256x10, 300x3, 10 niveaux, mixte, lien, 300+600) sur une
+#                 copie INSTRUMENTÉE (noms lus et lstat comptés, jamais une durée) : verdict jugé dès qu'un budget est dépassé et travail total <= une constante globale ; MUT-G4P-TRONQUE-ARRET,
+#                 MUT-G4P-TRAVAIL-PAR-DOSSIER et MUT-G4P-TRAVAIL-LSTAT le tuent
 #   R-G4P-16      T-461-07-1 (46.1-fix-6) : config.json de plus de 1 Mio dans le lab du cwd, projet de session adhérent -> jugé dans le projet (UNE ligne `adhesion-indeterminee`) ; aucun
 #                 autre lab adhérent -> le comportement d'avant (silence de SubagentStop, repli de SubagentHandback) TRACÉ (`adhesion-indeterminee-sans-lab`, aucun jugement) ; jumeau : aucune ligne
 #   R-G4P-17      verrou de l'état tenu par un autre processus (46.1-fix-6) : deny G4P au hand-back, block G4P à l'arrêt (la décision sans état), erreur d'état TRACÉE (`erreur-etat-g4p`) ;
@@ -1829,6 +1832,180 @@ def controle_g4p_19(ctx, script):
                           "dossier de 1500 entrées non `.md` : jugé aux deux événements, 1001 noms lus au plus (jamais 1500) ; jumeau de 300 entrées : lu en entier (302 noms), silence")
 
 
+# --- R-G4P-20 : point fixe du travail de la descente (46.1-fix-6 passe 3, P461-MGR-D-09) -----------------------------------------------------------------
+# Le travail TOTAL de la descente de G4′ (noms lus par scandir + lstat) est borné par une constante GLOBALE, indépendante de la forme du lab. La preuve est
+# GÉNÉRATIVE : une grille de formes (dossiers × largeur × profondeur, mélange de `.md` et de non-`.md`, `.claude/agents` en lien) rejouée sur une copie du hook
+# INSTRUMENTÉE (les noms lus et les lstat sont comptés dans deux fichiers, jamais une durée) ; pour CHAQUE forme : le compte reste sous la borne globale et le
+# verdict est « jugé » dès que la forme dépasse un budget.
+INSTRUMENT_G4P = """
+_ON = {"t": False, "l": False}
+_CT, _CL = %r, %r
+def _tick(n):
+    if n > 0:
+        if _ON["t"]:
+            open(_CT, "a").write("x" * n)
+        if _ON["l"]:
+            open(_CL, "a").write("x" * n)
+_real_scandir, _real_listdir, _real_lstat = os.scandir, os.listdir, os.lstat
+class _Sc:
+    def __init__(self, it):
+        self.it = it
+    def __enter__(self):
+        self.c = self.it.__enter__()
+        return self
+    def __exit__(self, *a):
+        return self.it.__exit__(*a)
+    def __iter__(self):
+        return self
+    def __next__(self):
+        e = next(self.c)
+        _tick(1)
+        return e
+os.scandir = lambda *a, **k: _Sc(_real_scandir(*a, **k))
+def _ld(*a, **k):
+    r = _real_listdir(*a, **k)
+    _tick(len(r))
+    return r
+os.listdir = _ld
+def _ls(*a, **k):
+    _tick(1)
+    return _real_lstat(*a, **k)
+os.lstat = _ls
+def _lister_g4p(*a, **k):
+    _ON["l"] = True
+    try:
+        return _lister_g4p_r(*a, **k)
+    finally:
+        _ON["l"] = False
+def candidats_g4p(*a, **k):
+    _ON["t"] = True
+    try:
+        return _candidats_g4p_r(*a, **k)
+    finally:
+        _ON["t"] = False
+"""
+
+
+def copie_instrumentee(ctx, dossier_scripts, ct, cl):
+    """Copie ARMÉE du hook du dossier donné (récent ou ancien : `_lister_g4p` et `candidats_g4p` sont renommées, des enveloppes les rappellent) qui compte, dans `ct`
+    (toute la descente : scandir, listdir, lstat) et `cl` (le seul énumérateur `_lister_g4p`), un octet par nom lu ou par lstat."""
+    texte = open(os.path.join(ctx.copie_forcee(dossier_scripts, "armed"), "planning-hook.sh"), encoding="utf-8").read()
+    for ancien, nouveau in (("\ndef _lister_g4p(", "\ndef _lister_g4p_r("), ("\ndef candidats_g4p(", "\ndef _candidats_g4p_r("),
+                            ("\nimport urllib.parse\n", "\nimport urllib.parse\n" + INSTRUMENT_G4P % (ct, cl))):
+        if texte.count(ancien) != 1:
+            raise RuntimeError("copie instrumentée : %d occurrence(s) de %r" % (texte.count(ancien), ancien))
+        texte = texte.replace(ancien, nouveau)
+    d = ctx.unique("instr-g4p")
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, "planning-hook.sh"), "w", encoding="utf-8") as fh:
+        fh.write(texte)
+    os.chmod(os.path.join(d, "planning-hook.sh"), 0o755)
+    return d
+
+
+def _vide(chemin):
+    os.makedirs(os.path.dirname(chemin), exist_ok=True)
+    open(chemin, "w").close()
+
+
+def _remplir(dossier, n, prefixe="x", ext=".dat", mix_md=False):
+    for i in range(n):
+        _vide(os.path.join(dossier, "%s%04d%s" % (prefixe, i, ".md" if (mix_md and i % 2) else ext)))
+
+
+def forme_g4p(ctx, nom):
+    """Lab (racine) de la forme `nom` de la grille ; les formes sont décrites par leur nom (dossiers × largeur ou niveaux × largeur). `.claude/agents` porte toujours la
+    définition d'un juge `ent` : seule la forme (budget dépassé ou non) décide du jugement."""
+    lab = fabriquer_lab(ctx, "g4p-20-" + nom, agents={"ent-juge": agent_juge("ent")})
+    agents = os.path.join(lab, ".claude", "agents")
+    if nom == "petit":
+        _remplir(agents, 5)
+    elif nom == "1x900":
+        _remplir(agents, 900)
+    elif nom == "1x2000":
+        _remplir(agents, 2000)
+    elif nom == "16x1001":
+        for k in range(16):
+            _remplir(os.path.join(agents, "d%02d" % k), 1001)
+    elif nom == "256x10":
+        for k in range(256):
+            _remplir(os.path.join(agents, "d%03d" % k), 10)
+    elif nom == "300x3":
+        for k in range(300):
+            _remplir(os.path.join(agents, "d%03d" % k), 3)
+    elif nom in ("10niveaux x40", "10niveaux x60"):
+        largeur, courant = int(nom[-2:]), agents
+        for niveau in range(10):
+            _remplir(courant, largeur, prefixe="n%d-" % niveau)
+            courant = os.path.join(courant, "sous")
+            os.makedirs(courant, exist_ok=True)
+    elif nom == "mixte 5x300":
+        for k in range(5):
+            _remplir(os.path.join(agents, "m%d" % k), 300, mix_md=True)
+    elif nom == "40x10 md":
+        for k in range(40):
+            _remplir(os.path.join(agents, "d%02d" % k), 10, ext=".md")
+    elif nom == "300+600":
+        _remplir(agents, 299)
+        _remplir(os.path.join(agents, "gros"), 600)
+    elif nom == "lien 2000":
+        reel = dossier_neuf(ctx, "reel-g4p-20")
+        ecrire(os.path.join(reel, "ent-juge.md"), agent_juge("ent"))
+        _remplir(reel, 2000)
+        shutil.rmtree(agents)
+        os.symlink(reel, agents)
+    else:
+        raise RuntimeError("forme inconnue " + nom)
+    return lab
+
+
+# (forme, verdict attendu) : « juge » dès que la forme dépasse un budget (512 entrées au total, 256 dossiers), « silence » sinon (le juge `ent` seul, index complet)
+GRILLE_G4P = (("petit", "silence"), ("1x900", "juge"), ("1x2000", "juge"), ("16x1001", "juge"), ("256x10", "juge"), ("300x3", "juge"),
+              ("10niveaux x40", "silence"), ("10niveaux x60", "juge"), ("mixte 5x300", "juge"), ("40x10 md", "silence"), ("300+600", "juge"), ("lien 2000", "juge"))
+
+
+def grille_g4p(ctx, dossier_scripts):
+    """[(forme, événement, verdict, noms lus et lstat de `_lister_g4p`, total de la descente)] de la grille sur le hook du dossier donné (récent ou ancien)."""
+    ct, cl = ctx.unique("compte-total"), ctx.unique("compte-lister")
+    instrumente = copie_instrumentee(ctx, dossier_scripts, ct, cl)
+    lignes = []
+    for nom, _attendu in GRILLE_G4P:
+        lab = forme_g4p(ctx, nom)
+        for evenement, fabrique in EVENEMENTS_09:
+            open(ct, "w").close()
+            open(cl, "w").close()
+            rc, out, err = ctx.lancer(fabrique(lab, "ent", RAPPORT_SANS_PREUVE), cwd=lab, dossier=instrumente, extra_env={"HOME": dossier_neuf(ctx, "home-g4p-20")})
+            verdict = "juge" if _attendu_juge(evenement, rc, out, err) is None else ("silence" if (classer(rc, out) == "silence" and not err) else "autre")
+            lignes.append((nom, evenement, verdict, os.path.getsize(cl), os.path.getsize(ct)))
+        if nom != "lien 2000":
+            shutil.rmtree(lab, ignore_errors=True)
+    return lignes
+
+
+def controle_g4p_20(ctx, script):
+    """R-G4P-20 (46.1-fix-6 passe 3, P461-MGR-D-09) : le travail total de la descente est borné par une constante GLOBALE. Pour CHAQUE forme de GRILLE_G4P et aux deux
+    événements : verdict attendu (jugé dès que la forme dépasse un budget), noms lus + lstat de l'énumérateur <= BORNE_TRAVAIL_G4P + 2, total de la descente
+    <= BORNE_TRAVAIL_G4P + 2 x BORNE_ENTREES_G4P + 16 (la relecture et le lstat de `definitions_dossier`, bornés par les entrées examinées). Comptes, jamais une durée."""
+    chemin = os.path.join(_dossier(ctx, script), "planning-hook.sh")
+    texte = open(chemin, encoding="utf-8").read()
+    m = re.search(r"^BORNE_ENTREES_G4P = (\d+)$", texte, flags=re.M)
+    if not m or not re.search(r"^BORNE_TRAVAIL_G4P = 2 \* BORNE_ENTREES_G4P$", texte, flags=re.M):
+        return False, "BORNE_ENTREES_G4P et BORNE_TRAVAIL_G4P = 2 * BORNE_ENTREES_G4P attendues dans le hook"
+    borne_e = int(m.group(1))
+    borne_t = 2 * borne_e
+    attendus, fautes, pire_l, pire_t = dict(GRILLE_G4P), [], 0, 0
+    for nom, evenement, verdict, lister, total in grille_g4p(ctx, _dossier(ctx, script)):
+        pire_l, pire_t = max(pire_l, lister), max(pire_t, total)
+        if verdict != attendus[nom]:
+            fautes.append("%s %s : verdict %s attendu — obtenu %s" % (nom, evenement, attendus[nom], verdict))
+        if lister > borne_t + 2:
+            fautes.append("%s %s : %d noms lus et lstat de l'énumérateur (borne %d + 2)" % (nom, evenement, lister, borne_t))
+        if total > borne_t + 2 * borne_e + 16:
+            fautes.append("%s %s : %d au total (borne %d)" % (nom, evenement, total, borne_t + 2 * borne_e + 16))
+    return (not fautes), ("; ".join(fautes[:4]) if fautes else
+                          "%d formes x 2 événements : verdicts attendus, énumérateur <= %d (pire %d), total <= %d (pire %d)" % (len(GRILLE_G4P), borne_t + 2, pire_l, borne_t + 2 * borne_e + 16, pire_t))
+
+
 # =================================================================================================
 # Canary de session : cas G4P-handback et G4P-stop (R-CANG-G4P)
 # =================================================================================================
@@ -2000,6 +2177,7 @@ def sec_stop(ctx):
             ("R-G4P-17", controle_g4p_17, "verrou de l'état tenu : décision inchangée, erreur tracée"),
             ("R-G4P-18", controle_g4p_18, "chemin du tool_input ignoré pour SubagentHandback"),
             ("R-G4P-19", controle_g4p_19, "énumération d'un dossier bornée avant sa liste complète"),
+            ("R-G4P-20", controle_g4p_20, "point fixe : travail total de la descente borné globalement, grille de formes"),
             ("R-G4P-11", controle_g4p_11, "P461-D-04 : un seul blocage par agent_id, passage tracé"),
             ("R-G4P-12", controle_g4p_12, "P461-D-04 : jamais rejugé après hand-back, stop_hook_active lu"),
             ("R-G4P-13", controle_g4p_13, "P461-D-04a : état borné, sous verrou, jamais suivi")):
@@ -2098,6 +2276,11 @@ def sec_mutants_stop(ctx):
     # passe 2 : `>=` au lieu de `>` (frontière à 512) -> R-G4P-15 ; l'énumération complète remise (la borne du parcours ne coupe plus) -> R-G4P-19
     tuer(ctx, "G4P-ENTREES-FRONTIERE", "# g4p-entrees", 'if etat["entrees"] >= BORNE_ENTREES_G4P:  # g4p-entrees', "R-G4P-15", controle_g4p_15)
     tuer(ctx, "G4P-ENUM-BORNE", "# g4p-enum-borne", "if False:  # g4p-enum-borne", "R-G4P-19", controle_g4p_19)
+    # passe 3 : le dossier tronqué n'arrête plus la descente (`continue`) -> R-G4P-20 par le compte ; le budget n'est plus global (par dossier seulement) -> R-G4P-20 ;
+    # la boucle de lstat ne s'arrête plus à la borne -> R-G4P-20
+    tuer(ctx, "G4P-TRONQUE-ARRET", "# g4p-tronque-arret", "continue  # g4p-tronque-arret", "R-G4P-20", controle_g4p_20)
+    tuer(ctx, "G4P-TRAVAIL-PAR-DOSSIER", "# g4p-travail-global", "restant = BORNE_TRAVAIL_G4P  # g4p-travail-global", "R-G4P-20", controle_g4p_20)
+    tuer(ctx, "G4P-TRAVAIL-LSTAT", "# g4p-travail-lstat", "if False:  # g4p-travail-lstat", "R-G4P-20", controle_g4p_20)
     tuer(ctx, "G4P-ADHESION-PAR-LAB", "# g4p-adhesion-par-lab", "except ZeroDivisionError:  # g4p-adhesion-par-lab", "R-G4P-16", controle_g4p_16)
     tuer(ctx, "G4P-INDETERMINE-SANS-LAB", "# g4p-indetermine-sans-lab", "if False:  # g4p-indetermine-sans-lab", "R-G4P-16", controle_g4p_16)
     tuer(ctx, "G4P-INDETERMINE-TRACE", "# g4p-indetermine-trace", "if False:  # g4p-indetermine-trace", "R-G4P-16", controle_g4p_16)

@@ -2770,9 +2770,14 @@ def agent_a_bash(texte):
 BORNE_DOSSIERS_G4P = 256
 BORNE_OCTETS_G4P = BORNE_OCTETS_INDEX
 BORNE_ENTREES_G4P = 512
+# 46.1-fix-6 passe 3 (P461-MGR-D-09, point fixe) : UN SEUL compteur `travail` — noms lus par `scandir` + `lstat` faits — partagé par toute la descente, toutes
+# portées confondues, borné par BORNE_TRAVAIL_G4P (= 2 × BORNE_ENTREES_G4P : une entrée examinée coûte un nom lu et un lstat). La borne ne dépend ni du nombre de
+# dossiers, ni de leur largeur, ni de la profondeur, ni du nombre de dossiers tronqués : à la borne, ou au premier dossier tronqué, l'index est INCOMPLET (donc jugé,
+# P461-D-02) et la descente s'ARRÊTE pour toutes les portées. Le `lstat` d'un dossier qui dépasse la borne n'est jamais fait.
+BORNE_TRAVAIL_G4P = 2 * BORNE_ENTREES_G4P
 
 
-def _lister_g4p(dossier, racine_de_portee):
+def _lister_g4p(dossier, racine_de_portee, etat):
     """([(nom, mode lstat, taille)] triés, état) de l'énumération PROPRE à G4′ d'un dossier : jamais un lien suivi (lstat par entrée). État `ok` ;
     `tronque` (plus de BORNE_AGENTS_PAR_DOSSIER entrées : seules les premières sont rendues) ; `absent` — ENOENT ou ENOTDIR sur la RACINE d'une portée,
     portée vide légitime, jamais une indexation incomplète ; `non-listable` — toute autre OSError sur la racine, TOUTE OSError sur un sous-dossier
@@ -2780,27 +2785,36 @@ def _lister_g4p(dossier, racine_de_portee):
     46.1-fix-6 passe 2 : l'énumération est BORNÉE AVANT la liste complète — `os.scandir` s'arrête à BORNE_AGENTS_PAR_DOSSIER + 1 noms (le coût d'un dossier de
     centaines de milliers d'entrées ne dépend plus de sa taille). Au-delà, l'état est `tronque` (donc l'index est incomplet, donc G4′ juge) ; les noms rendus
     sont alors les premiers lus dans l'ordre du système de fichiers, triés, sans importance puisque la troncature suffit à juger. Sous la borne, la liste est
-    complète et triée comme avant."""
+    complète et triée comme avant. Passe 3 : `etat["travail"]` (noms lus + lstat, toute la descente) est le SEUL compteur ; la lecture s'arrête à
+    min(BORNE_AGENTS_PAR_DOSSIER, restant) + 1 noms, un dossier qui dépasse est `tronque` SANS aucun lstat, et la boucle de lstat s'arrête à la borne globale."""
     noms = []
+    restant = BORNE_TRAVAIL_G4P - etat["travail"]  # g4p-travail-global
+    limite = min(BORNE_AGENTS_PAR_DOSSIER, max(restant, 0))
     try:
         with os.scandir(dossier) as parcours:  # g4p-enum-ouverture
             for entree in parcours:
                 noms.append(entree.name)  # g4p-enum-lu
-                if len(noms) > BORNE_AGENTS_PAR_DOSSIER:  # g4p-enum-borne
+                if len(noms) > limite:  # g4p-enum-borne
                     break
     except (FileNotFoundError, NotADirectoryError):
         return [], ("absent" if racine_de_portee else "non-listable")
     except OSError:
         return [], "non-listable"
+    etat["travail"] += len(noms)
+    if len(noms) > limite:
+        return [], "tronque"
     noms.sort()
     entrees = []
-    for nom in noms[:BORNE_AGENTS_PAR_DOSSIER]:
+    for nom in noms:
+        if etat["travail"] >= BORNE_TRAVAIL_G4P:  # g4p-travail-lstat
+            return [], "tronque"
+        etat["travail"] += 1
         try:
             infos = os.lstat(os.path.join(dossier, nom))
         except OSError:
             return [], "non-listable"
         entrees.append((nom, infos.st_mode, infos.st_size))
-    return entrees, ("tronque" if len(noms) > BORNE_AGENTS_PAR_DOSSIER else "ok")
+    return entrees, "ok"
 
 
 def _collecter_g4p(racine_de_portee, cible, signaux, etat, recursif):
@@ -2814,8 +2828,9 @@ def _collecter_g4p(racine_de_portee, cible, signaux, etat, recursif):
         etat["dossiers"] += 1
         if etat["dossiers"] > BORNE_DOSSIERS_G4P:
             etat["incomplet"] = True
+            etat["arret"] = True
             break
-        entrees, lecture = _lister_g4p(dossier, est_racine)
+        entrees, lecture = _lister_g4p(dossier, est_racine, etat)
         if lecture == "absent":
             continue
         if lecture == "non-listable":
@@ -2823,7 +2838,8 @@ def _collecter_g4p(racine_de_portee, cible, signaux, etat, recursif):
             continue
         if lecture == "tronque":  # g4p-tronque : l'index est incomplet, donc jugé ; `definitions_dossier` (liste complète) n'est JAMAIS appelée sur ce dossier
             etat["incomplet"] = True
-            continue
+            etat["arret"] = True
+            break  # g4p-tronque-arret : un dossier tronqué ou le budget de travail épuisé suffit à juger, la descente s'arrête (toutes portées)
         sous, epuise = [], False
         for nom, mode, taille in entrees:
             etat["entrees"] += 1
@@ -2837,6 +2853,7 @@ def _collecter_g4p(racine_de_portee, cible, signaux, etat, recursif):
                 etat["octets"] += min(taille, BORNE_LECTURE_DEFINITION + 1)
         if epuise or etat["octets"] > BORNE_OCTETS_G4P:
             etat["incomplet"] = True
+            etat["arret"] = True
             break
         hors_index = []
         trouves.extend(definitions_dossier(dossier, cible, signaux, hors_index).get(cible, []))
@@ -2854,7 +2871,7 @@ def candidats_g4p(agent_type, racines, home, signaux):
     entrées au-delà de la borne, budget d'octets). Hors d'atteinte, limite nommée (P461-D-02a, P461-D-08) : définitions passées par `--agents`,
     règle « le plus proche du répertoire de travail », rechargement à chaud, dossier rendu illisible entre sa liste et sa lecture."""
     cible = normaliser(agent_type)
-    etat = {"dossiers": 0, "octets": 0, "entrees": 0, "incomplet": False}
+    etat = {"dossiers": 0, "octets": 0, "entrees": 0, "travail": 0, "incomplet": False, "arret": False}
     portees = [(os.path.join(racine, ".claude", "agents"), cible, True) for racine in racines]
     if isinstance(home, str) and home.startswith("/"):
         portees.append((os.path.join(home, ".claude", "agents"), cible, True))
@@ -2864,6 +2881,8 @@ def candidats_g4p(agent_type, racines, home, signaux):
                 portees.extend((dossier, normaliser(agent), False) for dossier in dossiers_agents_version(version))
     candidats = []
     for dossier, cible_portee, recursif in portees:
+        if etat["arret"]:  # g4p-arret-portees
+            break
         trouves = _collecter_g4p(dossier, cible_portee, signaux, etat, recursif)
         candidats.extend(trouves)  # g4p-union
     return candidats, etat["incomplet"]
