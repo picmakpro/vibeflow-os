@@ -538,3 +538,149 @@ quick), avancés en fast-forward sur la branche de phase.
 
 **Jalon 2** : campagne unique `toutes --contre-base --detache=<scratchpad>/p461-reprise-jalon2b`, lancée le 2026-12-07
 vers 15:48 sous `nice -n 10`, charge 23, sur la tête `c7059cd4` (borne 28994 s).
+
+## Reprise du 2026-12-08 (manager de reprise, à froid)
+
+Le manager précédent a été perdu au changement de compte Claude de Willy. Reprise sur brief du head (vibeflow-head,
+session principale, 2026-12-08).
+
+- **Verrou** : périmé (âge 20 217 s, même owner), `takeover --ws=gouvernance` → génération
+  `DRIVER.lock.gen.1796728961.86636`, `orphans_count` 0. Invariants : 3 (SAIN). Flags d'enchaînement relus à `false`
+  tous les deux, aucune écriture. Snapshot de budget reposé sous la nouvelle génération.
+- **État non commité trouvé** : rapport et DAG de mission, mémoire de vf-coder (une note : outil Bash sans `timeout`).
+  Examiné et commité tel quel : `9f481401`. Ce commit ne touche ni `plugin/` ni `scripts/`, donc le code est celui de
+  `c7059cd4`.
+- **Poussée** : `3f6e4c9a..9f481401` en fast-forward sur `origin/gouvernance/phase-46.1-execution` (compte picmakpro par
+  credential helper ponctuel, sans `gh auth switch`).
+- **Sortie du jalon 2** copiée dans le scratchpad de la session de reprise (sha256 `55615124…`), car l'original
+  pouvait disparaître.
+
+### Repos des labs, sondé le 2026-12-08 à 12:26 (lecture seule, sans `lsof`)
+
+`lsof` est proscrit sur ce poste : un gel en état U, insensible à KILL, a été mesuré le 2026-11-02. Le repos est donc
+sondé par `proc_pidinfo` (cwd), `proc_pidfdinfo` (descripteurs vnode) et `proc_pidpath` (exécutable). Chaque sonde est
+bornée à 30 s et calibrée sur un descripteur connu. Frontière de chemin : `== lab` ou `lab/…`.
+
+| Moment | `~/jarvis-keystone` | `~/BusinessFlow-Lab` |
+|---|---|---|
+| 2026-12-08 12:26 (504 processus, 4 973 descripteurs vnode, 17 cwd illisibles) | 0 | 0 → **au repos** |
+
+Limites : les processus d'autres utilisateurs sont invisibles, les 17 processus au cwd illisible ne sont pas jugés, un
+fichier supprimé ou un lien n'est pas résolu. Ce n'est pas la mesure formelle des plans 05 et 11, qui prescrivent
+`lsof -Fn`. Cette prescription entre en conflit avec l'interdit du poste : point à trancher avant l'exécution (voir
+les décisions attendues).
+
+### Jalon 2 — campagne et imputation (P461-D-16, P461-HEAD-D-01)
+
+Campagne : `toutes --contre-base`, outil figé (sha256 `cf48d0a1…`, identique à `EMPREINTE ok`), tête `c7059cd4`, du
+2026-12-07 14:47 UTC au 2026-12-08 03:04 locale, sous `nice -n 10`. La charge a dépassé 100.
+
+```
+TOUTES-BILAN suites=202 vertes=180 rouges=22 zero-ok=0 s=40656
+TOUTES-CONTRE-BASE rouges=22 sur-base=6 hors-base=16
+```
+
+Les 6 rouges sur base sont les mêmes qu'au jalon 1 : description-fidelity, planning-not-inflight, dag,
+split-planning, check-gsd-config, quick-validate. Ce sont des préexistants.
+
+**Imputation des 16 rouges hors base** (geste du manager, 2026-12-08, de 12:24 à 15:45) : banc
+`imputer16.sh` au scratchpad, une suite à la fois, `nice -n 10`, HOME neuf, attente tant que la charge à 1 min dépasse 24.
+- Phase A : la suite seule sur la tête (worktree).
+- Phase B : les rouges de A sur l'export de la base de fusion `dd5c4f2a`. `plugin/cockpit` y est identique à la tête ;
+  `origin/main` (v2.77.0) a bougé de 610 fichiers dans le cockpit et ne compare donc rien.
+- Phase C : rejeu sur la tête au repos.
+- Phases D à I : discrimination ciblée.
+- Comparaison par ENSEMBLE d'assertions en échec (`FAIL — <id>` triés), jamais par le seul nombre.
+
+| Suite | Tête seule (A, puis C) | Base `dd5c4f2a` | Verdict |
+|---|---|---|---|
+| `_internal/test-vf-portable` | rc 1, T2 | rc 1, T2 ; `LC_ALL=C` : 16 ok des deux côtés | préexistant venu de main (locale) ; T9/T11, qui installent par `vibeflow-update.sh` modifié par la branche, verts |
+| `cockpit-transcript` | rc 1, T27.C1 | rc 1, T27.C1 | préexistant venu de main |
+| `cockpit-securite` | rc 1, FB3.5 (borne de 10 s) | rc 1, FB3.5 | préexistant venu de main |
+| `cockpit-lancer-bandeau` | rc 1, M-FOCUS ×4 | rc 1, mêmes 4 | préexistant venu de main |
+| `cockpit-terminal-session` | rc 1, T12.1+T12.5 puis T12.5 seul (charge 8) ; export de la tête ×2 : T12.5 | B rc 0, D rc 1 (T12.5) | préexistant venu de main (intermittent sur la base) ; même code de cockpit |
+| `cockpit-git-details` | rc 0 | — | instable |
+| `cockpit-git-entete` | rc 0 | — | instable |
+| `cockpit-terminal-lanceur` | rc 0 | — | instable |
+| `cockpit-terminal-client` | rc 0 | — | instable |
+| `cockpit-terminal-xterm` | rc 0 | — | instable |
+| `cockpit-projet` | rc 0 (190 PASS / 0 FAIL, 1967 s) | — | instable (au jalon 1, classé préexistant par construction) |
+| `cockpit-lancer-chat` | A rc 1 (TC.5c ×2, M-CLIENT-CHAT-FORCE), C rc 0 | rc 1 (M-CLIENT-CHAT-FORCE) | instable |
+| `cockpit-git-signature` | A rc 1 (H0, charge 63 en fin), C rc 0 | rc 0 | instable |
+| `cockpit-lancer-mode` | A rc 1 (LM.Q8), C rc 0 | rc 0 | instable |
+| `cockpit-terminal-tiroir` | A rc 1 (T20.4, TU.6, TU.7), C rc 0 | rc 1 (TP.10, TP.11) | instable |
+| `cockpit-equipe` | rc 1 (EK13, 768 px) en A, en C et sur l'export de la tête | rc 0 ×2 | instable : course de cadrage, voir ci-dessous |
+
+**`cockpit-equipe`, EK13, démonstration de non-imputabilité.**
+- Rouge 3 fois sur 3 sur le code de la tête, vert 2 fois sur 2 sur la base : il fallait savoir ce qui sépare les deux.
+- Export de la tête avec le `.planning/` de la base : rouge. Le planning n'y est pour rien.
+- Base avec le `plugin/planning-core` de la tête (tout le code de la 46.1) : **vert**.
+- Base avec le `.claude/` de la tête (seules les mémoires d'agents diffèrent ; aucun code du cockpit ni du conductor ne
+  les lit, vérifié par grep) : rouge une fois, puis **vert** une fois avec une sonde instrumentée.
+- Le texte et la hauteur de `#context` sont identiques dans tous les cas : « Équipe / Aucune mission en cours / 12 actifs… »,
+  127 px, bas à 235 px.
+- Ce qui distingue les rouges : `__vfCadrage.bas=191`. Le cadrage est calculé avant que `#context` atteigne sa hauteur
+  finale (t de 265 à 720 ms au rouge, de 133 à 170 ms au vert).
+- Conclusion : course de rendu dans la page du cockpit, dont le code est identique à main. Non imputable à la 46.1.
+
+**Ligne consignée** (`46.1-JALONS.txt`, `46.1-CONTROLES.sh jalon 2` → `JALON-VERIF 2 ok`, rc 0 sous bash et sous zsh) :
+`JALON 2 commit=c7059cd4… date=2026-12-07T14:47:14Z TOUTES-BILAN suites=202 vertes=180 rouges=22 zero-ok=0 s=40656
+imputables=0 preexistants=11 instables=11`.
+
+**Verdict P461-HEAD-D-01** : 0 rouge imputable à la 46.1 parmi les 110 suites d'origine et parmi les 92 venues de main.
+Les 11 préexistants sont les 6 sur base, plus 5 venus de main, reproduits sur `dd5c4f2a` avec les mêmes assertions. Les
+11 instables passent au vert seuls ou tiennent à une course de rendu démontrée.
+- **Limite** : la CI Linux, qui ferait autorité sur les suites temporelles, est toujours bloquée par la facturation.
+- **Limite** : `cockpit-terminal-session` T12.5 rougit 3 fois sur 3 sur la tête et 1 fois sur 2 sur la base. Le code est
+  identique, mais l'échantillon reste petit.
+
+### Décisions du manager de reprise
+
+- **P461-MGR-D-13 — référence de comparaison du jalon 2 = base de fusion `dd5c4f2a`, pas `origin/main`.**
+  `git diff --stat HEAD origin/main -- plugin/cockpit` donne 610 fichiers : main a avancé depuis la resync. Sur la base
+  de fusion, `plugin/cockpit` est identique octet pour octet à la tête (0 fichier) : c'est le seul code de main que la
+  branche embarque. Le jalon 1 avait comparé à `de19669b`, la main de l'époque.
+- **P461-MGR-D-14 — `cockpit-equipe` classée instable sur démonstration, sans rejeu supplémentaire.** Dans la bisection,
+  aucun code de la 46.1 ne reproduit le rouge (base plus `plugin/planning-core` de la tête : vert). Le seul écart restant,
+  les mémoires d'agents, donne les deux issues, et le mécanisme est une course de cadrage mesurée (voir l'imputation).
+  Arrêt de la bisection : chaque suite coûte de 3 à 5 min de poste partagé.
+- **P461-MGR-D-15 — le repos est sondé sans `lsof`.** Mémoire du manager : gel en état U, insensible à KILL, mesuré le
+  2026-11-02. La sonde du manager passe par `proc_pidinfo`. La mesure formelle des plans 05 et 11 (`lsof -Fn`) reste
+  celle du plan ; elle est signalée à Willy comme risque d'outillage (voir le point d'arrêt).
+
+## Point d'arrêt du 2026-12-08 (~15:50) — `human_needed`, plan 11, Tâche 1
+
+**Fait.** Jalon 2 imputé et consigné (`imputables=0`). Le prérequis manager du checkpoint 46.1-11 est rempli. Empreinte
+de l'outil : `EMPREINTE ok` (sha256 `cf48d0a1…`, regels=1). Labs au repos à 12:26 par la sonde du manager (0/0).
+
+**Pourquoi l'arrêt.** La Tâche 1 du plan 11 est un `checkpoint:decision` `blocking-human`. P461-D-07 n'admet que la
+réponse de Willy donnée à l'exécution (« aucune autre source ne vaut réponse »). Aucune décision consignée ne couvre le
+rejeu 6 : ni les autorisations du 2026-10-14, ni P461-HEAD-D-02 ou D-03.
+
+**Faits que Willy doit avoir sous les yeux.**
+1. `ARMEMENT_G4 = "observe"` : G4 n'est pas armé (plan 05 suspendu, P461-HEAD-D-02). Tant que c'est le cas, le rejeu 6
+   n'est **qu'une mesure** : 46.1-12 ne peut pas armer G4′ (`armement_valide`), quelle que soit la réponse au plan 11.
+2. Les labs étant au repos, la branche « labs au repos » de P461-HEAD-D-02 est ouverte pour le plan 05 : rejeu 5b sur
+   la tête, re-mesure de (0) à (7), puis checkpoint `armer-g4`. Ce plan a deux préalables :
+   - un `JALON 1` sur la tête courante (périmé aujourd'hui, `jalon-perime`). La campagne du jalon 2 est une découverte
+     complète de `c7059cd4`, le même code que HEAD : le manager peut en tirer la ligne `JALON 1` sans relancer 11 h de
+     suites ;
+   - la réponse `armer-g4` de Willy donnée À CETTE exécution. Le plan exclut celle du 2026-10-17 (« réponse donnée à une
+     autre question »).
+3. Ordre recommandé si l'objectif d'armement est maintenu : 05 (rejeu 5b, puis `armer-g4`), puis 11 (rejeu 6), puis 12
+   (limites (cb) à (ce) présentées avant tout armement de G4′). Le rejeu 6 joué avant 05 serait à refaire sur le code
+   armé.
+4. Mesure formelle du repos : les plans prescrivent `lsof -Fn`, proscrit sur ce poste depuis le gel du 2026-11-02. Les
+   sondes `lsof -n -F pcn` du manager précédent sont pourtant passées sans gel (2026-12-03 à 12-07). Recommandation :
+   garder la commande du plan, lancée détachée, recoupée par la sonde `proc_pidinfo` ; en cas de gel, rien n'est tué et
+   l'exécution remonte.
+5. Bilan du canary `G4P-sequence` (46.1-10) : vert (SUMMARY de 46.1-10, Tâche 2).
+
+**Options du plan 11** (texte du plan, Tâche 1) :
+- `rejeu-6-oui` : rejeu réel en lecture seule de l'étape 6, labs au repos. Une lecture, plus au plus une seconde, et
+  seulement sur divergence d'empreinte d'arbre ; aucun attendu ajouté par l'exécuteur.
+- `rejeu-6-non` (défaut, repli sûr) : aucun rejeu réel ; G4′ ne pourra pas être armé dans cette phase.
+
+**Reprise.** Sur réponse de Willy (identifiant, canal, date) : dispatch de vf-coder sur le plan 11, Tâche 1 rejouée
+(empreinte, repos re-mesuré, réponse relayée), puis Tâche 2. Si Willy choisit d'abord le plan 05 : le manager tire la
+ligne `JALON 1` de la campagne du jalon 2, puis dispatch du plan 05. Le verrou est relâché au rendu.
