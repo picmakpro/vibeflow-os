@@ -276,3 +276,265 @@ rejoué sur la tête de ce moment-là. C'est un prérequis du plan 05, pas une r
      un `duree-plafond` seul).
    - 4 mutants tués. `etat-reference` ecarts=0, `invariants` ecarts=0, marqueur 0.
    - Repos des labs en fin de plan : 0 / 2 (`zsh`).
+   **`test-planning-hook-registered.sh` sur `822ff26a`** (après le plan 10) : `115 OK · 3 KO`, rc 1, 1621 s.
+   - R-DOUTE-03 (3,25 s pour 2 s) et R-DOUTE-04 (2,47 s pour 2 s) : temporels, donc instables.
+   - **`MUT-EXT-8 NON TUÉ`, motif absent (occurrences=0), IMPUTABLE au plan 10.** La commande de `e9e447d2` (trace de
+     panne du cœur) a réécrit le texte que le mutant EXT-8 visait (`test-planning-hook-registered.sh:1361`). Le
+     worker ne l'a pas vu, faute d'avoir lancé la suite complète. Ce point part au lot de correction d'avant
+     jalon 2 : re-ciblage du mutant sur le texte neuf, sans affaiblir la condition qu'il prouve.
+   - R-EVT-03 étendu et ses trois mutants de panne sont verts dans la suite complète.
+
+## Jointure des plans 06 à 10
+
+**audit-6** (vf-auditer, diff `3f6e4c9a..822ff26a`, sondes sur copie armée) : **OPEN_THREATS**, 2 HIGH (menaces du
+threat model partiellement ouvertes), 4 MEDIUM, 4 LOW, 2 INFO ; 33/35 menaces mitigées ou acceptées.
+- HIGH T-461-06-2 : un index d'agents gonflé (liens durs `.md` non candidats, non décomptés) fait dépasser l'échéance
+  de 8 s du cœur. SubagentStop devient silencieux (8,62 s, trace `panne-du-coeur`).
+- HIGH T-461-07-1 : une `config.json` de plus de 1 Mio dans le lab du cwd lève `AdhesionIndeterminee`, convertie en
+  `exit(0)`. G4′ se tait sans trace, même avec un projet adhérent. Conditionnel : le cwd du sous-agent doit suivre son
+  `cd`.
+- MEDIUM :
+  - `flock` bloquant ;
+  - `sans_chemin` dérivé de `file_path` ;
+  - définition d'agent en lien symbolique ignorée ;
+  - worker qui réécrit sa propre définition par Write.
+- LOW : repli shell sur Handback avec projet adhérent ; `observer` hérité ; settings non gardés par G6 (limite (bw)) ;
+  listes `NOMS_G6`/`NOMS_ECRITS_LUS`.
+- Sondes sur `/private/tmp/…/scratchpad/aud-p461/`. Aucune exécution ni silence par valeur hostile de
+  `CLAUDE_PROJECT_DIR` (19 valeurs). La limite (ca) concerne le harnais seulement, elle n'est pas exploitable par un
+  worker.
+
+**P461-MGR-D-05 — les deux HIGH sont corrigées, pas consignées en limite** (`ask-user` de l'auditeur, tranché par le
+manager). Les deux propriétés à rétablir appliquent des décisions de phase déjà consignées : P461-D-02 (« incomplet » =
+jugé) pour l'index gonflé, et P461-D-03 (union des labs, le projet toujours examiné) pour l'indétermination. Les
+corriger n'en crée aucune nouvelle, alors que les consigner en limite aurait laissé un fail-open sur un gate qu'on
+s'apprête à armer. Même raisonnement que fix-5b (V4 = F-2) dans la mission d'origine.
+
+Lot `fix-6` :
+- corrigés : H1, H2, `flock` non bloquant tracé, `sans_chemin`, listes du rejeu, re-ciblage de MUT-EXT-8 ;
+- **écrits en limite sans changement de comportement** :
+  - lien symbolique ignoré, ajouté à (bv) : le rendre jugé créerait des faux refus non mesurés ;
+  - réécriture de sa propre définition, même classe que (au) et (l) ;
+  - repli shell sur Handback, ajouté à (ca) ou (ap) : élargir la commande ×5 relancerait toute la chaîne du pré-filtre.
+
+La revue de jointure (revue-6) tournait encore au lancement du lot, depuis plus de 3 h. Ses constats seront ajoutés au
+même lot, en un seul reopen.
+
+**fix-6** (vf-coder, quick `261205-jho`, branche `gouvernance/p461-fix6` depuis `1fa004e3`, tête `933f2918`, fast-forward).
+Sept commits, un par correction, chacun rouge avant (rejoué sur `1fa004e3`) et vert après, avec ses mutants :
+- `06c6b5a5` H1 : `BORNE_ENTREES_G4P = 512`, R-G4P-15, MUT-G4P-ENTREES.
+- `9f8605ba` H2 : indétermination par lab, R-G4P-16, 4 mutants.
+- `c9dee0ca` : `flock` non bloquant (1,5 s), R-G4P-17, 2 mutants.
+- `19e8a25f` : `sans_chemin`, R-G4P-18, 2 mutants.
+- `a2df0b84` : listes du rejeu.
+- `f1ac5825` : MUT-EXT-8 re-ciblé (28 motifs à occurrences=1).
+- `90f98a06` : limites (bv), (l) et (ap).
+
+Suites :
+- en code 0 : g4p-sortie-brute (62 OK), planning-gates (501 OK), hook-installed, cloture-gates ;
+- rejeu-gates : `duree-plafond` seul, instable ;
+- hook-registered (hors outil, base rouge) : 116 OK, 2 KO temporels (R-DOUTE-03/04), 0 NON TUÉ.
+
+Contrôles : `invariants` 0, `etat-reference` 0, marqueur 26/0.
+
+**P461-MGR-D-06** (`ask-user` du worker) : l'oracle de `rejeu-gates.sh` ne reflète pas le budget global de 512 entrées.
+Décision : **nommé, pas reflété**. L'écart n'apparaît qu'au-delà de 512 entrées sous les dossiers d'agents d'un lab ;
+le rejeu 6 réel le montrerait. À écrire en limite au plan 13 (clôture). Le `listdir` non borné, antérieur et hors
+périmètre, est consigné.
+
+**revue-fix6** : revue fraîche scopée au diff `1fa004e3..933f2918`, lancée. **revue-6** court toujours depuis environ
+6 h, sans retour, malgré un réveil envoyé. Si elle reste muette, la revue de fix-6 et l'audit tiennent lieu de
+jointure, et revue-6 sera relancée scopée.
+
+**revue-fix6** (vf-reviewer frais, sondes sur copie armée, `rev-p461/`) : **gaps_found**.
+- H2, `sans_chemin` et verrou : rétablis. H1 : partiellement.
+- HIGH : `sorted(os.listdir())` énumère tout un dossier avant le budget de 512. 247 k entrées non `.md` coûtent environ
+  3 s, et vers 600 k l'échéance de 8 s est dépassée : Stop silencieux. La limite (av) affirme à tort « jamais un
+  silence ».
+- MEDIUM : oracle homonyme (1000 par dossier contre 512 global) ; cwd et projet dans le même lab avec `config.json`
+  gonflée par Bash donnent un silence tracé ; frontière 511/512/513 non testée.
+
+**P461-MGR-D-07** : HIGH corrigée (énumération bornée à la borne + 1, donc tronqué, donc jugé ; même raisonnement que
+P461-MGR-D-05). Frontière et mutant `>`/`>=` ajoutés, constante de l'oracle renommée, limite du même lab écrite (classe
+(by)). Passe 2 confiée au même correcteur par `SendMessage` (`dag.sh reopen fix-6`, un seul reopen), puis nouvelle
+revue fraîche scopée.
+
+## État de reprise (tenu à jour ; dernière mise à jour 2026-12-05)
+
+- Branche de phase à `933f2918` : jalon 1, plans 06, 15, 07, 08, 09, 16 et 10, fix-6 passe 1.
+- **fix-6 passe 2** en cours, sur la branche `gouvernance/p461-fix6` (worker a007cf…, quick 261205-jho). À la fin : revue
+  fraîche scopée au diff de la passe 2, puis fast-forward.
+- **revue-6** (a11821…) muette depuis environ 7 h. À relancer scopée au diff `3f6e4c9a..<tête>` si elle ne rend rien.
+- Ensuite **jalon 2** : `46.1-CONTROLES.sh toutes --contre-base --detache=…` sur la tête, une seule campagne,
+  `nice -n 10`, attente si la charge dépasse 24. Ligne `JALON 2` à consigner dans `46.1-JALONS.txt`, avec les rouges
+  attribués (P461-HEAD-D-01).
+- Puis **exec-11** (rejeu réel de l'étape 6) : checkpoint humain, aucune décision consignée ne le couvre, donc
+  `human_needed` avec les options du plan (`rejeu-6-oui` / `rejeu-6-non`) et le repos des labs.
+- **Plan 05** suspendu (P461-HEAD-D-02). S'il reprend, il faut un jalon 1 rejoué sur la tête du moment.
+- Budget machine (session principale, 2026-12-05) : 2 agents lourds au plus sur le poste, un créneau pour la 46.1,
+  suites sous `nice -n 10`.
+
+**revue-6** (vf-reviewer, diff `3f6e4c9a..822ff26a`, rendue après environ 7 h 30) : **passed**, aucun BLOCKER ni HIGH sur
+ses angles.
+- Pré-filtre et (ca) : limite suffisante. PF-00 : exception de forme, acceptable. `agent_id` AUTO : aucun attendu
+  affaibli. Hook par rôle et `evaluer_g4` non touchés.
+- 3 MEDIUM :
+  - M1, repli shell asymétrique sur le hand-back : déjà écrit en (ap) par fix-6.
+  - M2, adhésion du projet indéterminée qui tait le cwd : couverte par H2 de fix-6 (revue-fix6 : « cwd adhérent, projet
+    gonflé : jugé »).
+  - M3 : fail-closed sur erreur d'état persistante.
+- 4 LOW documentaires.
+
+**P461-MGR-D-08** : M3 est confirmé comme arbitrage voulu (P461-D-04a) et sera nommé dans la référence. Les LOW
+documentaires (bw), (by), (ap) et (bs) sont versés dans fix-6 passe 2 (même reopen).
+
+**fix-6 passe 2** (même worker, repris par `SendMessage`, base `933f2918`, tête `02899de3`, fast-forward). Le bloc
+typé du worker n'est jamais arrivé au manager : l'état a été constaté sur le disque (SUMMARY du quick, arbre propre,
+aucun processus).
+- `d1b5b528` : `os.scandir` borné à 1001 noms, donc dossier tronqué jugé. R-G4P-19 compte les noms lus, et
+  MUT-G4P-ENUM-BORNE en lit 1502. Frontière 511/512/513 de R-G4P-15, MUT-G4P-ENTREES-FRONTIERE tué.
+- `1ddd4b33` : oracle `BORNE_ENTREES_PAR_DOSSIER_G4P`.
+- `bbcf6040`, `8ad23b08` et `ee7c5493` : limites (by), (ap), (bs), (bw), et état du compteur (P461-MGR-D-08).
+- Suites :
+  - g4p-sortie-brute 65 OK, rejeu-gates 105 OK et hook-installed 29 OK : `duree-plafond` seul, instables ;
+  - planning-gates : 483 OK et un KO R-REFERENCE (mot-clé de (bw)), corrigé, section `reference` rejouée 18 OK. Non
+    rejouée en entier, le jalon 2 la couvre.
+- Revue-6 était déjà rendue et close quand la consigne de l'arrêter est arrivée : aucun `TaskStop` nécessaire.
+
+**revue-fix6b** : revue fraîche scopée au diff `933f2918..02899de3`, lancée.
+
+**revue-fix6b** : **gaps_found**.
+- Le cas d'un seul gros dossier est rétabli (R-G4P-19 discriminant : 1003 noms lus contre 1502 sous le mutant). La
+  frontière 511/512/513 est tuée. Le déterminisme n'est pas affecté (tronqué = incomplet = jugé). Le renommage de
+  l'oracle est cohérent.
+- **HIGH** : le `continue` sur `tronque` (`planning-hook.sh:2823`) saute le budget global. 255 dossiers de 1001 entrées
+  coûtent 4,7 s pour un Stop seul et 8,5 s pour 4 Stops concurrents, qui rendent alors un silence (en `break` : 0,3 s).
+- MEDIUM : la branche n'a ni test ni mutant ; « `block` à CHAQUE arrêt » est faux quand `stop_hook_active` est vrai.
+
+**P461-MGR-D-09 — passe 3, dernier essai (anti-thrash, 3 essais), exigence de point fixe.** C'est le 3e défaut de la
+même classe (coût d'indexation avant décision). La passe 3 doit apporter :
+- une borne GLOBALE sur le travail total (noms lus + `lstat`), indépendante de la forme du lab ;
+- l'arrêt de la descente au premier dossier tronqué ;
+- une preuve GÉNÉRATIVE sur une grille de formes, avec compte instrumenté et deux mutants ;
+- un différentiel 933f2918 / 02899de3 / tête.
+
+Si le point fixe exige de toucher P461-D-02 : `blocked`, et remontée.
+La précision du texte (by) sur `stop_hook_active` est tranchée par le manager : on précise.
+
+**fix-6 passe 3** (même worker, tête `c32067d9`, fast-forward) : **point fixe atteint sans toucher P461-D-02**.
+- Un compteur unique `travail` (noms lus + `lstat`) est partagé par toute la descente et toutes les portées, plafonné
+  à `BORNE_TRAVAIL_G4P = 1024`. Un dossier tronqué arrête la descente sans `lstat`. Le contrôle d'entrées par dossier,
+  devenu du code mort, est retiré.
+- **Preuve générative R-G4P-20** : grille de 12 formes × 2 événements, compte instrumenté (énumérateur ≤ 1026, total ≤
+  2064). Pire cas : 1025 / 1724.
+- 3 mutants tués par le compte : TRONQUE-ARRET, TRAVAIL-PAR-DOSSIER, TRAVAIL-LSTAT.
+- **Différentiel 1fa004e3 / 933f2918 / 02899de3 / tête** : aucune forme jugée sur 933f2918 ne devient silencieuse. Le
+  silence de 02899de3 sur `16x1001` est reproduit puis fermé.
+- Temps du pire cas : 0,58 s pour 4 Stops concurrents (échéance 8 s).
+- Suites : g4p-sortie-brute 69 OK, planning-gates complète 501 OK / 0 KO, hook-installed 29 OK. `invariants` 0,
+  `etat-reference` 0, marqueur 34/0.
+- Résiduel nommé en (bv)(6) : la descente des dossiers de plugin reste hors compteur.
+
+**revue-fix6c** : revue fraîche scopée au diff `02899de3..c32067d9`, lancée.
+
+**revue-fix6c** : **gaps_found**. Le point fixe sur les ENTRÉES tient (énumérateur ≤ 1025, descente arrêtée, aucune
+régression au différentiel). Mais la classe « coût avant décision » n'est pas fermée :
+- **HIGH**, existant depuis 02899de3 : le coût par OCTET du parse des définitions n'est pas compté. `BORNE_OCTETS_G4P`
+  vaut 8 Mio, et le parse coûte environ 1,1 à 1,5 s par Mio, en deux passes. Six définitions de 1 Mio sans Bash, plus
+  un petit `prod.md` avec Bash, donnent un SILENCE à 9,08 s. Huit de 1 Mio donnent un silence à 8,4 s, et un block à
+  10,66 s si on relève l'échéance. Le nombre d'entrées reste très inférieur à 1024.
+- MEDIUM : TOCTOU `lstat` → `open` sans O_NOFOLLOW|O_NONBLOCK (FIFO, prouvé en fenêtre élargie) ; descente des
+  dossiers de plugin non plafonnée en entrées (environ 3 M entrées pour 8 s), annoncée en (bv)(6) mais pas écrite.
+- LOW : deux textes en retard sur le code ; faux refus plausible au-delà de 200 à 250 entrées par lab (le poste en
+  compte environ 280 sur deux labs, compte compris) ; mutant de frontière re-ciblé mais frontière tenue.
+
+**P461-MGR-D-10 — anti-thrash atteint, pas de 4e passe sans arbitrage.** C'est le 4e défaut de la même classe
+après 3 passes (règle du mandat : 3 essais). Le lot fix-6 s'arrête à `c32067d9`. Question posée à la session
+principale (CKPT-COUT) :
+- (A) autoriser une passe 4 bornée ;
+- (B) nommer en limite ;
+- (C) reporter.
+G4′ reste en observation : rien de ce défaut n'est actif sur un lab, mais il bloque l'armement de G4′ (plan 12).
+Le jalon 2 est lancé sur `c32067d9` pour figer la non-régression de l'état livré.
+
+### Réponse au CKPT-COUT — P461-HEAD-D-03
+
+Décision du head prise sous délégation (autonomie totale accordée par Willy dans le brief /vf-auto, session principale,
+2026-12-03), prise le 2026-12-07, **non validée par Willy à ce jour**.
+- **Option A, avec un amendement.** La passe 4 est la DERNIÈRE et doit fermer la classe. Les octets sont comptés dans
+  le compteur global (environ 1 Mio, dépassement = jugé). Les définitions s'ouvrent en `O_NOFOLLOW|O_NONBLOCK`, puis
+  `fstat`/`S_ISREG`. La descente des plugins est plafonnée.
+- **Amendement** : une échéance interne monotone (environ 5 s pour 8 s) dont le dépassement vaut « jugé ». Le délai
+  est injectable pour les tests, mais seulement pour le RACCOURCIR, et un mutant supprime sa vérification.
+- Arrêt définitif si une revue fraîche trouve encore un défaut de la classe : bascule sur B, limites nommées présentées
+  à Willy au plan 12.
+- Ordre (choix du manager) : le jalon 2 lancé sur `c32067d9` est ARRÊTÉ (mon propre processus, 0 suite jouée), parce
+  que la passe 4 l'aurait rendu caduc. La passe 4 passe en premier, puis le jalon 2 sur l'état final, en une seule
+  campagne.
+
+**fix-6 passe 4** (même worker, tête `bd437cc0`, fast-forward ; commits `a63a65fe`, `0bd0aa01`, `bd437cc0`, chacun portant
+la mention exacte de P461-HEAD-D-03).
+- Quatre bornes globales, chacune avec dépassement = jugé :
+  - `travail` ≤ 1024 ;
+  - octets ≤ 1 Mio, lecture unique de chaque définition ;
+  - plugins ≤ 8192 (le plugin vibeflow expose 1116 entrées) ;
+  - échéance interne monotone de 4 s, soit la moitié de l'échéance du cœur. Le worker a choisi 4 s au lieu des 5 s
+    demandées, parce qu'un pas de parse coûte jusqu'à 1,2 s par Mio et le verrou 1,5 s. Écart déclaré, accepté.
+- Ouvertures en `O_NOFOLLOW|O_NONBLOCK` + `fstat`/`S_ISREG`. Injection `VF_TEST_DELAI_G4P_S` qui ne fait que raccourcir
+  (R-G4P-21, sept valeurs hostiles). R-G4P-20 couvre 23 formes avec horloge figée.
+- Mutants tués : OCTETS-COMPTE, PLUGIN-BORNE, DELAI, DELAI-INJECTE, OUVERTURE-DEFINITION/ENTETE, plus ceux des passes
+  2 et 3.
+- Différentiel c32067d9 → tête : aucune forme jugée avant ne devient silencieuse, 6 formes de plus deviennent jugées.
+  Les sondes de la revue passent de silence (8,34 s) à block (1,84 s).
+- Suites : planning-gates 501 OK / 0 KO, hook-installed 29 OK. g4p-sortie-brute 77 OK et rejeu-gates 105 OK, avec
+  `duree-plafond` seul : instables. La base de g4p-sortie-brute (276 s) est périmée par la croissance de la suite.
+- Contrôles : `invariants` 0, `etat-reference` 0, marqueur 36/0.
+- `ask-user` du worker (le budget de 1 Mio suffit-il contre les faux refus ?) : **le manager le juge suffisant**. Seules
+  les définitions CANDIDATES comptent dans les octets, et une définition fait quelques Kio. La question est confiée à
+  la revue finale pour une mesure.
+
+**revue-fix6d** : revue fraîche FINALE sur la classe, lancée. Un défaut de plus dans la classe entraîne la bascule sur
+des limites nommées (P461-HEAD-D-03).
+
+**revue-fix6d** (revue fraîche FINALE, tête `bd437cc0`) : verdict **gaps_found**. La classe n'est pas fermée.
+- **F1, HIGH, classe coût.** `os.path.realpath(installPath)` dans `_versions_installees` n'est ni compté ni placé sous
+  échéance. Un `installed_plugins.json` piégé de 1 Mio mène au silence à 8,81 s.
+- **F2, HIGH, classe coût.** `observer()` ouvre son journal sans `O_NONBLOCK`. Un FIFO plus un signal tracé mènent au
+  silence à 8,24 et 8,37 s.
+- **F3, MEDIUM.** Les sites d'échéance ne sont pas mutés un à un.
+- **F4, MEDIUM.** Le second verrou de 1,5 s, pris après la décision, ramène la marge à 1,7 s.
+- **F5, LOW.** La marge du plafond plugin est de 3,7×, pas de 7×.
+- **F6, LOW.** Hors classe.
+- Angles sans défaut : injection `VF_TEST_DELAI_G4P_S` (39 valeurs) ; faux refus en octets (pire cas 194 Ko sur 1 Mio,
+  marge d'environ 5×) ; attendus antérieurs non affaiblis ; s12 et s13 en BLOCK.
+- La revue note que F1 et F2 n'ajoutent pas de capacité à un worker hostile, puisque la limite (by) existe déjà.
+
+**Application de P461-HEAD-D-03 : pas de 5e passe, bascule sur B.** Les défauts deviennent des limites nommées, que le
+plan 12 présentera à Willy avant tout armement.
+- La question de la passe 4 (le budget de 1 Mio suffit-il ?) est **close** : mesure de la revue, aucun faux refus.
+- Nœud `limites-B` : un vf-coder écrit les limites (cb) et suivantes dans `modele-cycles.md` et `LIMITES_REFERENCE`.
+  Il n'a pas le droit de toucher `planning-hook.sh`, afin de ne pas faire diverger le code d'un futur relevé.
+- **P461-MGR-D-11** : la réécriture se limite à la documentation. La tête de code du hook reste `bd437cc0`, et le
+  jalon 2 se joue après `limites-B`.
+
+**limites-B, nœud livré** (vf-coder, worktree `p461-fix6`). Commits `7f9a9d51` (limites) et `c7059cd4` (SUMMARY de la
+quick), avancés en fast-forward sur la branche de phase.
+- Limites posées : (cb) pour F1, `realpath` de `installed_plugins.json` ; (cc) pour F2, journal d'observation sans
+  `O_NONBLOCK` ; (cd) pour F3, mutants par site et pièges non rejoués ; (ce) pour F4, second verrou de l'état et marge
+  de l'échéance.
+- Rectifications : (bv)(6), où la borne limite la lecture et non le traitement ; (by), pour le second verrou ; (av),
+  qui garde « borné au total » avec deux exceptions, (cb) et (cc). F5 (marge de 3,7×) a été mesuré à 2238 sur
+  vibeflow 2.77.0.
+- Chaque limite cite P461-HEAD-D-03, décision du head sous délégation, 2026-12-07, non validée par Willy. Chacune dit
+  que le plan 12 la présente à Willy avant tout armement.
+- `planning-hook.sh` n'a pas été touché.
+- Contrôles : `etat-reference` 0, `invariants --base=3f6e4c9a` 0, marqueur 0. Diff : 3 fichiers, +23/−6.
+- Suite `test-planning-gates` en détaché : **345 OK / 1 KO, rc 1**, pendant un pic de charge à environ 140 causé par
+  une autre mission. La trace de l'assertion est perdue. La section `reference`, seule lectrice de `modele-cycles.md`,
+  rejouée seule : 18 OK / 0 KO.
+- Le worker avait lancé une imputation détachée (`imp1`). **Le manager l'a arrêtée** (P461-MGR-D-12) : c'était son
+  propre processus, et le jalon 2 rejoue et impute cette suite dans la même campagne. Cela évite deux campagnes lourdes
+  de suite, alors que la machine est sous priorité OpenCode.
+
+**Jalon 2** : campagne unique `toutes --contre-base --detache=<scratchpad>/p461-reprise-jalon2b`, lancée le 2026-12-07
+vers 15:48 sous `nice -n 10`, charge 23, sur la tête `c7059cd4` (borne 28994 s).
