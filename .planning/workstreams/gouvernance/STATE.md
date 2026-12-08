@@ -5,24 +5,24 @@ milestone: gouvernance-labs-v1.0
 milestone_name: « le planning métier tenu par une machine »
 current_phase: 46.1
 current_phase_name: Armement de G4 et G4′
-status: "Phase 46.1 en exécution : 6/18 plans livrés (14, 17, 01, 02, 03, 18) + 46.1-04 Tâche 1, jalon 1 vert ; checkpoint 5b en attente de Willy ; G3 armé, G4 et G4′ en observation"
+status: "Phase 46.1 en exécution : 14/18 plans livrés (05, 11, 12, 13 restants), jalon 2 vert (imputables=0) ; checkpoint du plan 11 en attente de Willy ; G3 armé, G4 et G4′ en observation"
 created: 2026-09-23
-last_updated: "2026-12-03T00:00:00.000Z"
-last_activity: 2026-12-03
+last_updated: "2026-12-08T00:00:00.000Z"
+last_activity: 2026-12-08
 last_activity_desc: >-
-  Resynchronisation de la pile 45 → 46 → 46.1 sur origin/main v2.76.0 par merge (mission
-  vf-dev-manager-resync-gouv) : planning-core renuméroté v2.11.0 (45) et v2.12.0 (46), entrées de
-  hooks #33-#38, $PYX propagé, PR #262 (manifeste check-agents) intégrée ; 46.1 non reprise.
+  Reprise 46.1 (mission vf-dev-manager-p461-reprise) : plans 06, 15, 07, 08, 09, 16, 10 livrés,
+  lot fix-6 (4 passes) puis bascule B en limites (cb)-(ce) (P461-HEAD-D-03), jalon 2 imputé
+  (202 suites, 0 imputable, 11 préexistants, 11 instables), labs au repos le 2026-12-08.
 stopped_at: >-
-  Pile resynchronisée et poussée le 2026-12-03 (46.1-execution 6f5bd294) ; reprise de la 46.1 au
-  rejeu du jalon 1 (nœud jalon1-r2 de la mission p461-exec), avant tout armement de G4. Rapport :
-  .planning/missions/2026-12-03-resync-gouvernance.md.
+  Checkpoint du plan 46.1-11 (rejeu réel de l'étape 6) en attente de Willy ; G4 non armé (plan 05
+  suspendu, ouvrable car labs au repos). Rapport (point d'arrêt et options) :
+  .planning/missions/2026-12-03-gouvernance-46-1-reprise.md.
 progress:
   total_phases: 10
   completed_phases: 4
   total_plans: 58
-  completed_plans: 47
-  percent: 81
+  completed_plans: 55
+  percent: 95
 ---
 
 # Project State
@@ -47,12 +47,13 @@ Précédent : correction ciblée lots 1+2 (quick task `260928-b4c`) : gardes F3/
 ## Progress
 
 **Phases Complete:** 4 (Phase 42 : PR #108 mergée 2026-09-27 ; Phase 43 : PR #111 mergée 2026-09-27 — revue code owner de Samuel en attente sur les deux ; Phase 44 : close le 2026-09-28, PR vers main ouverte, non mergée ; Phase 45 : close le 2026-10-02, PR #124 ouverte, non mergée).
-**Current Plan:** Phase 46.1 en exécution — 6/18 livrés (14, 17, 01, 02, 03, 18), 46.1-04 Tâche 1 livrée, checkpoint 5b (Tâche 2) en attente de Willy ; Phase 46 : 46-01..46-12 livrés (12/12), vérifiée 11/11 (`46-VERIFICATION.md`, 3 sous arbitrage)
+**Current Plan:** Phase 46.1 en exécution — 14/18 livrés (restent 05, 11, 12, 13), jalon 2 vert, checkpoint du plan 11 en attente de Willy (2026-12-08) ; Phase 46 : 46-01..46-12 livrés (12/12), vérifiée 11/11 (`46-VERIFICATION.md`, 3 sous arbitrage)
 
 ## Session Continuity
 
-**Stopped At (2026-12-03) :** pile resynchronisée sur origin/main (rapport `.planning/missions/2026-12-03-resync-gouvernance.md`) ; reprise de la 46.1 au rejeu du jalon 1, avant l'armement de G4. Avant la resynchronisation : Phase 46.1 en exécution (mission `vf-dev-manager-p461-exec`), arrêtée au checkpoint 5b du plan 46.1-04 (rejeu réel 5b, repos de ~/BusinessFlow-Lab) en attente de Willy ; Phase 46 exécutée et vérifiée, non close (PR #136 non mergée).
-**Resume File (Phase 46.1) :** `.planning/missions/2026-10-13-gouvernance-46-1-exec.md` (exécution) ; cadrage : `.planning/missions/2026-10-07-gouvernance-46-1-cadrage.md`
+**Stopped At (2026-12-08) :** jalon 2 imputé (0 imputable) et consigné ; arrêt au checkpoint du plan 46.1-11 (rejeu réel de l'étape 6), `human_needed` ; G4 non armé, plan 05 ouvrable (labs au repos à 12:26). Détail et options : `.planning/missions/2026-12-03-gouvernance-46-1-reprise.md` § Point d'arrêt du 2026-12-08.
+**Stopped At (2026-12-03, historique) :** pile resynchronisée sur origin/main (rapport `.planning/missions/2026-12-03-resync-gouvernance.md`) ; reprise de la 46.1 au rejeu du jalon 1, avant l'armement de G4. Avant la resynchronisation : Phase 46.1 en exécution (mission `vf-dev-manager-p461-exec`), arrêtée au checkpoint 5b du plan 46.1-04 (rejeu réel 5b, repos de ~/BusinessFlow-Lab) en attente de Willy ; Phase 46 exécutée et vérifiée, non close (PR #136 non mergée).
+**Resume File (Phase 46.1) :** `.planning/missions/2026-12-03-gouvernance-46-1-reprise.md` (reprise) ; exécution d'origine : `.planning/missions/2026-10-13-gouvernance-46-1-exec.md` ; cadrage : `.planning/missions/2026-10-07-gouvernance-46-1-cadrage.md`
 **Resume File (Phase 46) :** `.planning/missions/2026-10-03-gouvernance-46-plan.md`
 **Resume File (Phase 45) :** `.planning/missions/2026-09-30-gouvernance-45-exec.md`
 **Resume File:** `.planning/missions/2026-09-27-gouvernance-44.md`
