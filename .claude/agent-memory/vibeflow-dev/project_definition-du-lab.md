@@ -10,9 +10,9 @@ metadata:
 chacun a droit à son `.planning/`.
 
 **Why:** énoncé par Willy le 2026-09-22 pour corriger une erreur d'analyse. J'avais lu
-`jarvis-keystone` comme *un* lab portant six plannings, et une passe adversariale avait chiffré à
-**5 665 références dans 1 302 fichiers** le coût de leur fusion. La prémisse était fausse : Keystone
-est **six labs emboîtés** (racine, doctrine, pilotage, atelier marché-offre, captation, gabarit), et
+`lab-client-pilote` comme *un* lab portant plusieurs plannings, et une passe adversariale avait chiffré à
+**plusieurs milliers de références dans plus d'un millier de fichiers** le coût de leur fusion. La prémisse était fausse : le lab du client pilote
+est **plusieurs labs emboîtés** (une racine et ses sous-labs thématiques), et
 la correspondance `.claude/` ↔ `.planning/` y est **parfaite, 6 sur 6, zéro orphelin**. Aucune
 migration n'était due.
 

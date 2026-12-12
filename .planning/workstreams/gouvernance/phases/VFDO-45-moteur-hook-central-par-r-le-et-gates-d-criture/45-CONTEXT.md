@@ -91,7 +91,7 @@ adhéré (Q2).
   (refus réel) qu'après deux preuves :
   - son **canary** passe (P45-D-20) ;
   - sa **mesure de faux refus dans les deux sens** est faite, d'abord **en CI** sur le banc
-    synthétique, puis par un **rejeu en lecture seule sur Keystone et BusinessFlow** (P45-D-21).
+    synthétique, puis par un **rejeu en lecture seule sur le lab du client pilote et BusinessFlow** (P45-D-21).
 
   L'ordre des étapes est l'ordre des vagues du plan. Une étape suivante n'est jamais armée avant
   la précédente.
@@ -235,7 +235,7 @@ adhéré (Q2).
   - un corpus « doit passer » : écritures légitimes d'un lab adhérent ;
   - un corpus « doit refuser ».
 
-  Le **rejeu sur les labs réels** (`~/jarvis-keystone`, `~/BusinessFlow-Lab`) suit ces règles :
+  Le **rejeu sur les labs réels** (`~/lab-client-pilote`, `~/BusinessFlow-Lab`) suit ces règles :
   - il tourne **hors CI** et en **lecture seule** ;
   - il travaille sur une **copie** dans un dossier temporaire, où l'adhésion est simulée, ou par un
     mode d'évaluation qui n'écrit rien ;
@@ -250,7 +250,7 @@ adhéré (Q2).
   réel **non migré**, **le modèle fait référence**.
   - **Faux refus :** une écriture que le modèle autorise et que le gate refuse.
   - **Pas un faux refus :** une écriture que le modèle interdit. Exemple : réécrire un `PLAN.md`
-    dans une phase sans `CADRAGE.md`, comme les 197 phases de Keystone. Ces cas sont comptés à
+    dans une phase sans `CADRAGE.md`, comme les près de deux cents phases du client pilote. Ces cas sont comptés à
     part, sous le libellé **« refus conforme au modèle, lab non migré »**, et le relevé en donne le
     nombre.
 
@@ -264,7 +264,7 @@ adhéré (Q2).
   spec est corrigée**, pas le prédicat. Un dossier dont le `.claude/` n'a ni agent ni mémoire non
   vide **n'est pas un lab**, même si la table le comptait comme tel. G7 garde le **prédicat
   littéral** de P45-D-14 : au moins un agent **et** au moins une mémoire.
-  - `~/jarvis-keystone/00-doctrine` a un `.claude/` réduit à un `agent-memory/` vide (mesuré le
+  - `~/lab-client-pilote/00-doctrine` a un `.claude/` réduit à un `agent-memory/` vide (mesuré le
     2026-09-29). Il devient un **« refus conforme au modèle »**.
   - Lecture du manager, par la même règle : tout dossier que le prédicat littéral refuse est un
     refus conforme au modèle. C'est le cas de `ProjetFlow-FROZEN-A1`, absent de la table (mémoire
@@ -282,7 +282,7 @@ adhéré (Q2).
     fait **avec son propre code**, sans jamais appeler l'évaluation du hook. Ces cas sont
     comptés dans un sous-compte distinct du relevé, « classé par la règle écrite, état dérivé
     absent ». Une fixture et un mutant rouge tracé couvrent ce chemin. Mesure : 8 `PLAN.md` sans
-    `CADRAGE.md` sur Keystone sont dans un cycle sans `CYCLE.md`.
+    `CADRAGE.md` sur le lab du client pilote sont dans un cycle sans `CYCLE.md`.
 - **P45-D-21b (manager, 2026-09-29, après le plan-check du tour 2) :** en scope projet,
   `$CLAUDE_PROJECT_DIR` choisit **quelle copie** de `planning-hook.sh` s'exécute, et donc quelle
   table d'armement. Une copie périmée d'un autre worktree peut s'exécuter à la place de la bonne

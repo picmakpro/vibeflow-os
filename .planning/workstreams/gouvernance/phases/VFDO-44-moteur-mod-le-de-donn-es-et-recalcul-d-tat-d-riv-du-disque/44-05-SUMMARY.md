@@ -10,7 +10,7 @@ requires:
 provides:
   - "plugin/planning-core v2.8.0 : bump mineur sans release (VERSION, module.json, README, CHANGELOG)"
   - "preuves de phase : frontière GSD, suites existantes, socle v2/installeur/CI/SKILL.md/agents intacts, aucun chemin de lab dans le code livré, lab frais final, toutes les suites du dépôt"
-  - "44-PASSAGE-LABS.md : mesures du passage en lecture seule sur ~/jarvis-keystone et ~/BusinessFlow-Lab, empreinte sha256 identique avant/après"
+  - "44-PASSAGE-LABS.md : mesures du passage en lecture seule sur ~/lab-client-pilote et ~/BusinessFlow-Lab, empreinte sha256 identique avant/après"
 affects: ["45", "46", "47", "48", "49", "50"]
 
 actuals:
@@ -86,7 +86,7 @@ status: complete
 clôture de `fiabilite-v1.0`), toutes les frontières que 44-CONTEXT.md impose sont prouvées sur le
 diff complet de la phase (moteur GSD intact, suites existantes intactes et vertes, aucun chemin
 machine-local des deux labs dans le code livré), la livraison est rejouée dans un lab frais, et le
-moteur a tourné en lecture seule sur `~/jarvis-keystone` et `~/BusinessFlow-Lab` sans y écrire un
+moteur a tourné en lecture seule sur `~/lab-client-pilote` et `~/BusinessFlow-Lab` sans y écrire un
 octet — prouvé par deux empreintes sha256 identiques avant/après, jamais un jeton écrit à la
 main.**
 
@@ -130,7 +130,7 @@ recopié. Voir § Preuves de phase ci-dessous pour le détail complet.
 
 ### Tâche 3 — passage en lecture seule sur deux labs réels
 
-- `~/jarvis-keystone` et `~/BusinessFlow-Lab` mesurés en mode `--read-only`, aucune commande
+- `~/lab-client-pilote` et `~/BusinessFlow-Lab` mesurés en mode `--read-only`, aucune commande
   `git` lancée dans l'un ou l'autre, aucun `cd` vers eux (chemins construits depuis `$HOME` par
   un pilote Python).
 - Empreinte sha256 de l'arbre complet de chaque lab (`.git` compris) prise avant et après le
@@ -202,7 +202,7 @@ baseline dans le diff de phase.
 
 ```
 $ git diff --unified=0 <base>..HEAD -- plugin scripts .github \
-    | grep -E '^\+[^+]' | grep -E '[~/](jarvis-keystone|BusinessFlow-Lab)([^A-Za-z0-9_.-]|$)'
+    | grep -E '^\+[^+]' | grep -E '[~/](lab-client-pilote|BusinessFlow-Lab)([^A-Za-z0-9_.-]|$)'
 (rien — rc=1)
 $ <boucle zsh sur les 4 fichiers livrés>
 BOUCLE shell=zsh fichiers=4 fautes=0
@@ -256,7 +256,7 @@ CI de la PR, conformément à l'action de la Tâche 2 — non corrigés ici (hor
 
 | Lab | rc | Durée | Adhésion | Unités dérivées | Indéterminé (unités) | Cycles | Indéterminé (cycles) | Hors modèle | Empreinte avant/après |
 |---|---|---|---|---|---|---|---|---|---|
-| `~/jarvis-keystone` | 0 | 0,126 s | `2.0` (non adhérent) | 0 | 0 | 10 | 10 | 145 | identiques (sha256 `e0b8c961…`) |
+| `~/lab-client-pilote` | 0 | 0,126 s | `2.0` (non adhérent) | 0 | 0 | 10 | 10 | 145 | identiques (sha256 `e0b8c961…`) |
 | `~/BusinessFlow-Lab` | 0 | 0,066 s | `2.0` (non adhérent) | 0 | 0 | 0 | 0 | 0 | identiques (sha256 `6cac2146…`) |
 
 Aucune écriture : le `cmp` des deux fichiers d'empreinte (session) rend 0 sur les deux labs, et
@@ -266,7 +266,7 @@ lignes machine `PASSAGE-LAB` : voir `44-PASSAGE-LABS.md`.
 
 Les deux labs n'ayant pas adhéré au nouveau modèle (`adhesion.declaree = "2.0"`), la mesure dit
 surtout ce que le moteur fait d'un planning ancien plutôt qu'un banc au modèle par cycles :
-`jarvis-keystone` a 10 cycles mais 0 unité dérivée (chaque cycle rend `indéterminé` dès la
+`lab-client-pilote` a 10 cycles mais 0 unité dérivée (chaque cycle rend `indéterminé` dès la
 racine, `CYCLE.md-absent`, sans descendre dans ses phases) ; `BusinessFlow-Lab` n'a pas de dossier
 `cycles/` du tout. Comparaison aux ordres de grandeur de la spec (9,7 à 12,4 s à 3 000 phases)
 structurellement non pertinente ici : aucune phase n'a été descendue dans les deux cas.
@@ -299,7 +299,7 @@ consigné ici pour traçabilité.
 
 ## Issues Encountered
 
-Aucun blocage. Les deux préconditions de la Tâche 3 (`~/jarvis-keystone/.planning` et
+Aucun blocage. Les deux préconditions de la Tâche 3 (`~/lab-client-pilote/.planning` et
 `~/BusinessFlow-Lab/.planning` présents) étaient satisfaites.
 
 Deux suites de test hors `plugin/planning-core/` sont rouges pour des causes pré-existantes et
@@ -341,7 +341,7 @@ None — aucune configuration de service externe requise.
   `## [v2.8.0] — 2026-09-28 (...)`.
 - `scripts/check-version-sync.sh` rejoué : rc=0.
 - `.planning/workstreams/gouvernance/phases/VFDO-44-.../44-PASSAGE-LABS.md` présent sur disque,
-  contient les deux lignes `PASSAGE-LAB` (jarvis-keystone, BusinessFlow-Lab), `empreinte_avant` =
+  contient les deux lignes `PASSAGE-LAB` (lab-client-pilote, BusinessFlow-Lab), `empreinte_avant` =
   `empreinte_apres` sur les deux.
 - Commits `feb0d13` et `225cb57` retrouvés dans `git log --oneline`.
 - `git diff --name-only 424cb23c..HEAD -- VERSION .claude-plugin/marketplace.json

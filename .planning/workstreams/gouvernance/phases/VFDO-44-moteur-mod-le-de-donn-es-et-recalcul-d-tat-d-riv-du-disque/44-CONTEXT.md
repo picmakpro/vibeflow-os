@@ -101,7 +101,7 @@ planning qui n'a pas adhéré au nouveau schéma (D-02).
 - **D-06 :** un **banc synthétique versionné** dans le dépôt couvre les huit états, les
   dérogations et les contradictions qui rendent `indéterminé`. **Il est le seul à gater en CI.**
 - **D-06a :** plus un **passage en lecture seule, hors CI**, sur **deux labs réels** du poste :
-  **Jarvis Keystone** (`~/jarvis-keystone`, `.planning/` de 2 020 fichiers au 2026-09-27) **et
+  **le lab d'un client pilote** (`~/lab-client-pilote`, `.planning/` d'environ deux mille fichiers au 2026-09-27) **et
   BusinessFlow-Lab** (`~/BusinessFlow-Lab`, `.planning/` racine de 4 fichiers,
   `"phases_trace": false`). Chemins localisés par le manager le 2026-09-27 (`.claude/` et
   `.planning/` présents dans les deux). Ils mesurent le **temps** du recalcul et le **nombre
@@ -242,7 +242,7 @@ l'auteur dans `cloture.log`, structure interne du module Python, découpage en p
 <specifics>
 ## Specific Ideas
 
-- Mesure de référence de la spec : INDEX généré pour Keystone ≈ 1 392 octets ; recalcul Python
+- Mesure de référence de la spec : INDEX généré pour le lab du client pilote ≈ 1 392 octets ; recalcul Python
   9,7 à 12,4 s à 3 000 phases ; signature par hash ~66 ms à 3 000 phases. Les passages sur labs
   réels (D-06a) rapportent leurs propres chiffres, sans les comparer au-delà de l'ordre de
   grandeur : ces labs ne sont pas au nouveau modèle (0 `CYCLE.md`, 0 `VERDICT.md`, 0 `PLAN.md`

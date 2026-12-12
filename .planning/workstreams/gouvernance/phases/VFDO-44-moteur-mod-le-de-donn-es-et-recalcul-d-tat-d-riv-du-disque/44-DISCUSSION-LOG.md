@@ -68,9 +68,9 @@ principes et le déroulé de GSD, pas sur son code. Contraintes → 44-CONTEXT.m
 | (b) Banc synthétique (seul en CI) + passage lecture seule sur labs réels | ✓ |
 | (c) Un lab réel migré comme banc principal | |
 
-**Précision de Willy :** deux labs réels, Jarvis Keystone ET BusinessFlow-Lab ; mesurer le temps
+**Précision de Willy :** deux labs réels, le lab d'un client pilote ET BusinessFlow-Lab ; mesurer le temps
 et le nombre d'`indéterminé` ; aucune écriture, prouvée (arbre ou empreinte inchangés avant et
-après) ; chemins à trouver sur le poste (trouvés : `~/jarvis-keystone`, `~/BusinessFlow-Lab`) ;
+après) ; chemins à trouver sur le poste (trouvés : `~/lab-client-pilote`, `~/BusinessFlow-Lab`) ;
 les « quatre retenus » de la spec restent non nommés, à consigner.
 
 ## Recommandation du manager (transmise séparément des options)

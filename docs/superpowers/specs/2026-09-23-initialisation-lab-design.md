@@ -322,7 +322,7 @@ différents** logés au même endroit.
 
 **Ce qui est lié sans être le même objectif devient un lab emboîté** : un sous-dossier qui porte son
 propre `.claude/`, sa mémoire, son planning et son objectif, à l'intérieur du lab parent. C'est le
-modèle de Jarvis Keystone — une racine et des sous-labs, chacun avec son `.claude/` et son
+modèle du lab d'un client pilote — une racine et des sous-labs, chacun avec son `.claude/` et son
 `.planning/` — et ce que la décision D-05 du moteur autorise déjà.
 
 **Un lab trop gros est un lab mal architecturé.** Répartir des milliers de pages de données dans des
@@ -423,7 +423,7 @@ sourcé est obligatoire.
 
 La documentation officielle de Claude Code : *« A project CLAUDE.md can be stored in either
 `./CLAUDE.md` or `./.claude/CLAUDE.md`. »* Les deux sont équivalents. **La racine est retenue** :
-tous les labs existants l'utilisent déjà — BusinessFlow, Keystone, AVMA, et ce dépôt ; elle est
+tous les labs existants l'utilisent déjà — BusinessFlow, un client pilote, AVMA, et ce dépôt ; elle est
 lisible hors de Claude Code ; et elle sépare la constitution, lue par un humain, de la machinerie
 exécutée par le harnais dans `.claude/`.
 
@@ -588,6 +588,6 @@ les corrections portent sur la précision.
   mode express contre le plancher d'arrêt (plancher complet, arbitrage Willy) ; la case « qui en
   répond » qui déformait D-07 et contredisait B-03 (C-15) ; la preuve des juges contre B-01 (C-16) ;
   la validation d'une proposition contre C-07 (C-07 précisée, C-13 durcie).
-- **Laissés ouverts, à confirmer par Willy** : le nombre de sous-labs de Keystone — `00-doctrine` n'a
+- **Laissés ouverts, à confirmer par Willy** : le nombre de sous-labs du client pilote — `00-doctrine` n'a
   aucun agent et `_gabarit` est un gabarit — et le compartiment « création de produits » de
   BusinessFlow, qu'aucun dossier ne porte. La spec les cite désormais sans chiffre ni nom contestable.
