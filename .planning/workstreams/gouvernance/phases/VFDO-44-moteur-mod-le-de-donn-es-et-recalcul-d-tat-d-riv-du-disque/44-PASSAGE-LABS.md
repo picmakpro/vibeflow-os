@@ -7,7 +7,7 @@ principale, 2026-09-27).
 
 ## Procédure
 
-Pour chacun des deux labs désignés (`~/jarvis-keystone`, `~/BusinessFlow-Lab`) :
+Pour chacun des deux labs désignés (`~/lab-client-pilote`, `~/BusinessFlow-Lab`) :
 
 1. **Empreinte AVANT** de l'arbre complet du lab (tout le dossier, `.git` compris), par un script
    Python (`os.walk(followlinks=False)`), une ligne triée par entrée : `d <chemin relatif>` pour
@@ -35,7 +35,7 @@ en 44-01 ; aucune commande `git` n'a été lancée par cette tâche dans l'un ou
 
 ## Résultats
 
-### `~/jarvis-keystone`
+### `~/lab-client-pilote`
 
 | Mesure | Valeur |
 |---|---|
@@ -79,7 +79,7 @@ Racine `.planning/` de 4 fichiers (`"phases_trace": false`), sans dossier `cycle
 ## Lignes machine
 
 ```
-PASSAGE-LAB lab=~/jarvis-keystone rc=0 duree_s=0.126 unites=0 indetermine=0 cycles_indetermines=10 hors_modele=145 empreinte_avant=e0b8c9610b9bccb35f70029f99d4b9ed9f44bf248c00b90b75964d12287cf47d empreinte_apres=e0b8c9610b9bccb35f70029f99d4b9ed9f44bf248c00b90b75964d12287cf47d
+PASSAGE-LAB lab=~/lab-client-pilote rc=0 duree_s=0.126 unites=0 indetermine=0 cycles_indetermines=10 hors_modele=145 empreinte_avant=e0b8c9610b9bccb35f70029f99d4b9ed9f44bf248c00b90b75964d12287cf47d empreinte_apres=e0b8c9610b9bccb35f70029f99d4b9ed9f44bf248c00b90b75964d12287cf47d
 PASSAGE-LAB lab=~/BusinessFlow-Lab rc=0 duree_s=0.066 unites=0 indetermine=0 cycles_indetermines=0 hors_modele=0 empreinte_avant=6cac2146fa995879d207853a9d0ad8678f60e737a5f8275a23edbb9991a1bb89 empreinte_apres=6cac2146fa995879d207853a9d0ad8678f60e737a5f8275a23edbb9991a1bb89
 ```
 

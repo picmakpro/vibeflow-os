@@ -81,10 +81,10 @@ désactivé.** Aucune correction de design ne répond à ça — c'est un arbitr
 Le hook n'est **pas** livré opt-in : depuis ADR-043 (2026-07-04), `merge-hooks.sh` le câble
 automatiquement — vérifié par exécution. La cause n'est donc jamais le câblage.
 
-### 1.4 Chez Jarvis Keystone
+### 1.4 Chez un client pilote
 
 Les contrôles de cadrage sont écrits et leurs bancs déclarent 58/58, 14/14, 54/54. **Aucun n'est
-câblé**, et leurs verts sont des **traces d'un hôte mort** : `/opt/jarvis-keystone` n'existe plus,
+câblé**, et leurs verts sont des **traces d'un hôte mort** : `/opt/lab-client-pilote` n'existe plus,
 BSD `sed -i` casse un des bancs, un script n'est même pas exécutable. Le bilan de phase le dit :
 *« La condition dit "une machine refuse". Elle refuse quand on la lance, pas au passage. »*
 
@@ -97,8 +97,8 @@ Consignées pour que personne ne les reprenne : (1) le mécanisme serait livré 
 14 mois ; (2) AVMA aurait « branché » le garde que BusinessFlow aurait refusé — les 14 hooks d'AVMA
 sont la sortie standard de l'installeur, et BusinessFlow a une **install périmée** (4 scripts sur 6
 absents) ; (3) le lab « armé » passerait le gate — c'est l'inverse, AVMA sort `exit 1` à 8 jours et
-BusinessFlow `exit 0` à 6 ; (4) `check-regle-81.sh` serait la cause des écritures parasites de
-Keystone — **il est postérieur de 16 jours**, n'est pas bloquant, et n'est pas seul ; (5) les cinq
+BusinessFlow `exit 0` à 6 ; (4) `check-regle-81.sh` serait la cause des écritures parasites du
+client pilote — **il est postérieur de 16 jours**, n'est pas bloquant, et n'est pas seul ; (5) les cinq
 `|| true` désarmeraient les hooks — **`SessionStart` ne peut pas bloquer par contrat**, et le
 `|| true` y est une conformité voulue au contrat de sortie du dépôt.
 
@@ -111,7 +111,7 @@ Keystone — **il est postérieur de 16 jours**, n'est pas bloquant, et n'est pa
 - **D-01 — Noyau d'enforcement commun, modèle par cycles.** Écartés : durcir `planning-core` en
   place, construire un moteur séparé, faire adopter GSD au métier.
 - **D-06 — Un seul régime ; le grain suit le registre d'inconnues.** Le gate vérifie que le
-  registre est **clos**, jamais qu'il est long. Cohérent avec la mesure : sur 26 cadrages Keystone,
+  registre est **clos**, jamais qu'il est long. Cohérent avec la mesure : sur 26 cadrages du client pilote,
   la médiane est de **8 lignes de registre**, et **54 % tiennent en un commit**.
 - **D-08 — Trois natures de skill** : référentiel, outil, procédure. Seule la procédure touche au
   planning.
@@ -153,12 +153,12 @@ Keystone — **il est postérieur de 16 jours**, n'est pas bloquant, et n'est pa
   peuvent donc être **emboîtés**, et chacun a droit à son planning.
 
   La v1 confondait « un dépôt » et « un lab », et la passe adversariale a hérité de l'erreur : elle
-  a chiffré à 5 665 références la fusion des six plannings de Keystone — **une migration qui ne doit
+  a chiffré à plusieurs milliers de références la fusion des plannings du client pilote — **une migration qui ne doit
   pas avoir lieu.** Vérification :
 
   | | `.claude/` | `.planning/` | agents | verdict |
   |---|:--:|:--:|--:|---|
-  | Keystone — racine, doctrine, pilotage, atelier, captation, gabarit | ✓ ×6 | ✓ ×6 | 7 · 0 · 4 · 17 · 1 · 1 | **six labs, six plannings, zéro orphelin** |
+  | Client pilote — racine et ses sous-labs | ✓ | ✓ | variable | **un lab par planning, zéro orphelin** |
   | BusinessFlow — racine | ✓ | ✓ | 17 | lab, planning vivant |
   | BusinessFlow — `avma`, `dmflow`, `lead-recovery` | **·** | ✓ | 0 | **orphelins** |
   | BusinessFlow — `formation` | ✓ | ✓ | **0** | **orphelin** |
@@ -224,14 +224,14 @@ Plus `abandonné | remplacé | gelé`, **non dérivables**, posés par dérogati
 
 Trois mesures ont cassé la table d'origine :
 
-1. **`à exécuter` était inatteignable sur du travail de modification.** Sur deux phases Keystone
+1. **`à exécuter` était inatteignable sur du travail de modification.** Sur deux phases du client pilote
    réelles, **5 chemins déclarés sur 8 existaient déjà** — le geste est *modifier*, pas *créer*. La
    phase dérivait donc `à juger` **avant la première frappe**, le juge était convoqué sur un
    livrable intouché, et la phase pouvait se fermer sur un travail jamais fait : l'incident même
    que §1.1 cite pour le dev, reproduit par le mécanisme censé l'empêcher. D'où le marqueur de
    clôture.
 2. **Aucun état pour l'abandon.** **54 plans sur 410 (13,2 %)** n'ont pas de summary ; un cycle
-   entier est mort avec une pierre tombale dupliquée 8 fois ; Keystone a dû inventer
+   entier est mort avec une pierre tombale dupliquée 8 fois ; le client pilote a dû inventer
    `statut: REMPLACÉ` + `remplace_par:`, et **18 valeurs de `statut:`** circulent — deux scripts du
    même dépôt étant déjà en désaccord sur ce que « fini » veut dire.
 3. **Une dérivation pure ne peut pas dire « je ne sais pas ».** BusinessFlow a reconstitué son
@@ -313,7 +313,7 @@ gabarits de procédure, les rubriques de juge.
 ## 5. Les gates
 
 > **Correction majeure de la v1.** G2 était présenté comme un **confinement**. Mesuré : **204
-> scripts écrivains dans le `.planning/` de Keystone**, 131 de plus dans `.claude/scripts/`, et
+> scripts écrivains dans le `.planning/` du client pilote**, 131 de plus dans `.claude/scripts/`, et
 > l'implémentation de référence du corpus documente le mur — *« `sed -i`, `cat >`, `rm` ne sont
 > JAMAIS détectées par la voie Bash »*. Confiner par `PreToolUse(Write|Edit)` sur un lab qui produit
 > par script est **du théâtre**, et un faux vert coûte plus cher qu'une absence de gate. G2 devient
@@ -410,7 +410,7 @@ d'environnement de contournement** ; hook → **l'agent supprime le fichier-drap
 **Prendre** = `mkdir gen-<n+1>` où `n` est la plus haute génération observée. **Lire** = la plus
 haute génération dont le battement est frais. **Un bail mort n'est jamais effacé : il est dépassé.**
 
-> **Pourquoi pas le `mkdir` simple de la v1.** Le dépôt Keystone l'a mesuré cassé et l'a écrit :
+> **Pourquoi pas le `mkdir` simple de la v1.** Le dépôt du client pilote l'a mesuré cassé et l'a écrit :
 > *« 24 acquisitions concurrentes sur un lock périmé rendaient jusqu'à **5 gagnants simultanés**
 > (macOS ET Linux). Ce n'est pas une fenêtre à rétrécir : deux correctifs de fenêtre ont été
 > mesurés **PIRES** que l'original (8 et 6 gagnants). »* Le défaut n'est pas dans l'atomicité de
@@ -507,7 +507,7 @@ aucune machine ne l'exige »*. Ici, c'est G2′ qui l'exige à la clôture.
 Recalculé. Par cycle : état dérivé, phase courante, dernier signe de vie, bail en cours. **Seule
 chose injectée par défaut.**
 
-Mesuré : l'INDEX généré fait **1 392 octets** pour Keystone (~400 tokens), contre **36 800 octets**
+Mesuré : l'INDEX généré fait **1 392 octets** pour le lab du client pilote (~400 tokens), contre **36 800 octets**
 pour le `STATE.md` qu'il remplace. **Il est 26× plus petit.** Le §7 ne coûte pas de contexte, il en
 économise environ 10 000 tokens par injection.
 
@@ -534,14 +534,14 @@ Les 20 fichiers ad hoc à la racine du planning d'un atelier ne sont pas de la n
 **aucune place n'était prévue pour ce que le travail produit**. Une commande dédiée les dépose au
 bon endroit. **On ne refuse jamais sans offrir une porte.** Un cycle clos sort de l'index.
 
-**Réserve ouverte** : `_bancs/` représente **904 fichiers, 45 %** du planning racine Keystone, et
+**Réserve ouverte** : `_bancs/` représente **près de la moitié des fichiers** du planning racine du client pilote, et
 un atelier porte 18 fichiers hors modèle sur 23. Le modèle ne nomme que huit emplacements. Où vont
 `_bancs/`, `recherches/`, `intel/`, `sketches/`, `_archive/`, `registres/` ? À trancher au cadrage.
 
 ### 7.4 Le temps
 
-> **Correction majeure.** La v1 dérivait le temps du disque. Mesuré : **les 2020 fichiers du
-> `.planning/` racine de Keystone partagent un seul `mtime`** — tout clone ou checkout remet les
+> **Correction majeure.** La v1 dérivait le temps du disque. Mesuré : **les quelque deux mille fichiers du
+> `.planning/` racine du client pilote partagent un seul `mtime`** — tout clone ou checkout remet les
 > dates à plat. Et l'inverse est vrai : un `INDEX.md` porte un mtime du 16 septembre pour un
 > `last_updated: 2026-08-27`. Le mtime ment dans les deux sens. Git est **hors jeu par D-02**, et
 > `last_updated:` est **aboli par D-03**. La v1 supprimait la seule source de temps qui fonctionne.
@@ -561,7 +561,7 @@ clôture, ces lignes deviennent des entrées de `DECISIONS`, les apprentissages 
 `LEARNINGS`. Le registre gagne une colonne **structurante (oui/non)** : seules ces lignes sont
 promues, et seules elles ferment le cadrage (G1).
 
-**Réserve ouverte** : un lab peut avoir plusieurs jeux de registres (Keystone en a quatre, avec
+**Réserve ouverte** : un lab peut avoir plusieurs jeux de registres (le client pilote en a quatre, avec
 quatre réglages distincts) et BusinessFlow n'a ni `DECISIONS.md` ni `JOURNAL.md` — ses registres
 s'appellent `BDR.md` et `ITERATION_LOG.md`. Dans quel registre écrit une clôture ? À trancher.
 
@@ -675,8 +675,8 @@ tentative d'en produire.
 
 ### 11.1 D-05 — refermée
 
-Elle a été rouverte à tort pendant la révision, sur une migration chiffrée à 5 665 références. La
-prémisse était fausse : Keystone n'est pas un lab à six plannings, **c'est six labs emboîtés**. Voir
+Elle a été rouverte à tort pendant la révision, sur une migration chiffrée à plusieurs milliers de références. La
+prémisse était fausse : le lab du client pilote n'est pas un lab à plusieurs plannings, **c'est plusieurs labs emboîtés**. Voir
 §2, D-05. Aucune migration n'est due. Ce qui reste, c'est d'écrire G7 avec le bon critère — la
 présence d'un `.claude/` habité — et de traiter les quatre orphelins de BusinessFlow.
 

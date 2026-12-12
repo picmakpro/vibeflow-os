@@ -67,7 +67,7 @@ created: "2026-09-27"
 
 | Behavior | Requirement | Why Manual | Test Instructions |
 |----------|-------------|------------|-------------------|
-| Passage en lecture seule sur les deux labs réels du poste (Jarvis Keystone, BusinessFlow-Lab) — temps + nombre d'`indéterminé`, non-écriture prouvée par empreinte sha256 avant/après | MOTR-17 (D-06a, D-06b) | Chemins machine-locaux (`~/jarvis-keystone`, `~/BusinessFlow-Lab`) — jamais dans une suite de CI ni dans le code livré (D-06a) | Rejouer le mode lecture seule sur chaque lab, capturer stdout, comparer l'empreinte de l'arbre (chemins + sha256) avant/après avec `cmp`, consigner temps + compte `indéterminé` dans le rapport de mission |
+| Passage en lecture seule sur les deux labs réels du poste (le lab d'un client pilote, BusinessFlow-Lab) — temps + nombre d'`indéterminé`, non-écriture prouvée par empreinte sha256 avant/après | MOTR-17 (D-06a, D-06b) | Chemins machine-locaux (`~/lab-client-pilote`, `~/BusinessFlow-Lab`) — jamais dans une suite de CI ni dans le code livré (D-06a) | Rejouer le mode lecture seule sur chaque lab, capturer stdout, comparer l'empreinte de l'arbre (chemins + sha256) avant/après avec `cmp`, consigner temps + compte `indéterminé` dans le rapport de mission |
 
 ---
 

@@ -332,7 +332,7 @@ auteur) est un cas de fixture nommé.
 
 **What goes wrong :** le mode `--read-only` (D-02a) doit garantir zéro écriture, cache compris —
 un bug qui laisse le moteur écrire son cache « juste pour cette fois » lors du passage sur
-`~/jarvis-keystone` ou `~/BusinessFlow-Lab` violerait D-06b, dont la preuve est une empreinte
+`~/lab-client-pilote` ou `~/BusinessFlow-Lab` violerait D-06b, dont la preuve est une empreinte
 sha256 de l'arbre complet avant/après comparée par `cmp`.
 **Why it happens :** un chemin de code qui écrit le cache seulement quand une condition annexe
 est vraie (ex. « si le lab a adhéré ») peut oublier de vérifier AUSSI le flag `--read-only`.
@@ -618,7 +618,7 @@ la racine — ce qu'aucune décision de `44-CONTEXT.md` ne requiert.
   d'implémentation §10
 - Exécution directe sur ce poste : `python3 --version` (3.14.5), `python3 -c "import yaml"`
   (ModuleNotFoundError) — les deux exécutées ce jour
-- `~/jarvis-keystone/.planning/` et `~/BusinessFlow-Lab/.planning/` (listing + `config.json`
+- `~/lab-client-pilote/.planning/` et `~/BusinessFlow-Lab/.planning/` (listing + `config.json`
   inspectés ce jour) — confirment les chiffres de `44-CONTEXT.md` D-06a (BusinessFlow-Lab :
   `config.json` porte bien `"phases_trace": false`)
 

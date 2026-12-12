@@ -9,7 +9,7 @@ metadata:
 phrases, l'action à faire, rien d'autre. Pas de tableau de statut, pas de nom de fichier, pas de
 référence à un identifiant de finding.
 
-**Why:** le 2026-07-30, Willy a demandé une réponse pour un client bloqué (Florian, Windows).
+**Why:** le 2026-07-30, Willy a demandé une réponse pour un client bloqué (sous Windows).
 J'ai produit un message long et détaillé — statut point par point, noms de scripts, doctrine.
 Il l'a écarté et a envoyé lui-même « une réponse très simple pour le débloquer », en précisant :
 « c'est pas un développeur ». Mon erreur de calibrage : ce client lit du bash, diagnostique au

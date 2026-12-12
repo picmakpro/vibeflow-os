@@ -70,7 +70,7 @@
     },
     {
       "id": "banc-44",
-      "step": "banc réel lecture seule Keystone + BusinessFlow-Lab, hors CI",
+      "step": "banc réel lecture seule client pilote + BusinessFlow-Lab, hors CI",
       "stage": "",
       "deps": [
         "exec-44"
