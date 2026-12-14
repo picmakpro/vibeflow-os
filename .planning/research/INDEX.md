@@ -41,3 +41,11 @@ WKTR-02…) ne s'y trouvent pas.
 - **Verdict :** rien à installer. Tous convergent vers une liste d'agents groupée par état ; huit motifs relevés, six repris dans les formes proposées pour le cockpit (régie, frise, fiche d'agent). Cinq angles qu'aucun des quinze ne couvre (deux petits projets s'en approchent) : file d'attente classée par impact, frise du dépôt à horloge commune, radar de collisions, vivacité plutôt que statut, coût par phase et par étage.
 - **Reste à arbitrer :** la revue de diff par agent (rouvre « détail de commit sans diff »), la réponse sur place à une permission (écartée pour l'instant), le plafond de coût par agent ; registre `AUDC-I16`, `AUDC-N1`, `AUDC-I35`.
 - **Déclencheur de reprise :** le cadrage des Phases 73 et 74 du jalon `vibeflow-v2.0`.
+
+## ruflo, ex-claude-flow (investigué 2026-12-14)
+
+- **Rapport :** `.planning/research/2026-12-14-ruflo-etude.md`.
+- **Source :** [ruvnet/ruflo](https://github.com/ruvnet/ruflo), v3.88.0 (clone en lecture seule, rien installé ni exécuté).
+- **Verdict :** rien à installer ni à prendre en dépendance. VibeFlow couvre déjà l'essentiel (team-kernel, mémoire sur disque, cockpit, validator) et le fait avec des preuves ; ruflo écrit dans le projet à l'init et son audit interne relève des chiffres non mesurés. Trois idées à reprendre en principe : skills lancés par l'utilisateur seul (`disable-model-invocation`), coût par modèle lu dans les journaux de session, rodage des gardes (apprendre → signaler → bloquer, rejeu, acquittement).
+- **Suite :** inscrite en Phase 82 du jalon `vibeflow-v2.0` (demande de Samuel, session principale Claude Code, 2026-12-14), non cadrée.
+- **Déclencheur de reprise :** le cadrage de la Phase 82.
