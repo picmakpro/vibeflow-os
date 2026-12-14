@@ -12,7 +12,7 @@
 - ✅ **fiabilite-v1.0** — « ce qui survit » — Phases 30-35, 37-41.4 + Phases 18 et 25 héritées — **clos 2026-10-08**, releases `v2.53.0` → `v2.69.0` (plans 41-07 à 41-13 confiés à Willy, hors clôture ; détail : `.planning/milestones/fiabilite-v1.0-ROADMAP.md`)
 - 📋 **equipe-produit-v1.0** — « l'équipe produit : rôles humains, amont produit, état partagé » — Phases 57-66 — **inscrit 2026-10-08**, prochain jalon exécuté (arbitrage Samuel, AskUserQuestion session principale, 2026-10-08) ; spec `docs/superpowers/specs/2026-09-16-equipe-produit-bmad-design.md`, germe `SEED-001`
 - 📋 **ecc-inspiration-v1.0** — « ce qu'on emprunte à ECC » — Phases 51-56 — **inscrit 2026-09-25** ; exécution après la clôture de `fiabilite-v1.0`, en parallèle du jalon de Willy (arbitrage Samuel, AskUserQuestion session principale, 2026-09-25) ; étude : `.planning/research/2026-09-25-ecc-inspiration-etude.md`
-- 📋 **vibeflow-v2.0** — « le cockpit VibeFlow » — Phases 67-81 — **inscrit 2026-11-01** ; publié au 2026-11-11 : Phase 67 en `v2.75.0`, Phases 68 à 72, 71.5 et 78 en `v2.76.0` ; Phases 73 à 77, 79 et 80 cadrées et planifiées le 2026-11-11 (93 plans), 81 reportée ; ordre, arbitrages et sources : section du jalon plus bas. Texte d'origine des trois entrées : `.planning/archives/roadmap/fiabilite-ROADMAP-2026-11-11-jointure.md`
+- 📋 **vibeflow-v2.0** — « le cockpit VibeFlow » — Phases 67-82 — **inscrit 2026-11-01** ; publié au 2026-11-11 : Phase 67 en `v2.75.0`, Phases 68 à 72, 71.5 et 78 en `v2.76.0` ; Phases 73 à 77, 79 et 80 cadrées et planifiées le 2026-11-11 (93 plans), 81 reportée ; ordre, arbitrages et sources : section du jalon plus bas. Texte d'origine des trois entrées : `.planning/archives/roadmap/fiabilite-ROADMAP-2026-11-11-jointure.md`
 
 <!-- vf-archive: .planning/archives/roadmap/fiabilite-ROADMAP-2026-11-05.md — Origine des Phases 23 à 25 (blockquote ; le texte est aussi dans .planning/milestones/fiabilite-v1.0-ROADMAP.md) -->
 
@@ -110,6 +110,7 @@
 - [x] Phase 79: Socle du cockpit — une collecte, un flux, une route d'état (inscrite 2026-11-11, jalon vibeflow-v2.0) — complete 2026-11-14 : 22/22 plans, fusionnée, pour `v2.77.0`
 - [x] Phase 80: Trois onglets, trois formes — Projet en couloirs, clavier, navigation (inscrite 2026-11-11, jalon vibeflow-v2.0) — complete 2026-11-14 : 21/21 plans, fusionnée, pour `v2.77.0` ; FORM-17 attend la CI Linux
 - [ ] Phase 81: Agir sur une session depuis le cockpit (inscrite 2026-11-11, jalon vibeflow-v2.0, reportée : `AUDC-Q3` tranchée « plus tard » le 2026-11-11)
+- [ ] Phase 82: Emprunts à ruflo — skills lancés par l'utilisateur, coût par modèle, rodage des gardes (inscrite 2026-12-14, jalon vibeflow-v2.0, en fin de jalon ; non cadrée, non planifiée)
 
 <!-- vf-archive: .planning/archives/roadmap/fiabilite-ROADMAP-2026-09-30.md — ✅ vfdo-v1.0 — Module dev-orchestrator (Phase 1) — SHIPPED 2026-06-04 -->
 
@@ -145,6 +146,7 @@
 | 78. Git dans le cockpit | vibeflow-v2.0 | 11/11 | Complete — PR #216, release `v2.76.0` | 2026-11-06 |
 | 79. Socle du cockpit — une collecte, un flux, une route d'état | vibeflow-v2.0 | 22/22 | In progress — plans faits, lot en cours | - |
 | 80. Trois onglets, trois formes — Projet en couloirs, clavier, navigation | vibeflow-v2.0 | 8/21 | In progress — segment a fusionné (PR #237) | - |
+| 82. Emprunts à ruflo — skills lancés par l'utilisateur, coût par modèle, rodage des gardes | vibeflow-v2.0 | 0/0 | Not started — non cadrée | - |
 
 <!-- vf-archive: .planning/archives/roadmap/fiabilite-ROADMAP-2026-09-30.md — ✅ agentique-v1.0 — Durcissement du moteur d'équipes agentique (Phases 15→29, 18 et 25 reportées) — SHIPPED 2026-08-15 -->
 
@@ -211,7 +213,7 @@
 <!-- vf-archive: .planning/archives/roadmap/fiabilite-ROADMAP-2026-11-11-jointure.md — Phase 66 (corps ; à réinsérer au cadrage de la phase) -->
 **État :** inscrite 2026-10-29, non cadrée, aucun plan ; corps (but, sources, hors périmètre) dans l'archive ci-dessus, à réinsérer au cadrage.
 
-## 📋 Milestone vibeflow-v2.0 — « le cockpit VibeFlow » (Phases 67-81)
+## 📋 Milestone vibeflow-v2.0 — « le cockpit VibeFlow » (Phases 67-82)
 
 **Milestone Goal :** un saut d'usage visible pour qui installe VibeFlow : un cockpit qui montre le projet, le code
 et qui est au travail, dans tout lab GSD, sur un socle partagé avec le panneau compact `vf-signal`. Le cockpit
@@ -531,6 +533,25 @@ Plans:
 ### Phase 81: Agir sur une session depuis le cockpit
 <!-- vf-archive: .planning/archives/roadmap/fiabilite-ROADMAP-2026-11-11-jointure.md — Phase 81 (corps ; à réinsérer au cadrage de la phase) -->
 **État :** non cadrée, reportée (`AUDC-Q3` tranchée « plus tard » par Samuel le 2026-11-11), aucun plan ; corps (but, sources, dépendances) dans l'archive ci-dessus, à réinsérer au cadrage.
+
+### Phase 82: Emprunts à ruflo — skills lancés par l'utilisateur, coût par modèle, rodage des gardes
+
+**Inscription :** 2026-12-14, en fin du jalon `vibeflow-v2.0` (demande de Samuel, session principale Claude Code, 2026-12-14 : « on peut le caler en fin de V2 […] ne planifie pas, juste écris la phase »).
+**État :** non cadrée, non planifiée, aucun plan.
+**Source :** `.planning/research/2026-12-14-ruflo-etude.md` (étude de `ruvnet/ruflo` v3.88.0 ; rien à installer, trois idées à reprendre en principe).
+**Dépend de :** Phase 77 (coût par phase et par étage, SYNT-10), pour le volet coût ; aucune dépendance pour les deux autres volets.
+
+**But :** reprendre trois mécanismes de ruflo sans dépendre de ruflo, chacun mesuré avant d'être adopté :
+
+1. **Skills lancés par l'utilisateur seul.** Étendre `disable-model-invocation: true` (déjà sur `vf-cockpit`) aux skills que le modèle n'a pas à choisir, pour alléger la liste des skills chargée à chaque tour, sans casser le routage de `vibeflow-head`.
+2. **Coût par modèle.** Le cockpit lit déjà les journaux `.jsonl` des sessions ; y ajouter la ventilation par modèle (entrée, sortie, cache lu, écritures de cache à 5 min et à 1 h) et un signal quand un modèle inattendu consomme pendant une mission `vf-auto`.
+3. **Rodage des gardes.** Donner aux gardes qui bloquent (en premier `guard-fin-de-geste.sh`, BACKLOG « Garde de fin de geste ») un parcours apprendre → signaler → bloquer, avec rejeu des derniers événements, acquittement des faux positifs et rétrogradation d'une garde trop souvent fausse.
+
+**Critères de succès (à confirmer au cadrage) :**
+1. Une sonde mesure, avant toute modification, ce que `disable-model-invocation: true` retire du contexte chargé à chaque tour, et ce qu'il change au déclenchement d'un skill par sa description ; la liste des skills concernés en découle.
+2. Le cockpit montre le coût d'une session et d'une mission par modèle, lu dans les journaux locaux, sans lecture réseau ; un test sur fixture `.jsonl` à deux modèles le prouve.
+3. Une garde rodée peut tourner en mode « signaler » sans bloquer, et un rejeu dit ce que le blocage aurait refusé sur les événements récents ; le blocage à tort du hook Stop décrit au BACKLOG a un témoin rouge puis vert.
+4. Chaque volet garde une trace de sa mesure avant et après ; un volet qui ne montre aucun gain est retiré, pas livré.
 
 
 <!-- vf-archive: .planning/archives/roadmap/fiabilite-ROADMAP-2026-11-11-jointure.md — tri du ROADMAP du 2026-11-11 (jointure des cadrages) -->
