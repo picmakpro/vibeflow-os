@@ -30,7 +30,7 @@ n=0
 while IFS= read -r l; do
   case "$l" in *" — "*) p="${l##* — }"; n=$((n+1)); assert_eq "V2 — licence présente : $p" "$([ -s "$MOTEUR/$p" ] && echo oui || echo non)" "oui" ;; esac
 done < "$MOTEUR/LICENCES-TIERCES.txt"
-assert_eq "V2 — sept composants listés (dont JetBrains Mono 2.304, traits de boîte du terminal)" "$n" "7"
+assert_eq "V2 — huit composants listés (dont JetBrains Mono 2.304, traits de boîte du terminal, et three.js, page client)" "$n" "8"
 
 echo "=== V3 — rien que check-skills ou la CI jugeraient ==="
 assert_eq "V3.1 — aucun SKILL.md" "$(find "$MOTEUR" -name SKILL.md | grep -c .)" "0"

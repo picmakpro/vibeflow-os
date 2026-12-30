@@ -1,12 +1,14 @@
 // vf-cockpit-client — la page de suivi destinée au client (verbe `client` du lanceur).
 // Principe : liste blanche. Aucun texte du lab n'entre dans la page ; elle ne porte que les textes de <lab>/CLIENT.md, écrits pour le client,
-// et l'état de chaque étape, calculé depuis la feuille de route. Une phase que CLIENT.md ne cite pas n'apparaît que dans le terminal.
+// et des états calculés depuis la feuille de route : celui de chaque étape, et l'avancement de ses phases en quarts, sans nom ni numéro.
+// Une phase que CLIENT.md ne cite pas n'apparaît que dans le terminal.
 // Exports : lireTextes(md) -> { titre, intro, etapes, attendu } · versClient(graphe, textes) -> { page, avis } · modele(graphe) -> texte
 //           ecrireClient(lab, sortie, date) -> { fichier, avis } ; toute erreur porte le code 4 (rien n'est écrit) et un message en français.
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { buildProjectGraph } from './vf-cockpit-project.mjs';
-import { confiner, verifierSortie } from './vf-cockpit-paths.mjs';
+import { confiner, engineDir, verifierSortie } from './vf-cockpit-paths.mjs';
 import { pageClient } from './vf-cockpit-client-page.mjs';
 
 export const FICHIER_TEXTES = 'CLIENT.md';
@@ -40,6 +42,12 @@ export function lireTextes(md) {
 
 const phasesDe = (graphe) => (graphe.nodes ?? []).filter((n) => n.kind === 'phase');
 const commencee = (n) => (n.st && n.st !== 'todo') || (n.avancement?.plans?.faits ?? 0) > 0;
+const QUARTS = 4; // le même nombre que dans assets/client/20-modele.js
+function astre(n) { // une phase, vue par le client : un point plus ou moins plein
+  if (n.st === 'done') return { st: 'done', faits: QUARTS };
+  const { total = 0, faits = 0 } = n.avancement?.plans ?? {};
+  return { st: commencee(n) ? 'active' : 'todo', faits: total ? Math.min(QUARTS - 1, Math.round((QUARTS * faits) / total)) : 0 };
+}
 const numero = (n) => String(n.num ?? '');
 
 function trouver(phases, ref, etape) {
@@ -62,7 +70,7 @@ export function versClient(graphe, textes) {
       if (n.st === 'blocked') avis.push(`« ${e.titre} » contient une phase bloquée (${numero(n) || n.id}) : le client lira « En cours ».`);
     }
     const etat = siennes.every((n) => n.st === 'done') ? 'fait' : siennes.some(commencee) ? 'cours' : 'venir';
-    return { titre: e.titre, texte: e.texte, etat }; // garde:liste-blanche — trois champs, aucun ne vient du texte du lab
+    return { titre: e.titre, texte: e.texte, etat, astres: siennes.map(astre) }; // garde:liste-blanche — aucun texte du lab
   });
   const absentes = phases.filter((n) => !citees.has(n.id)).map((n) => numero(n) || n.id);
   if (absentes.length) avis.push(`phases absentes de la page client : ${absentes.join(', ')}`);
@@ -104,6 +112,7 @@ export function ecrireClient(lab, sortie, date = new Date()) {
     throw refus(`${FICHIER_TEXTES} absent : aucune page écrite.\nModèle à compléter : ${f}\n`
       + `Une fois relu, posez-le à la racine du lab sous le nom ${FICHIER_TEXTES}.`);
   }
+  const assets = path.join(engineDir(path.dirname(fileURLToPath(import.meta.url))).chemin ?? '', 'assets');
   const { page, avis } = versClient(graphe, lireTextes(fs.readFileSync(source, 'utf8')));
-  return { fichier: ecrire(`suivi-${nomFichier(page.titre) || 'projet'}.html`, pageClient(page, date)), avis };
+  return { fichier: ecrire(`suivi-${nomFichier(page.titre) || 'projet'}.html`, pageClient(page, date, assets)), avis };
 }

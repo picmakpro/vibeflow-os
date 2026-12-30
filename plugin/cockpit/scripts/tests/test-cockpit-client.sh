@@ -65,6 +65,7 @@ Plus tard.
 - Votre logo & vos couleurs
 MD
 }
+empreintes() { if command -v sha256sum >/dev/null; then sha256sum -c SHA256SUMS; else shasum -a 256 -c SHA256SUMS; fi >/dev/null 2>&1 && echo ok; }
 client() { ERR="$(node "${2:-$SCRIPTS}/vf-cockpit.mjs" client --no-open --lab "$1" 2>&1 >/dev/null)"; RC=$?; PAGE="$(ls "$1"/.vibeflow/cockpit/client/*.html 2>/dev/null | head -1)"; }
 a() { grep -cF -- "$1" "$PAGE"; }
 fuites() { grep -oE 'SECRET-[A-Z]+|REMARQUE-INTERNE|ph-[0-9]+' "$PAGE" | sort -u | tr '\n' ' '; grep -cF -- "$WORK" "$PAGE"; }
@@ -81,8 +82,11 @@ L2="$WORK/l2"; mklab "$L2"; textes "$L2"; client "$L2"
 assert_eq "CL2.1 — code 0, page écrite" "$RC|$([ -n "$PAGE" ] && echo oui)" "0|oui"
 assert_eq "CL2.2 — états : terminé, en cours, à venir" "$(grep -oE 'class="etape [a-z]+"' "$PAGE" | awk '{print $2}' | tr -d '"' | tr '\n' ' ')" "fait cours venir "
 assert_eq "CL2.3 — bilan" "$(a '1 étape sur 3 terminée')" "1"
-assert_eq "CL2.4 — textes échappés, un seul script" "$(a 'Votre outil &lt;b&gt;simple')|$(a '&lt;script&gt;alert(1)')|$(grep -c '<script' "$PAGE")|$(a 'logo &amp; vos')" "2|1|1|1"
-assert_eq "CL2.5 — aucune ressource extérieure, politique de contenu fermée" "$(grep -cE 'https?://|src=|@import|fetch\(' "$PAGE")|$(a "default-src 'none'")" "0|1"
+assert_eq "CL2.4 — textes échappés, deux scripts (données, scène)" "$(a 'Votre outil &lt;b&gt;simple')|$(a '&lt;script&gt;alert(1)')|$(grep -c '<script' "$PAGE")|$(a '<script>alert')|$(a 'logo &amp; vos')" "2|1|2|0|1"
+assert_eq "CL2.5 — aucune ressource extérieure, politique de contenu fermée" "$(grep -cE ' src=|@import|fetch\(|XMLHttpRequest|WebSocket|<link' "$PAGE")|$(a "default-src 'none'")" "0|1"
+assert_eq "CL2.7 — avancement des phases en quarts, sans nom ni numéro" "$(grep -oE '"astres":\[[^]]*\]' "$PAGE" | tr '\n' ' ')" \
+  '"astres":[{"st":"done","faits":4}] "astres":[{"st":"active","faits":2}] "astres":[{"st":"todo","faits":0}] '
+assert_eq "CL2.8 — la librairie 3D livrée est celle de son empreinte" "$(cd "$SCRIPTS/../skills/cockpit-moteur/assets/vendor/three" && empreintes)" "ok"
 assert_eq "CL2.6 — la phase non citée est signalée dans le terminal" "$(printf '%s' "$ERR" | grep -c 'absentes de la page client : 4')" "1"
 
 echo "=== CL3 — liste blanche ==="
@@ -101,7 +105,7 @@ mutant() { # $1 nom, $2 fichier, $3 expression sed ; rend le dossier de scripts 
   local d="$WORK/mut-$1"; mkdir -p "$d/scripts"; cp "$SCRIPTS"/*.mjs "$SCRIPTS"/*.json "$d/scripts/"; ln -s "$(cd "$SCRIPTS/../skills" && pwd -P)" "$d/skills"
   sed "$3" "$SCRIPTS/$2" > "$d/scripts/$2"; cmp -s "$SCRIPTS/$2" "$d/scripts/$2" && echo "ANCRE-ABSENTE" || echo "$d/scripts"
 }
-D="$(mutant fuite vf-cockpit-client.mjs 's/texte: e.texte, etat }; \/\/ garde:liste-blanche/texte: siennes[0].label, etat }; \/\/ garde:liste-blanche/')"
+D="$(mutant fuite vf-cockpit-client.mjs 's/texte: e.texte, etat, astres/texte: siennes[0].label, etat, astres/')"
 L5="$WORK/l5"; mklab "$L5"; textes "$L5"; client "$L5" "$D"
 assert_eq "M-FUITE — un libellé du lab dans la page est vu par CL3.1" "$RC|$(fuites | grep -c SECRET-UN)" "0|1"
 D="$(mutant echap vf-cockpit-client-page.mjs 's/replace(\/\[&<>"'"'"'\]\/g, (c) => ECHAP\[c\])/slice(0)/')"

@@ -38,14 +38,16 @@ Le serveur lancé est le `serve.mjs` **du module**, avec `--sortie=<chemin réel
 ### La page du client (`client`)
 
 `client` écrit `.vibeflow/cockpit/client/suivi-<titre>.html` : un seul fichier, à envoyer au client, qui montre son projet en étapes simples
-(terminé, en cours, à venir) et ce qu'on attend de lui. Une hélice ouvre la page, puis se déplie en liste.
+(terminé, en cours, à venir) et ce qu'on attend de lui. Le projet se construit à l'écran en une double hélice de particules, qui se déplie à
+plat. « Présenter » lance une visite guidée, étape par étape, avec les textes de `CLIENT.md`.
 
-- **Liste blanche** : la page ne porte que les textes de `CLIENT.md` (racine du lab) et l'état de chaque étape. Aucun nom de phase, objectif, plan,
-  décision ou chemin du lab n'y entre. Les phases non citées sont listées dans le terminal seulement.
+- **Liste blanche** : la page ne porte que les textes de `CLIENT.md` (racine du lab), l'état de chaque étape et l'avancement de ses phases, arrondi
+  au quart, sans nom ni numéro. Aucun objectif, plan, décision ou chemin du lab n'y entre. Le nombre de phases par étape se voit donc. Les phases non citées sont listées dans le terminal seulement.
 - **`CLIENT.md`** : `# Titre`, une phrase, puis une section par étape, `## Nom simple`, avec `Phases : 1, 2` (numéros ou identifiants) et son texte ;
   section facultative `## Ce qu'on attend de vous`. Absent, un modèle est écrit dans la sortie et aucune page n'est produite.
 - **Refus** (code 4, aucune page) : texte « À ÉCRIRE » restant, phase inconnue, ambiguë ou citée deux fois, étape sans phase.
-- **Sans réseau** : politique de contenu fermée, aucune ressource extérieure. La liste est dans le HTML : elle se lit sans JavaScript et s'imprime.
+- **Sans réseau** : politique de contenu fermée, aucune ressource extérieure ; Three.js et la police Inter sont dans le fichier (environ 630 Ko).
+  La liste est dans le HTML : elle s'affiche sans JavaScript ou sans WebGL, et c'est elle qui s'imprime.
 - **Limites** : la page est figée à sa date, il n'y a ni hébergement ni accès en continu ; une phase bloquée s'affiche « En cours », le terminal le dit.
 
 ### Terminal intégré (`--terminal`)

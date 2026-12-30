@@ -10,8 +10,10 @@ Retours du panel d'utilisateurs du cockpit (2026-11-06, registre `.planning/miss
 Verbe `client` du lanceur (`/vf-cockpit client`), proposition externe, sans bump de version : une page HTML autonome à envoyer au client.
 - **Liste blanche** (`vf-cockpit-client.mjs`) : les textes viennent de `CLIENT.md`, écrit pour le client ; le lab ne fournit que l'état des étapes.
   Sans `CLIENT.md`, ou s'il reste un « À ÉCRIRE », aucune page.
-- **Page** (`vf-cockpit-client-page.mjs`, `vf-cockpit-client-scene.mjs`) : liste lisible sans JavaScript, hélice dessinée en canevas 2D, aucune
-  dépendance, aucun réseau, mouvement réduit respecté, impression en clair.
+- **Page** (`vf-cockpit-client-page.mjs`, `assets/client/`) : double hélice de particules qui se construit puis se déplie à plat, visite guidée
+  « Présenter », liste de secours sans JavaScript ou sans WebGL, aucun réseau, mouvement réduit respecté, impression en clair.
+- **Three.js 0.170.0** (MIT) embarqué dans `assets/vendor/three/`, réduit aux classes utilisées, avec sa licence et son empreinte ; seule la page
+  client le charge, le Cockpit n'en dépend pas.
 - **Suite `test-cockpit-client.sh`** (CL1 à CL4, mutants M-FUITE et M-ECHAP).
 
 ### Premier rendu sur téléphone

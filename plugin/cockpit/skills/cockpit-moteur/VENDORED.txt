@@ -6,6 +6,14 @@ Ce fichier est aussi la sentinelle de détection du moteur (engineDir, vf-cockpi
 
 AJOUT LICENCES-TIERCES.txt
 AJOUT VENDORED.txt
+AJOUT assets/client/10-matiere.js
+AJOUT assets/client/20-modele.js
+AJOUT assets/client/30-scene.js
+AJOUT assets/client/40-monde.js
+AJOUT assets/client/50-panneaux.js
+AJOUT assets/client/60-gestes.js
+AJOUT assets/client/70-boucle.js
+AJOUT assets/client/client.css
 AJOUT assets/elk-fil.js
 AJOUT assets/ui/00-vf-onglets-echec.js
 AJOUT assets/ui/00-vf-onglets.js
@@ -119,6 +127,8 @@ AJOUT assets/ui/tiroir/tiroir.js
 AJOUT assets/vendor/fonts/SHA256SUMS
 AJOUT assets/vendor/fonts/jetbrains-mono-2.304-OFL.txt
 AJOUT assets/vendor/fonts/jetbrains-mono-2.304-regular.woff2
+AJOUT assets/vendor/three/LICENSE-three.txt
+AJOUT assets/vendor/three/SHA256SUMS
 AJOUT assets/vendor/xterm/LICENSE-addon-fit.txt
 AJOUT assets/vendor/xterm/LICENSE-xterm.txt
 AJOUT assets/vendor/xterm/SHA256SUMS
@@ -134,6 +144,7 @@ AJOUT scripts/lib/vf-glob.mjs
 AJOUT terminal/vf-cockpit-pty.py
 TAILLE assets/serve.mjs
 TAILLE assets/vendor/elk.bundled.js
+TAILLE assets/vendor/three/three-client.js
 TAILLE assets/viewer.html .html, hors gate
 TAILLE scripts/build.mjs
 TAILLE scripts/lib/common.mjs
