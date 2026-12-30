@@ -6,6 +6,14 @@ Phase 79 « Socle du cockpit — une collecte, un flux, une route d'état » (ja
 
 Retours du panel d'utilisateurs du cockpit (2026-11-06, registre `.planning/missions/2026-11-06-panel-utilisateurs-GLOBAL.md`, PU-G-001 à PU-G-204) : correctifs et réglages, aucune capacité nouvelle en soi. Réponses de Samuel aux 14 questions du registre, formulaire unique : arbitrage Samuel, AskUserQuestion session principale, 2026-11-06. Libellés choisis : Q1 « Icônes dans le menu ⋯ », Q3 « Termes Git + définition », Q4 « Préparer, puis Entrée », Q5 « Non, annoncé seulement », Q6 « Tout visible, expliqué », Q7 « Oui, 120 s visibles », Q8 « Non, Projet et Code », Q9 « Règle actuelle », Q10 « Flou gardé, texte court », Q11 « Inchangés » (et PU-G-045 « Fermer sous 1000 px », même jour), Q12 « Un seul latéral sous 1280 px » puis « Non, lecture étroite », Q13 « Inchangé, mieux dit », Q14 « Oui pour ces trois ». Même canal et même jour : PU-G-162 « Branche + ton nom /rename », DG-09 « Non, garder l'exclusion », PU-G-026 « Projet sans plancher », PU-G-001 « Garder ce compromis », PU-G-086 « Rien ne change », focus sur « Annuler » « Garder l'exception », Entrée tenue « Corriger maintenant », masque des secrets « Corriger maintenant ». Même canal, 2026-11-07 : Entrée tenue « Étendre à tous ».
 
+### Page de suivi du client
+Verbe `client` du lanceur (`/vf-cockpit client`), proposition externe, sans bump de version : une page HTML autonome à envoyer au client.
+- **Liste blanche** (`vf-cockpit-client.mjs`) : les textes viennent de `CLIENT.md`, écrit pour le client ; le lab ne fournit que l'état des étapes.
+  Sans `CLIENT.md`, ou s'il reste un « À ÉCRIRE », aucune page.
+- **Page** (`vf-cockpit-client-page.mjs`, `vf-cockpit-client-scene.mjs`) : liste lisible sans JavaScript, hélice dessinée en canevas 2D, aucune
+  dépendance, aucun réseau, mouvement réduit respecté, impression en clair.
+- **Suite `test-cockpit-client.sh`** (CL1 à CL4, mutants M-FUITE et M-ECHAP).
+
 ### Premier rendu sur téléphone
 Demande de Samuel (relayée par le brief de la session principale, 2026-11-18) : sur téléphone le cockpit s'affiche directement dans son état final. Aucun bump.
 - **Porte du premier rendu** : `vf-coquille.js` pose `data-vf-porte="fermee"` avant le corps ; sous 700 px la tête (`viewer.html`) met
