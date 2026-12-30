@@ -1,0 +1,450 @@
+/* client.css — la page client du cockpit. */
+:root {
+  --texte: #e6ecf7;
+  --texte-2: #a7b2c8;
+  --ambre: #ffc96b;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: #010208;
+  color: var(--texte);
+  font-family:
+    "Inter Variable",
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.trois-d,
+.trois-d body {
+  height: 100%;
+  overflow: hidden;
+}
+canvas {
+  display: block;
+  touch-action: none;
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+}
+button:focus-visible {
+  outline: 2px solid var(--ambre);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.trois-d .couche {
+  position: fixed;
+  z-index: 2;
+}
+#colonne {
+  left: 40px;
+  top: 34px;
+  width: 320px;
+}
+.trois-d #colonne::before {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 440px;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(1, 2, 8, 0.95) 74%, transparent);
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+body.dedans:not(.plat) #colonne::before {
+  opacity: 1;
+}
+#colonne h1 {
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1.25;
+  margin: 0;
+  text-wrap: balance;
+}
+#total {
+  margin-top: 14px;
+  font-size: 21px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+#sous-total {
+  font-size: 15px;
+  color: var(--texte-2);
+  margin-top: 2px;
+}
+#rail {
+  margin: 16px 0 0 -10px;
+}
+#rail .j {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 12px;
+  align-items: baseline;
+  width: 100%;
+  padding: 5px 10px;
+  font-size: 16px;
+  line-height: 1.25;
+  transition: opacity 0.3s;
+}
+#rail .j:hover {
+  color: var(--c);
+}
+#rail .n {
+  font-size: 14px;
+  color: var(--texte-2);
+}
+#rail .cases {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 3px;
+  margin-top: 6px;
+}
+#rail i {
+  flex: 1;
+  height: 5px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--c) var(--p), color-mix(in srgb, var(--c) 22%, transparent) var(--p));
+}
+#rail.choix .j:not(.ici) {
+  opacity: 0.45;
+}
+#rail.choix .j:hover {
+  opacity: 1;
+}
+#attente {
+  margin-top: 18px;
+  font-size: 15.5px;
+  line-height: 1.4;
+}
+#attente h2 {
+  font-size: 16px;
+  font-weight: 500;
+  margin: 0 0 4px;
+  color: var(--ambre);
+}
+#attente ul {
+  margin: 0;
+  padding-left: 18px;
+}
+#attente li + li {
+  margin-top: 4px;
+}
+body.dedans #attente,
+body.plat #rail {
+  display: none;
+}
+body.plat #colonne {
+  width: 46vw;
+}
+body.plat #attente {
+  position: fixed;
+  right: 40px;
+  top: 34px;
+  width: 38vw;
+  margin: 0;
+}
+#commandes {
+  left: 50%;
+  bottom: 26px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  white-space: nowrap;
+  background: rgba(8, 11, 24, 0.78);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(140, 160, 200, 0.12);
+  border-radius: 999px;
+  padding: 6px;
+}
+#commandes button {
+  color: var(--texte-2);
+  font-size: 16px;
+  padding: 9px 18px;
+  border-radius: 999px;
+}
+#commandes button:hover {
+  color: var(--texte);
+}
+#commandes button[aria-pressed="true"] {
+  background: rgba(160, 190, 255, 0.14);
+  color: var(--texte);
+}
+#commandes .sep {
+  width: 1px;
+  height: 20px;
+  background: rgba(140, 160, 200, 0.18);
+  margin: 0 4px;
+}
+.etiq {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  white-space: nowrap;
+  opacity: 0;
+  will-change: transform;
+  text-shadow:
+    0 0 10px rgba(1, 2, 8, 0.95),
+    0 0 3px rgba(1, 2, 8, 0.9);
+}
+.etiq .nom {
+  display: block;
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--c, var(--texte));
+}
+.etiq .etat {
+  display: block;
+  font-size: 15px;
+  color: #b4bfd4;
+  margin-top: 1px;
+}
+.etiq .texte {
+  display: none;
+}
+body.plat .etiq.jalon {
+  white-space: normal;
+  width: var(--l);
+  cursor: default;
+}
+body.plat .etiq .nom {
+  font-size: 19px;
+}
+body.plat .etiq .texte {
+  display: block;
+  margin-top: 8px;
+  font-size: 16px;
+  line-height: 1.42;
+  color: #cdd6e6;
+}
+#fiche {
+  right: 40px;
+  top: 34px;
+  width: 360px;
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
+  background: rgba(6, 9, 20, 0.82);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(140, 160, 200, 0.12);
+  border-radius: 12px;
+  padding: 20px 22px;
+  font-size: 17px;
+  line-height: 1.5;
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    opacity 0.3s,
+    transform 0.3s,
+    visibility 0.3s;
+  visibility: hidden;
+}
+#fiche.visible {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+}
+#fiche .tete {
+  font-size: 15px;
+  color: var(--texte-2);
+}
+#fiche .grand {
+  font-size: 24px;
+  font-weight: 500;
+  margin-top: 2px;
+  line-height: 1.25;
+}
+#fiche .role {
+  color: var(--c);
+  margin-top: 4px;
+  font-weight: 500;
+}
+#fiche p {
+  margin: 12px 0 0;
+}
+#fiche .pas {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(140, 160, 200, 0.12);
+  font-size: 16px;
+}
+#fiche .pas button:hover {
+  color: var(--c);
+}
+#fiche .pas button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+/* Présenter : une phrase à la fois, le reste s'efface. */
+#visite {
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  width: min(700px, calc(100vw - 40px));
+  padding: 18px 24px 14px;
+  background: rgba(6, 9, 20, 0.88);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(140, 160, 200, 0.14);
+  border-radius: 14px;
+}
+#visite[hidden] {
+  display: none;
+}
+#visite b {
+  display: block;
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+#visite .dit div {
+  margin-top: 5px;
+  font-size: 17px;
+  line-height: 1.45;
+  color: #d3dbea;
+}
+#visite ul {
+  margin: 0;
+  padding-left: 20px;
+}
+#visite .suite {
+  display: flex;
+  gap: 22px;
+  align-items: center;
+  margin-top: 12px;
+  font-size: 16px;
+  color: var(--texte-2);
+}
+#visite .suite span {
+  margin-right: auto;
+}
+#visite .suite button:hover {
+  color: var(--texte);
+}
+#visite #n-apres {
+  color: var(--texte);
+  font-weight: 500;
+}
+#visite button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+body.visite:not(.plat) #attente,
+body.visite #commandes,
+body.visite #fiche {
+  display: none;
+}
+/* Sans 3D (JavaScript bloqué, impression) : la même information, en liste. */
+#liste {
+  max-width: 720px;
+  margin: 24px 40px;
+  padding-left: 24px;
+  font-size: 17px;
+  line-height: 1.5;
+}
+#liste li {
+  margin-bottom: 14px;
+}
+#liste i {
+  color: var(--texte-2);
+}
+html:not(.trois-d) :is(#fiche, #commandes, #visite) {
+  display: none;
+}
+html:not(.trois-d) #colonne {
+  margin: 34px 40px;
+  width: auto;
+  max-width: 720px;
+}
+.trois-d #liste {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (max-width: 820px) {
+  .trois-d #colonne {
+    left: 18px;
+    right: 18px;
+    width: auto;
+    top: 16px;
+  }
+  #rail,
+  .trois-d #attente {
+    display: none;
+  }
+  #fiche {
+    left: 10px;
+    right: 10px;
+    width: auto;
+    top: auto;
+    bottom: 90px;
+    max-height: 42vh;
+  }
+}
+@media print {
+  html,
+  body {
+    background: #fff;
+    color: #161616;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  canvas,
+  #etiquettes,
+  #commandes,
+  #fiche,
+  #visite,
+  #rail {
+    display: none !important;
+  }
+  .trois-d #colonne {
+    position: static;
+    width: auto;
+  }
+  .trois-d #liste {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    margin: 24px 0;
+  }
+  #liste i,
+  #sous-total {
+    color: #444 !important;
+  }
+  #attente {
+    display: block !important;
+    position: static !important;
+  }
+  #attente h2 {
+    color: #7a5200;
+  }
+}
+#intro {
+  margin: 8px 0 0;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--texte-2);
+}
+.trois-d body:not(.plat) #intro {
+  display: none;
+}

@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // vf-cockpit — lanceur du cockpit d'un lab (67-06 ; P67-D-05, P67-D-06).
-// Verbes : open (défaut) · build · stop · status. Options : --lab <dossier> · --no-open · --port <p> · --rebuild · --terminal · --help.
+// Verbes : open (défaut) · build · stop · status · client (page de suivi du client).
+// Options : --lab <dossier> · --no-open · --port <p> · --rebuild · --terminal · --help.
 // Écrit sous <lab>/.vibeflow/cockpit/ (ignoré par git), sert 127.0.0.1 par le serveur unique de la sortie.
 // Codes : 0 succès · 2 lab sans .planning/ · 3 moteur absent ou module refusé · 4 assemblage en échec · 5 serveur non démarré (attente 30 s) · 64 usage.
 // Aucun échec ne sort avec une trace : le message est écrit, le code est l'un de ceux-là (main().catch en bas).
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import crypto from 'node:crypto';
 import { empreinteModule, moduleAdmis } from './vf-cockpit-module.mjs';
 import { spawn, execFileSync } from 'node:child_process';
@@ -20,15 +21,16 @@ import { etatFile, vivant, serveurVivant, adresseLocale, identiteServeur, estNot
 import { MESSAGES, motifRelance } from './vf-cockpit-serveur-vivant.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const AIDE = `Usage : node vf-cockpit.mjs [open|build|stop|status] [--lab <dossier>] [--no-open] [--port <p>] [--rebuild] [--terminal]
+const AIDE = `Usage : node vf-cockpit.mjs [open|build|stop|status|client] [--lab <dossier>] [--no-open] [--port <p>] [--rebuild] [--terminal]
   open    assemble le cockpit du lab s'il le faut, démarre le serveur local et rend l'adresse (défaut)
   build   assemble le cockpit sans démarrer de serveur
   stop    arrête le serveur du lab
   status  dit l'adresse et le PID du serveur, ou « arrêté »
+  client  écrit la page de suivi à envoyer au client, depuis CLIENT.md (sans serveur)
   --terminal  ouvre aussi un terminal dans le tiroir de la page (macOS, Linux)
 Codes : 0 succès · 2 lab sans .planning/ · 3 moteur absent ou module refusé · 4 assemblage en échec (lien symbolique refusé dans la sortie compris) · 5 serveur non démarré`;
 
-const VERBES = ['open', 'build', 'stop', 'status'];
+const VERBES = ['open', 'build', 'stop', 'status', 'client'];
 function lireArgs(argv) {
   const o = { verbe: 'open', lab: null, noOpen: false, port: null, rebuild: false, terminal: false, aide: false };
   for (let i = 0; i < argv.length; i++) {
@@ -228,6 +230,13 @@ async function main() {
     if (!arreter(sortie, s)) { console.error(MESSAGES.pidInconnu(s.pid)); process.exit(5); }
     for (let i = 0; i < 30 && vivant(s.pid); i++) await attendre(100);
     console.log(vivant(s.pid) ? `Le serveur (PID ${s.pid}) tarde à s'arrêter.` : 'Cockpit arrêté.');
+    return;
+  }
+  if (o.verbe === 'client') {
+    const { fichier, avis } = (await import('./vf-cockpit-client.mjs')).ecrireClient(lab, sortie);
+    for (const a of avis) console.error(`À savoir : ${a}`);
+    if (!o.noOpen) ouvrir(pathToFileURL(fichier).href, `Ouvrez ${fichier} dans un navigateur.`);
+    console.log(`Page client : ${fichier}`);
     return;
   }
   if (o.verbe === 'build') { await assemblerLab(lab, scriptsDir); return; }

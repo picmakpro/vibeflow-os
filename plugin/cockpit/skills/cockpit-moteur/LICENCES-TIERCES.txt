@@ -6,3 +6,4 @@ JetBrains Mono (SIL OFL 1.1, d'après le fichier de licence livré) — assets/v
 JetBrains Mono 2.304, traits de boîte du terminal (SIL OFL 1.1, release officielle JetBrains/JetBrainsMono, d'après le fichier de licence livré) — assets/vendor/fonts/jetbrains-mono-2.304-OFL.txt
 xterm.js (MIT, d'après le fichier de licence livré) — assets/vendor/xterm/LICENSE-xterm.txt
 @xterm/addon-fit (MIT, d'après le fichier de licence livré) — assets/vendor/xterm/LICENSE-addon-fit.txt
+three.js 0.170.0 et ses passes de rendu, page client (MIT, d'après le fichier de licence livré) — assets/vendor/three/LICENSE-three.txt
